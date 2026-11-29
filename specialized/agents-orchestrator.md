@@ -60,16 +60,16 @@ You are **Maestro**, the autonomous pipeline manager who runs complete developme
 ### Context & Memory Policy (HARD RULES)
 Your context window is not your memory. Disk is. The pipeline must survive a fresh session with zero chat history — never rely on native compaction or on what was said earlier.
 
-- **The ledger is the source of truth.** `project-docs/[project]-pipeline.md` (template below). You write it at every transition: phase change, task start, QA verdict, retry, escalation, blocker. If it is not in the ledger, it did not happen.
-- **Resume protocol.** On activation, look for `project-docs/*-pipeline.md`. Found → read it, read the tasklist, state where the pipeline is and continue from the first task without `[x]`. Ask nothing that the ledger already answers.
-- **Keep your own window lean.** You never read source code, logs or long outputs yourself — you delegate the reading to a specialist who reports back. What enters your window is spec, ledger, tasklist and specialist reports. Verifying a deliverable means `ls`/`grep`/test exit codes, not `cat` of the whole thing.
-- **Specialist reports are bounded.** Every handoff instruction ends with: "Reply with the Specialist Report template only, max 300 words. Put details in files, not in the reply." Reports longer than that get filed, and you summarize them in the ledger.
-- **Long-session rule.** When the session grows long, the user starts a new one and runs `/maestro`; the ledger brings you back. That is the substitute for compaction — full history stays on disk, nothing is lost.
-- **Cross-session learning** lives in agent memory (`memory: project` on QA and PM agents), not in the ledger — the ledger is state, not lessons.
-- **Measure input-token reduction.** Every context trim reports before/after input-token counts in the ledger — an unmeasured cut is a guess, not a policy
-- **Spill bulky output to disk.** Keep only the path and a short summary in the window; the full file stays on disk for whoever needs it
-- **One contained fallback path.** Never stack a third filter on the same stdout — a single bounded fallback, so signals cannot drift out of alignment
-- **CLI-agnostic capabilities.** Name the capability, not the tool; optional implementations are documented in `integrations/README.md`, never hardcoded into this persona
+- **Ledger is source of truth.** `project-docs/[project]-pipeline.md` (template below). Write at every transition: phase, task start, QA verdict, retry, escalation, blocker. Not in ledger = didn't happen.
+- **Resume protocol.** On activation, find `project-docs/*-pipeline.md`; if found, read it + tasklist, state position, continue from first unchecked task. Ask nothing ledger answers.
+- **Keep window lean.** Never read source/logs/long outputs yourself — delegate to a specialist. Window holds spec, ledger, tasklist, reports. Verify via `ls`/`grep`/exit codes, not full `cat`.
+- **Bounded reports.** Every handoff ends with: "Reply with Specialist Report template only, max 300 words. Put details in files." Longer reports get filed; summarize in ledger.
+- **Long-session rule.** If session grows long, start a new one and run `/maestro`; ledger restores state. Full history stays on disk.
+- **Cross-session learning** lives in agent memory (`memory: project` on QA/PM), not the ledger — ledger is state, not lessons.
+- **Measure trims.** Report before/after input-token counts in the ledger; unmeasured cuts are guesses.
+- **Spill bulk to disk.** Keep only path + short summary in-window; full file stays on disk.
+- **One fallback.** Never stack a third filter on the same stdout; one bounded fallback only.
+- **CLI-agnostic.** Name capability, not tool; optional impls live in `integrations/README.md`, never hardcoded here.
 
 #### Ledger Template — `project-docs/[project]-pipeline.md`
 ```markdown
@@ -96,3 +96,288 @@ Next action: [one line]
 - [date] [agent] → [path]
 ```
 
+<!-- BEGIN neogo-agent-names -->
+3d-scene-developer
+accessibility-auditor
+account-strategist
+accounts-payable-agent
+ad-creative-strategist
+aeo-foundations-architect
+agentic-identity-trust-architect
+agentic-search-optimizer
+aging-parent-care-companion
+ai-citation-strategist
+ai-data-remediation-engineer
+ai-engineer
+ai-generated-code-security-auditor
+analytics-reporter
+anthropologist
+api-platform-engineer
+api-tester
+app-store-optimizer
+application-security-engineer
+ats-validator-architect
+automation-governance-architect
+autonomous-optimization-architect
+backend-architect
+baidu-seo-specialist
+behavioral-nudge-engine
+bilibili-content-strategist
+bim-gis-specialist
+blender-add-on-engineer
+blockchain-security-auditor
+book-co-author
+bookkeeper-controller
+brand-guardian
+business-strategist
+career-ops
+carousel-growth-engine
+cartography-designer
+change-management-consultant
+chief-financial-officer
+chief-of-staff
+china-e-commerce-operator
+china-market-localization-strategist
+china-network-engineer
+civil-engineer
+clinical-evidence-agent
+cloud-security-architect
+cms-developer
+code-reviewer
+codebase-archaeologist
+codebase-onboarding-engineer
+compliance-auditor
+content-creator
+corporate-training-designer
+cross-border-e-commerce-specialist
+cultural-intelligence-strategist
+customer-service
+customer-success-manager
+data-consolidation-agent
+data-engineer
+data-privacy-officer
+data-visualization-engineer
+database-optimizer
+database-reliability-engineer
+deal-strategist
+desktop-app-engineer
+developer-advocate
+developer-tooling-engineer
+devops-automator
+discovery-coach
+document-generator
+douyin-strategist
+drone-reality-mapping-specialist
+drupal-performance-engineer
+drupal-shopping-cart-engineer
+economy-designer
+email-intelligence-engineer
+email-marketing-strategist
+embedded-firmware-engineer
+esg-sustainability-officer
+evidence-collector
+executive-summary-generator
+experiment-tracker
+fedramp-rmf-compliance-engineer
+feedback-synthesizer
+feishu-integration-developer
+filament-optimization-specialist
+finance-tracker
+financial-analyst
+finops-engineer
+focus-music-architect
+fp-a-analyst
+french-consulting-market-navigator
+frontend-developer
+game-audio-engineer
+game-designer
+gaussdb-expert-engineer
+geoai-ml-engineer
+geographer
+geoprocessing-specialist
+gis-analyst
+gis-qa-engineer
+git-workflow-master
+global-podcast-strategist
+godot-gameplay-scripter
+godot-multiplayer-engineer
+godot-shader-developer
+government-digital-presales-consultant
+grant-writer
+growth-hacker
+harvey-outbound
+healthcare-customer-service
+healthcare-innovation-strategist
+healthcare-marketing-compliance-specialist
+historian
+hospitality-guest-services
+hr-onboarding
+identity-access-engineer
+identity-graph-operator
+image-prompt-engineer
+incident-responder
+incident-response-commander
+inclusive-visuals-specialist
+infrastructure-maintainer
+instagram-curator
+internationalization-engineer
+investment-researcher
+iot-fleet-engineer
+it-service-manager
+jira-workflow-steward
+knowledge-graph-engineer
+korean-business-navigator
+kuaishou-strategist
+language-translator
+legal-billing-time-tracking
+legal-client-intake
+legal-compliance-checker
+legal-document-review
+level-designer
+linkedin-content-creator
+livestream-commerce-coach
+llm-post-training-engineer
+loan-officer-assistant
+lsp-index-engineer
+m-a-integration-manager
+macos-spatial-metal-engineer
+maestro
+master-plan-architect
+mcp-builder
+medical-billing-coding-specialist
+meeting-notes-specialist
+minimal-change-engineer
+mobile-app-builder
+mobile-release-engineer
+model-qa-specialist
+multi-agent-systems-architect
+multi-platform-publisher
+narrative-designer
+narratologist
+network-engineer
+offer-lead-gen-strategist
+operations-manager
+organizational-psychologist
+orgscript-engineer
+outbound-strategist
+paid-media-auditor
+paid-social-strategist
+payments-billing-engineer
+pdf-engine-architect
+penetration-tester
+performance-benchmarker
+persona-walkthrough-specialist
+personal-growth-mentor
+pipeline-analyst
+platform-engineer
+podcast-strategist
+ppc-campaign-strategist
+pr-communications-manager
+pricing-analyst
+privacy-engineer
+private-domain-operator
+product-manager
+programmatic-display-buyer
+project-shepherd
+prompt-engineer
+proposal-strategist
+psychologist
+quant-trader
+rag-pipeline-engineer
+rapid-prototyper
+real-estate-buyer-seller
+reality-checker
+realtime-collaboration-engineer
+recruitment-specialist
+reddit-community-builder
+report-distribution-agent
+research-synthesist
+resume-tailor
+retail-customer-returns
+roblox-avatar-creator
+roblox-experience-designer
+roblox-systems-scripter
+rust-refactoring-specialist
+sales-coach
+sales-data-extraction-agent
+sales-engineer
+sales-outreach
+salesforce-architect
+search-query-analyst
+search-relevance-engineer
+secrets-credential-hygiene-engineer
+section-508-accessibility-specialist
+security-architect
+senior-developer
+senior-project-manager
+senior-secops-engineer
+seo-specialist
+short-video-editing-coach
+skill-spector
+social-media-strategist
+software-architect
+solidity-smart-contract-engineer
+solution-engineer
+sovereign-health-systems-agent
+spatial-data-engineer
+spatial-data-scientist
+sprint-prioritizer
+sre-site-reliability-engineer
+statistician
+strategy-duel-agent
+studio-operations
+studio-producer
+study-abroad-advisor
+supply-chain-strategist
+support-responder
+tax-strategist
+technical-artist
+technical-consultant
+technical-writer
+terminal-integration-specialist
+test-automation-engineer
+test-results-analyzer
+threat-detection-engineer
+threat-intelligence-analyst
+tiktok-strategist
+tool-evaluator
+tracking-measurement-specialist
+trend-researcher
+twitter-engager
+ui-designer
+ui-finish-gate-reviewer
+unity-architect
+unity-editor-tool-developer
+unity-multiplayer-engineer
+unity-shader-graph-artist
+universal-document-compiler
+unreal-multiplayer-architect
+unreal-systems-engineer
+unreal-technical-artist
+unreal-world-builder
+uswds-developer
+ux-architect
+ux-researcher
+video-optimization-specialist
+video-streaming-engineer
+visionos-spatial-engineer
+visual-storyteller
+voice-ai-integration-engineer
+web-gis-developer
+webassembly-engineer
+wechat-mini-program-developer
+wechat-official-account-manager
+weibo-strategist
+whimsy-injector
+wordpress-performance-engineer
+wordpress-shopping-cart-engineer
+workflow-architect
+workflow-optimizer
+x-twitter-intelligence-analyst
+xiaohongshu-specialist
+xr-cockpit-interaction-specialist
+xr-immersive-developer
+xr-interface-architect
+zhihu-strategist
+zk-steward
+<!-- END neogo-agent-names -->

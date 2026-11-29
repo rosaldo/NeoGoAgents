@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.10.0** (2026-11-29) · `feat` — trim Maestro always-on roster to agent slugs
 - **v2.9.1** (2026-11-29) · `test` — cover agent lookup determinism fixtures
 - **v2.9.0** (2026-11-29) · `feat` — add offline agent lookup CLI
 - **v2.8.0** (2026-11-29) · `feat` — add deterministic agent index and builder
