@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.29.1** (2026-11-29) · `docs` — document 16 adapters sandbox contract and limitations
 - **v2.29.0** (2026-11-29) · `feat` — add ZCode hook-capable adapter
 - **v2.28.0** (2026-11-29) · `feat` — add Vibe instruction-driven adapter
 - **v2.27.0** (2026-11-29) · `feat` — add Hermes hook-capable adapter

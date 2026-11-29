@@ -118,6 +118,68 @@ If you add or modify agents, regenerate all integration files:
 
 ---
 
+## Maestro lookup: sincronização explícita (B.3)
+
+Comando executado a partir da raiz de `NeoGoAgents/`:
+
+```bash
+./scripts/install-maestro-lookup.sh                 # DRY-RUN: valida e imprime o plano, sem escrever
+./scripts/install-maestro-lookup.sh --sync-globals  # única ação de mutação; altera arquivos em $HOME e/ou alvos repo: declarados
+```
+
+Sem `--sync-globals` o script é **read-only**: valida fontes, marcadores e adapters, imprime o plano e não cria nem modifica arquivo algum. `--sync-globals` é **explícito** e muta globais fora do repo e/ou alvos `repo:` declarados na tabela/adapters; não há auto-instalação, rede, servidor, processos em segundo plano ou instalação de dependências. Execução requer `uvx` (Python é invocado pelo instalador como `uvx python -`).
+
+### Contrato de segurança de escrita
+
+- **Sandbox obrigatória para escrita neste pipeline:** `--sync-globals` só escreve quando `HOME=<fake>` e `NEOGO_SANDBOX_HOME=<fake>` são passados **inline na mesma linha do comando**, com valores iguais. Divergência, ausência de `NEOGO_SANDBOX_HOME` em modo sandbox, ou `HOME` resolvendo para o HOME real do usuário sem flag explícita = **exit 3, zero escritas, stderr explícito** (fail closed). O guard cobre somente `$HOME`: alvos `repo:` resolvem dentro do checkout e **não são protegidos pelo guard de HOME** — em QA exigem cópia isolada do repo antes de qualquer sync de teste.
+- **Baseline:** hash SHA-256 + tamanho + modo + mtime (com precisão de nanosegundos) dos 7 globais e de `NeoGoAgents/.github/` são capturados **antes e depois** de cada rodada; o diff precisa ser zero, inclusive quando os bytes voltam ao original.
+- **Globais reais:** `NEOGO_ALLOW_REAL_HOME=1` é a única exceção técnica ao guard, com autorização explícita. **`NEOGO_ALLOW_REAL_HOME=1` nunca foi usado neste pipeline.** `--sync-globals` **nunca foi executado em globais reais neste pipeline**.
+- **`--check`/dry-run:** continuam podendo ler o estado real (somente leitura). O gate reporta FAIL se detectar marcador `neogo-agent-lookup-rule` em arquivo que o baseline não prevê.
+
+### O que `--sync-globals` toca
+
+- `~/.config/opencode/AGENTS.md`, `~/.codex/AGENTS.md` e `~/.claude/AGENTS.md`: insere ou substitui **somente** o conteúdo entre `<!-- BEGIN neogo-agent-lookup-rule -->` e `<!-- END neogo-agent-lookup-rule -->` com os bytes exatos de `templates/maestro-agent-lookup.rule.md`. Cria o arquivo se não existir; nunca apaga arquivos; preserva byte a byte todo conteúdo fora do bloco e as permissões do arquivo existente.
+- `~/.claude/CLAUDE.md`: acrescenta a linha exata `@AGENTS.md` apenas se ela estiver ausente; nada mais é alterado.
+- Arquivos declarados pelos adapters: cada `registration.block` de `hooks/<id>/` **ou** `integrations/<id>/` é mesclado entre os marcadores que ele mesmo define, no destino declarado (`~/...` ou `repo:...`). O código do adapter **não é copiado**: permanece no repo e é referenciado por caminho resolvido a partir do script (uma única fonte).
+
+A operação é idempotente (reexecutar não reescreve arquivos já idênticos) e reversível: remover os blocos marcados restaura o conteúdo anterior. Marcadores parciais ou duplicados, destino inseguro ou fonte ausente geram **fail closed** antes de qualquer escrita (código 3).
+
+**Limitações mantidas — não corrigidas (D.2):**
+
+- o gate **isolado** não detecta `END` de `registration.block` trocado se o alvo instalado não mudou; o **instalador** barra essa escrita;
+- com `HOME` real a varredura do gate consome ~1,5 GB de RSS e pode lançar `MemoryError` sob `ulimit -v 2097152`;
+- marcadores em `.yaml` são textuais, **sem validação semântica**;
+- matchers reais do Claude e honramento de `deny` em sessão real **não foram observados** (C.4 cobriu stdin/stdout simulado);
+- paridade de núcleo/regra existe; **paridade de enforcement não foi comprovada**.
+
+**Descoberta de adapters:** o instalador e o gate aceitam `hooks/<id>/` **e** `integrations/<id>/` contendo `target` + `registration.block`. Ambiguidade (mesmo `id` em mais de uma raiz, ou alvo duplicado/ausente na tabela `ADAPTERS`) é **fail closed**, sem escrita (`scripts/install-maestro-lookup.sh:525-526`, `scripts/check-agent-lookup.sh:320-334`).
+
+### Status final dos 16 adapters (E.14)
+
+A.1–C.4 e E.0–E.14 estão `[x]`; D.1/D.2 permanecem `[ ]` no QA. Os 16 adapters foram validados localmente em fixture, **sem `--sync-globals` em globais reais**.
+
+| Modo | IDs | Superfície evidenciada |
+|---|---|---|
+| `hook-capable` (8) | `claude-code`, `opencode`, `codex`, `hermes`, `openclaw`, `qwen`, `zcode`, `antigravity` | registro evidenciado; pre-tool comprovado apenas em `claude-code`/`opencode`; os demais não têm interceptação de escolha provada; `codex` cobre **apenas `SessionStart`** |
+| `instruction-driven` (8) | `copilot`, `gemini-cli`, `cursor`, `osaurus`, `aider`, `kimi`, `windsurf`, `vibe` | convenção fail-closed por regra, sem enforcement determinístico de runtime comprovado |
+
+`hook-capable` **não** significa paridade de enforcement. E.0 é a infraestrutura da tabela `ADAPTERS`; E.14 consolidou a evidência (gate PASS com 16 e FAIL nas 16 remoções).
+
+### Pré-condição: C.1–C.3 (núcleo)
+
+A sincronização real **só é válida após as tasks C.1 (OpenCode), C.2 (Claude) e C.3 (Codex)**. Cada diretório `hooks/opencode/`, `hooks/claude/` e `hooks/codex/` deve conter ao menos um artefato e:
+
+- `registration.block` — primeira e última linhas são um par de marcadores único; todo o resto é o conteúdo a registrar;
+- `target` — exatamente uma linha com caminho relativo a `$HOME` (por exemplo `.claude/settings.json`) ou prefixo `repo:`; sem `..`.
+
+Até que existam, o script falha fechado com mensagem explícita, inclusive no dry-run. A pré-condição C.1–C.3 vale para o **núcleo**; E.1/E.2 e os demais adapters vivem em `integrations/<id>/`. Entradas ainda não implementadas são reportadas como `PENDENTE/NA` no gate; na tabela final as 16 estão presentes. A limitação do Codex permanece declarada: superfície confirmada `[[hooks.SessionStart]]`, sem paridade de `PreToolUse` comprovada (FR-7).
+
+**Estado final:** `--sync-globals` **nunca foi executado em globais reais neste pipeline** e `NEOGO_ALLOW_REAL_HOME=1` não foi usado. Duas violações de escopo de QA ficam registradas como incidências: globais reais gravados por re-sync indevido (conteúdo restaurado, **5 mtimes perderam a precisão sub-segundo**) e `NeoGoAgents/.github/agents/maestro-lookup.md` gravado no repo real e removido. Também houve estouro de ~22 GB no harness de E.6, encerrado e reescrito com limite de memória (ver ledger em `project-docs/neogoagents-maestro-discovery-pipeline.md`).
+
+Códigos de saída: `0` sucesso/dry-run, `2` uso inválido ou fonte ausente, `3` falha fechada, `4` erro de E/S.
+
+---
+
 ## Claude Code
 
 The Agency was originally designed for Claude Code. Agents work natively
