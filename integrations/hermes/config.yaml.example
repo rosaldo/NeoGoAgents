@@ -1,0 +1,9 @@
+# Modelo ilustrativo de ~/.hermes/config.yaml (documento local; nada e instalado).
+# O bloco injetado vem de integrations/hermes/registration.block e e mesclado
+# somente entre seus marcadores; este exemplo NAO repete marcadores, regra,
+# slugs, descricoes, ferramentas ou indice de agentes.
+# O roster permanece em disco no roteador lazy agency-agents-router; registro
+# evidenciado nao e pre-tool e nao ha paridade comprovada de enforcement.
+plugins:
+  enabled:
+    - agency-agents-router
