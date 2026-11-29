@@ -264,6 +264,60 @@ def block_contract(block_bytes, label):
     return begin, end, text
 
 
+RELATIVE_SPECIFIER = re.compile(r'(["\'])((?:\./|\.\./)[^"\'\n]+)\1')
+
+
+def rewrite_relative_specifiers(text, source_path, dest_dir):
+    """Reaponta specifiers relativos para o destino, sem caminho absoluto do checkout."""
+    def replace(match):
+        quote, spec = match.group(1), match.group(2)
+        resolved = (source_path.parent / spec).resolve()
+        relative = os.path.relpath(resolved, dest_dir).replace(os.sep, "/")
+        if not relative.startswith("."):
+            relative = "./" + relative
+        return quote + relative + quote
+
+    return RELATIVE_SPECIFIER.sub(replace, text)
+
+
+def companion_ops(directory, destination):
+    """Copia recursos acompanhantes declarados em <adapter>/resource."""
+    manifest = directory / "resource"
+    if not manifest.is_file():
+        return []
+    ops = []
+    raw_lines = decode(read_bytes(manifest, str(manifest)), str(manifest)).splitlines()
+    for number, raw in enumerate(raw_lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            raise Fail("recurso invalido em %s linha %d" % (manifest, number),
+                       "use '<origem-relativa-ao-repo> <nome-do-arquivo-no-alvo>'")
+        src_rel, name = parts
+        if name.startswith(".") or "/" in name or "\\" in name:
+            raise Fail("nome de recurso invalido em %s: %s" % (manifest, name),
+                       "use um nome de arquivo simples, sem barras ou ponto inicial")
+        source = ROOT / src_rel
+        if not source.is_file():
+            raise Fail("recurso ausente: %s" % src_rel,
+                       "adicione %s ao checkout" % source)
+        if not source.resolve().is_relative_to(ROOT.resolve()):
+            raise Fail("recurso fora do checkout: %s" % src_rel,
+                       "declare um arquivo dentro da raiz do repo")
+        text = decode(read_bytes(source, src_rel), src_rel)
+        rewritten = rewrite_relative_specifiers(text, source, destination.parent)
+        if str(ROOT.resolve()) in rewritten:
+            raise Fail("recurso %s contem caminho absoluto do checkout" % src_rel,
+                       "remova o caminho absoluto da fonte antes de sincronizar")
+        ops.append({"label": "recurso %s" % name,
+                    "target": destination.parent / name,
+                    "data": rewritten.encode("utf-8"),
+                    "action": "copiar/reescrever"})
+    return ops
+
+
 def splice_text(existing, block_text, begin, end, label, style):
     if style == "toml" and not begin.lstrip().startswith("#"):
         raise Fail("marcador TOML invalido em %s: %s" % (label, begin),
@@ -628,6 +682,8 @@ try:
         add("adapter %s (%s via %s)" % (entry["id"], entry["modo"],
                                         directory.relative_to(ROOT).as_posix()),
             destination, data, action)
+        for extra in companion_ops(directory, destination):
+            add(**extra)
 
     for entry in table:
         if entry["id"] not in covered:

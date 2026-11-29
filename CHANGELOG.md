@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.30.2** (2026-11-29) · `fix` — resolve opencode plugin from installed companion
 - **v2.30.1** (2026-11-29) · `fix` — make opencode plugin registration relocatable
 - **v2.30.0** (2026-11-29) · `feat` — install: add --scope user|project and source tools from tools.json
 - **v2.29.1** (2026-11-29) · `docs` — document 16 adapters sandbox contract and limitations

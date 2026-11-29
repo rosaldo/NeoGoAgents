@@ -2,7 +2,10 @@
 // (linhas 405-447), sem executar instalacao e sem tocar ~/.config/opencode.
 import test from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync, existsSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync, unlinkSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const HERE = fileURLToPath(new URL(".", import.meta.url))
@@ -27,21 +30,58 @@ test("registration.block satisfies installer marker contract", () => {
   assert.match(end, /^<!-- END|^.*<!-- END .*-->$/)
 })
 
-test("registration.block resolves the in-repo plugin without an absolute checkout path", () => {
+test("registration.block resolves from the plugin file, never from cwd", () => {
   const text = readFileSync(BLOCK, "utf8")
-  const match = text.match(/const ENTRY = "([^"]+)"/)
-  assert.ok(match, "bloco deve declarar o entrypoint relativo do plugin")
-  assert.equal(match[1], "hooks/opencode/index.mjs")
-  assert.equal(
-    existsSync(fileURLToPath(new URL(`../../${match[1]}`, import.meta.url))),
-    true,
-    `modulo inexistente: ${match[1]}`,
-  )
-  assert.match(text, /await import\(pathToFileURL\(findEntrypoint\(\)\)\.href\)/)
+  assert.match(text, /new URL\("\.\/neogo-maestro-lookup-index\.mjs", import\.meta\.url\)/)
+  assert.equal(text.includes("process.cwd"), false, "resolucao nao pode depender do cwd")
   assert.equal(text.includes("/home/rosaldo"), false, "checkout absoluto vazou no bloco")
-  assert.equal(/export \{ default \} from "\/"/.test(text), false)
+  assert.match(text, /modulo acompanhante ausente/)
+  assert.match(text, /Correcao: reinstale o adapter opencode a partir da raiz do checkout/)
   assert.ok(text.includes("scripts/agent-lookup.py"))
   assert.ok(text.includes("catalog/agents.index.json"))
+
+  const tempRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir()
+  const dir = mkdtempSync(join(tempRoot, "t3-registration-"))
+  const pluginPath = join(dir, "neogo-maestro-lookup.mjs")
+  const companionPath = join(dir, "neogo-maestro-lookup-index.mjs")
+  const probe = "const m = await import(process.argv[1]); " +
+    "console.log(JSON.stringify({id:m.default.id,setup:typeof m.default.setup}))"
+  const run = () => execFileSync(process.execPath,
+    ["--input-type=module", "-e", probe, pluginPath],
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  try {
+    writeFileSync(pluginPath, text)
+    const source = readFileSync(new URL("./index.mjs", import.meta.url), "utf8")
+    const repoRel = relative(dir, HERE).replace(/\\/g, "/")
+    const prefix = repoRel.startsWith(".") ? repoRel : `./${repoRel}`
+    const companion = source
+      .replace('from "./intercept.mjs"', `from "${prefix}/intercept.mjs"`)
+      .replace('from "./decide.mjs"', `from "${prefix}/decide.mjs"`)
+      .replace('new URL("../../scripts/agent-lookup.py", import.meta.url)',
+        `new URL("${prefix}/scripts/agent-lookup.py", import.meta.url)`)
+      .replace('new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url)',
+        `new URL("${prefix}/templates/maestro-agent-lookup.rule.md", import.meta.url)`)
+    assert.equal(/["']\/home\//.test(companion), false, "specifier absoluto vazou")
+    writeFileSync(companionPath, companion)
+
+    // cwd é a pasta temporária, fora do checkout: o registro ainda carrega.
+    assert.deepEqual(JSON.parse(run().trim()), {
+      id: "neogo-maestro-agent-lookup", setup: "function",
+    })
+
+    unlinkSync(companionPath)
+    let failure = ""
+    try {
+      run()
+      assert.fail("import deveria falhar sem o modulo acompanhante")
+    } catch (error) {
+      failure = `${error.stderr || ""} ${error.message || ""}`
+    }
+    assert.match(failure, /modulo acompanhante ausente/)
+    assert.match(failure, /Correcao: reinstale/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("target is a single HOME-relative safe path", () => {

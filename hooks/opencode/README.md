@@ -38,11 +38,12 @@ adapter: tudo vem do CLI e do índice em disco.
 `target`: `.config/opencode/plugin/neogo-maestro-lookup.mjs`
 
 `registration.block`: marcadores `// <!-- BEGIN neogo-opencode-maestro-lookup -->`
-e `// <!-- END neogo-opencode-maestro-lookup -->` envolvendo um `export {
-default } from "<checkout>/hooks/opencode/index.mjs"`. O diretório
-`~/.config/opencode/plugin/` é descoberto automaticamente pelo OpenCode; o
-código do plugin permanece no repo (uma única fonte). O caminho absoluto no
-bloco deve ser regenerado se o checkout mudar de lugar.
+e `// <!-- END neogo-opencode-maestro-lookup -->` envolvendo a importação relativa
+de `neogo-maestro-lookup-index.mjs`, recurso copiado para
+`~/.config/opencode/plugin/` pelo instalador (declarado em `hooks/opencode/resource`).
+O diretório `~/.config/opencode/plugin/` é descoberto automaticamente pelo
+OpenCode; o código permanece no repo como fonte única, sem caminho absoluto e
+sem depender do diretório de trabalho.
 
 ## Validação sem harness
 

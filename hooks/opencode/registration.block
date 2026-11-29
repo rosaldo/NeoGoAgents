@@ -1,30 +1,18 @@
 // <!-- BEGIN neogo-opencode-maestro-lookup -->
-// Registro V2 do plugin do Maestro. Codigo unico no repo; nada e copiado.
+// Registro V2 do plugin do Maestro. Codigo unico no repo; modulo acompanhante instalado.
 // CLI: scripts/agent-lookup.py | indice: catalog/agents.index.json
-// Sem caminho absoluto: localiza o entrypoint a partir do cwd do OpenCode
-// e de seus ancestrais, para que o registro sobreviva a mudanca do checkout.
+// Resolvido a partir do proprio arquivo do plugin: funciona com cwd arbitrario.
 import { existsSync } from "node:fs"
-import { resolve } from "node:path"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath } from "node:url"
 
-const ENTRY = "hooks/opencode/index.mjs"
-
-function findEntrypoint() {
-  let dir = process.cwd()
-  for (;;) {
-    const candidate = resolve(dir, ENTRY)
-    if (existsSync(candidate)) return candidate
-    const parent = resolve(dir, "..")
-    if (parent === dir) break
-    dir = parent
-  }
+const MODULE = new URL("./neogo-maestro-lookup-index.mjs", import.meta.url)
+if (!existsSync(MODULE)) {
   throw new Error(
-    `Registro do plugin Maestro: ${ENTRY} nao encontrado a partir de ${process.cwd()}. ` +
-    "Correcao: inicie o OpenCode dentro do checkout do NeoGoAgents " +
-    "(ou de um subdiretorio); o registro nao grava caminho absoluto."
+    `Registro do plugin Maestro: modulo acompanhante ausente em ${fileURLToPath(MODULE)}. ` +
+    "Correcao: reinstale o adapter opencode a partir da raiz do checkout " +
+    "do NeoGoAgents, com a instalacao explicita do repo."
   )
 }
-
-const { default: plugin } = await import(pathToFileURL(findEntrypoint()).href)
+const { default: plugin } = await import(MODULE.href)
 export default plugin
 // <!-- END neogo-opencode-maestro-lookup -->

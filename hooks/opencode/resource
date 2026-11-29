@@ -1,0 +1,2 @@
+# recurso acompanhante do registro global do plugin (origem relativa ao repo -> nome no alvo)
+hooks/opencode/index.mjs neogo-maestro-lookup-index.mjs
