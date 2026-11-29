@@ -1,0 +1,5 @@
+// <!-- BEGIN neogo-opencode-maestro-lookup -->
+// Registro V2 do plugin do Maestro. Codigo unico no repo; nada e copiado.
+// CLI: scripts/agent-lookup.py | indice: catalog/agents.index.json
+export { default } from "/home/rosaldo/Projetos/desenvolvimento/IA/NeoGoEcoSystem/NeoGoAgents/hooks/opencode/index.mjs"
+// <!-- END neogo-opencode-maestro-lookup -->
