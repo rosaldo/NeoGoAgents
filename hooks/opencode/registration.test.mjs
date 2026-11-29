@@ -27,12 +27,19 @@ test("registration.block satisfies installer marker contract", () => {
   assert.match(end, /^<!-- END|^.*<!-- END .*-->$/)
 })
 
-test("registration.block points to the in-repo plugin module", () => {
+test("registration.block resolves the in-repo plugin without an absolute checkout path", () => {
   const text = readFileSync(BLOCK, "utf8")
-  const match = text.match(/export \{ default \} from "([^"]+)"/)
-  assert.ok(match, "bloco deve reexportar o default do plugin")
-  assert.equal(existsSync(match[1]), true, `modulo inexistente: ${match[1]}`)
-  assert.ok(match[1].endsWith("/hooks/opencode/index.mjs"))
+  const match = text.match(/const ENTRY = "([^"]+)"/)
+  assert.ok(match, "bloco deve declarar o entrypoint relativo do plugin")
+  assert.equal(match[1], "hooks/opencode/index.mjs")
+  assert.equal(
+    existsSync(fileURLToPath(new URL(`../../${match[1]}`, import.meta.url))),
+    true,
+    `modulo inexistente: ${match[1]}`,
+  )
+  assert.match(text, /await import\(pathToFileURL\(findEntrypoint\(\)\)\.href\)/)
+  assert.equal(text.includes("/home/rosaldo"), false, "checkout absoluto vazou no bloco")
+  assert.equal(/export \{ default \} from "\/"/.test(text), false)
   assert.ok(text.includes("scripts/agent-lookup.py"))
   assert.ok(text.includes("catalog/agents.index.json"))
 })
