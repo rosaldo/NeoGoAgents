@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.13.0** (2026-11-29) · `feat` — declare generic ADAPTERS table for 16 harnesses
 - **v2.12.1** (2026-11-29) · `test` — add deterministic lookup drift gate
 - **v2.12.0** (2026-11-29) · `feat` — add sandbox-safe lookup installer with explicit sync
 - **v2.11.0** (2026-11-29) · `feat` — add portable agent lookup rule
