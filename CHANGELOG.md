@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.16.0** (2026-11-29) · `feat` — add Codex SessionStart lookup adapter
 - **v2.15.0** (2026-11-29) · `feat` — add Claude Code lookup adapter
 - **v2.14.0** (2026-11-29) · `feat` — add OpenCode V2 lookup adapter
 - **v2.13.0** (2026-11-29) · `feat` — declare generic ADAPTERS table for 16 harnesses
