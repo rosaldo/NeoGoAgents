@@ -1,0 +1,17 @@
+<!-- BEGIN neogo-zcode-maestro-lookup -->
+# Lookup de agentes — ZCode (hook-capable)
+
+Modo: `hook-capable` **somente por registro evidenciado** do SubAgent em `.zcode/agents/{slug}.md` (`integrations/README.md:49` e instalador principal, linha 1546; tabela `ADAPTERS`). Alvo: `repo:.zcode/agents/maestro.md` (escopo `repo`; somente declarado). Ponto de interceptação declarado: carregamento desse arquivo de agente no projeto. **Não há hook de escolha comprovado** neste harness — também não há hook pre-tool comprovado; **não se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Nenhum enforcement determinístico de runtime é reivindicado.
+
+<!-- BEGIN neogo-agent-lookup-rule -->
+# Regra de Lookup de Agentes
+
+- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+- `Desconhecido` significa não afirmar capacidade.
+- Falha do lookup bloqueia a delegação; sem fallback.
+<!-- END neogo-agent-lookup-rule -->
+
+CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
+No ponto de interceptação declarado, falha ou ausência do lookup = sem delegação, por REGRA; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas, índice ou segunda cópia da regra é incluída neste modelo. Sem staging em `hooks/`; o registro vive em `integrations/zcode/`. Todo conteúdo pré-existente do arquivo de agente fora deste bloco é preservado byte a byte.
+<!-- END neogo-zcode-maestro-lookup -->
