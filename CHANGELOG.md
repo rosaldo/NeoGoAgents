@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.20.0** (2026-11-29) · `feat` — add Qwen hook-capable adapter
 - **v2.19.0** (2026-11-29) · `feat` — add Antigravity hook-capable adapter
 - **v2.18.0** (2026-11-29) · `feat` — add Gemini CLI instruction-driven adapter
 - **v2.17.0** (2026-11-29) · `feat` — add Copilot instruction-driven adapter
