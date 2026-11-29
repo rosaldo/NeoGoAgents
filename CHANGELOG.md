@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.28.0** (2026-11-29) · `feat` — add Vibe instruction-driven adapter
 - **v2.27.0** (2026-11-29) · `feat` — add Hermes hook-capable adapter
 - **v2.26.0** (2026-11-29) · `feat` — add Windsurf instruction-driven adapter
 - **v2.25.0** (2026-11-29) · `feat` — add OpenClaw hook-capable adapter

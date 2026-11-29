@@ -1,0 +1,17 @@
+<!-- BEGIN neogo-vibe-maestro-lookup -->
+# Lookup de agentes — Vibe (instruction-driven)
+
+Modo: `instruction-driven`. Superfície: convenção de prompt de projeto em `.vibe/prompts/maestro.md`, sem hook de runtime evidenciado para o Vibe. Ausência ou falha do lookup bloqueia a delegação por REGRA, não por hook. Não há paridade de enforcement afirmada; sem enforcement determinístico de runtime reivindicado.
+
+<!-- BEGIN neogo-agent-lookup-rule -->
+# Regra de Lookup de Agentes
+
+- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+- `Desconhecido` significa não afirmar capacidade.
+- Falha do lookup bloqueia a delegação; sem fallback.
+<!-- END neogo-agent-lookup-rule -->
+
+CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
+Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para este arquivo. Sem staging em `hooks/`; o registro vive em `integrations/vibe/`. O conteúdo pré-existente de `.vibe/prompts/maestro.md` fora deste bloco é preservado byte a byte.
+<!-- END neogo-vibe-maestro-lookup -->
