@@ -1,0 +1,17 @@
+<!-- BEGIN neogo-kimi-maestro-lookup -->
+# Lookup de agentes — Kimi (instruction-driven)
+
+Modo: `instruction-driven` (classe (b): convenção). Superfície: system.md do agente `maestro` em `~/.config/kimi/agents/maestro/system.md`, alvo somente declarado. Nenhum hook, registro de runtime ou interceptação pre-tool foi evidenciado para o Kimi; nenhum enforcement determinístico de runtime é reivindicado e nenhuma paridade de enforcement é afirmada.
+
+<!-- BEGIN neogo-agent-lookup-rule -->
+# Regra de Lookup de Agentes
+
+- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+- `Desconhecido` significa não afirmar capacidade.
+- Falha do lookup bloqueia a delegação; sem fallback.
+<!-- END neogo-agent-lookup-rule -->
+
+CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
+Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para este system.md. Sem staging em `hooks/`; o registro vive em `integrations/kimi/`.
+<!-- END neogo-kimi-maestro-lookup -->
