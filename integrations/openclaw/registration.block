@@ -1,0 +1,17 @@
+<!-- BEGIN neogo-openclaw-maestro-lookup -->
+# Lookup de agentes — OpenClaw (hook-capable por registro evidenciado; alvo instruction-driven)
+
+Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do workspace `AGENTS.md` do agente maestro: `integrations/README.md:45` e `install[.]sh:1541` registram o workspace `.openclaw/agency-agents/{slug}/` (AGENTS.md/SOUL.md/IDENTITY.md). O **ALVO É instruction-driven**: `~/.openclaw/agency-agents/maestro/AGENTS.md` contém a regra marcada abaixo e depende de ela ser seguida pelo agente. **NÃO há pre-tool comprovado** neste harness e **NÃO se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Registro evidenciado não é hook de escolha: nenhum enforcement determinístico de runtime é reivindicado aqui.
+
+<!-- BEGIN neogo-agent-lookup-rule -->
+# Regra de Lookup de Agentes
+
+- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+- `Desconhecido` significa não afirmar capacidade.
+- Falha do lookup bloqueia a delegação; sem fallback.
+<!-- END neogo-agent-lookup-rule -->
+
+CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
+No alvo, ausência ou falha do lookup = sem delegação **por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para este AGENTS.md. Conteúdo pré-existente fora do bloco marcado é preservado byte a byte pelo instalador genérico; sem staging em `hooks/`, apenas `integrations/openclaw/`.
+<!-- END neogo-openclaw-maestro-lookup -->

@@ -78,6 +78,11 @@ integrations/openclaw/*
 integrations/qwen/agents/
 integrations/kimi/*/
 !integrations/openclaw/README.md
+# OpenClaw adapter artifacts (rollout, not generated agent files)
+!integrations/openclaw/registration.block
+!integrations/openclaw/target
+!integrations/openclaw/verify.py
+!integrations/openclaw/verify-sandbox.py
 !integrations/kimi/README.md
 integrations/codex/agents/*
 integrations/osaurus/agency-*/
