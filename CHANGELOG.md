@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.12.0** (2026-11-29) · `feat` — add sandbox-safe lookup installer with explicit sync
 - **v2.11.0** (2026-11-29) · `feat` — add portable agent lookup rule
 - **v2.10.0** (2026-11-29) · `feat` — trim Maestro always-on roster to agent slugs
 - **v2.9.1** (2026-11-29) · `test` — cover agent lookup determinism fixtures
