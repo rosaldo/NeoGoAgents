@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.18.0** (2026-11-29) · `feat` — add Gemini CLI instruction-driven adapter
 - **v2.17.0** (2026-11-29) · `feat` — add Copilot instruction-driven adapter
 - **v2.16.1** (2026-11-29) · `test` — record three-harness delegation interference evidence
 - **v2.16.0** (2026-11-29) · `feat` — add Codex SessionStart lookup adapter

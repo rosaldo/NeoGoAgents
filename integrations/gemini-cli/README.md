@@ -1,44 +1,11 @@
-# Gemini CLI Integration
+# Adapter Gemini CLI — lookup do Maestro
 
-Packages all Agency agents as Gemini CLI subagents. These agents
-install to `~/.gemini/agents/`.
+- **Modo:** `instruction-driven`. Alvo: `repo:.gemini/agents/maestro.md` (escopo `repo`).
+- **Superfície:** convenção de arquivo de agente. Nenhum hook/registro de runtime evidenciado para o Gemini CLI; **nenhuma paridade de enforcement é afirmada**.
+- **Fail-closed:** ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo, sem sugestão inventada.
+- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico grava no alvo. O bloco marcado da regra é byte idêntico a `templates/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas nem cópia do índice.
+- **CLI único:** `uvx python scripts/agent-lookup.py --query "<consulta>"` (caminho relativo a `NeoGoAgents/`).
+- **Contrato com instalador/gate:** `target` (uma linha, com prefixo `repo:`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Registro descoberto em `integrations/gemini-cli/`; nenhum staging manual em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
+- **Estado:** somente modelo local. O caminho real `.gemini/` não foi escrito e a sincronização de globais não foi executada no repositório real.
 
-## Install
-
-```bash
-# Generate the Gemini CLI agent files first
-./scripts/convert.sh --tool gemini-cli
-
-# Then install them to ~/.gemini/agents/
-./scripts/install.sh --tool gemini-cli
-```
-
-## Use an Agent
-
-In Gemini CLI, reference an agent by name in your prompt:
-
-```
-Use the frontend-developer agent to help me build this UI.
-```
-
-Or invoke the agent directly if your version of Gemini CLI supports it:
-
-```bash
-gemini --agent frontend-developer "How should I structure this React component?"
-```
-
-## Structure
-
-```
-~/.gemini/agents/
-  frontend-developer.md
-  backend-architect.md
-  reality-checker.md
-  ...
-```
-
-## Regenerate
-
-```bash
-./scripts/convert.sh --tool gemini-cli
-```
+Validação local somente leitura: executar o verificador deste diretório via `uvx python integrations/gemini-cli/verify.py`, sem argumentos. A verificação compara os bytes do bloco com o template, confere o alvo e o modo na tabela declarativa e falha com código 3 e correção explícita em caso de drift; nenhuma escrita é realizada.

@@ -1,0 +1,17 @@
+<!-- BEGIN neogo-gemini-cli-maestro-lookup -->
+# Lookup de agentes — Gemini CLI (instruction-driven)
+
+Modo: `instruction-driven`. Superfície: convenção de arquivo de agente no repositório, sem hook de runtime evidenciado para o Gemini CLI. Ausência ou falha do lookup bloqueia a delegação por REGRA, não por hook. Não há paridade de enforcement afirmada.
+
+<!-- BEGIN neogo-agent-lookup-rule -->
+# Regra de Lookup de Agentes
+
+- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+- `Desconhecido` significa não afirmar capacidade.
+- Falha do lookup bloqueia a delegação; sem fallback.
+<!-- END neogo-agent-lookup-rule -->
+
+CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
+Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Nenhuma lista de agentes, descrição, ferramenta ou índice é copiada para este arquivo.
+<!-- END neogo-gemini-cli-maestro-lookup -->
