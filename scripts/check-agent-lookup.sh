@@ -1,0 +1,1199 @@
+#!/usr/bin/env bash
+# check-agent-lookup.sh — B.4: gate determinístico de drift do lookup do Maestro.
+#
+# Uso:
+#   ./scripts/check-agent-lookup.sh
+#   NEOGO_CHECK_HOME=/tmp/casa-de-teste ./scripts/check-agent-lookup.sh
+#
+# Contrato (FR-8, spec §5.4-§5.5):
+#   - local, determinístico, sem rede, sem escrita em arquivo auditado;
+#   - o índice é REGENERADO em área temporária (cópia das entradas) e comparado
+#     byte a byte com catalog/agents.index.json; divergência imprime diff e FAIL;
+#   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
+#     com templates/maestro-agent-lookup.rule.md;
+#   - antes de `scripts/install-maestro-lookup.sh --sync-globals` (B.3, não
+#     executado por esta task), convenção SEM bloco é PENDENTE/NA, não FAIL.
+#     O mesmo vale para adapters: descoberta genérica em hooks/<id>/ e
+#     integrations/<id>/; ausentes (E.1-E.13) são PENDENTE/NA; quando
+#     existirem, ponteiros divergentes ou duplo registro falham, e após
+#     --sync-globals a ausência do registro no alvo de um adapter existente
+#     também falha;
+#   - a tabela templates/maestro-adapters.json (E.0) é iterada; os ids canonicos
+#     vem de tools.json. Entrada removida, hardcode parcial de ids, alvo/escopo
+#     não resolvido ou adapter divergente da tabela = FAIL com diff;
+#   - blocos parciais/duplicados em qualquer arquivo auditado = FAIL imediato;
+#   - Python somente via `uvx python`. Sem instalacao de dependencias, processos
+#     em segundo plano, servidor ou rede.
+#
+# NEOGO_CHECK_HOME é um override de LEITURA para testes em cópia temporária;
+# nunca altera os globais reais. Cache do uv e arquivos gerados ficam no temp.
+# Códigos: 0 = PASS (com PENDENTE/NA honestos), 1 = FAIL.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" || exit 1; pwd -P)"
+ROOT="$(cd -- "$SCRIPT_DIR/.." || exit 1; pwd -P)"
+HOME_DIR="${NEOGO_CHECK_HOME:-${HOME:-}}"
+
+if [[ -z "$HOME_DIR" || ! -d "$HOME_DIR" ]]; then
+  echo "FAIL: HOME indisponivel para leitura das convencoes (use NEOGO_CHECK_HOME em testes)" >&2
+  exit 1
+fi
+if ! command -v uvx >/dev/null 2>&1; then
+  echo "FAIL: uvx indisponivel; Python deve ser executado via 'uvx python'" >&2
+  exit 1
+fi
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/neogo-check-agent-lookup.XXXXXX")" || {
+  echo "FAIL: nao foi possivel criar area temporaria" >&2
+  exit 1
+}
+cleanup() { rm -rf -- "$WORK"; }
+trap cleanup EXIT
+
+export UV_OFFLINE=1
+export UV_CACHE_DIR="$WORK/uv-cache"
+export PYTHONDONTWRITEBYTECODE=1
+
+uvx python - "$ROOT" "$HOME_DIR" "$WORK" <<'PY'
+from __future__ import annotations
+
+import contextlib
+import difflib
+import importlib.util
+import io
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:  # Python < 3.11; um bloco TOML encontrado ainda falha fechado
+    tomllib = None
+
+sys.dont_write_bytecode = True
+
+ROOT = Path(sys.argv[1]).resolve()
+HOME_DIR = Path(sys.argv[2]).resolve()
+WORK = Path(sys.argv[3]).resolve()
+
+# Descoberta generica: qualquer id da tabela pode registrar em uma das duas
+# raizes. Nenhum id/caminho e fixo; duplo registro do mesmo id = ambiguidade.
+ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")
+
+NAMES_BEGIN = "<!-- BEGIN neogo-agent-names -->"
+NAMES_END = "<!-- END neogo-agent-names -->"
+RULE_BEGIN = "<!-- BEGIN neogo-agent-lookup-rule -->"
+RULE_END = "<!-- END neogo-agent-lookup-rule -->"
+PAIRS = ((NAMES_BEGIN, NAMES_END), (RULE_BEGIN, RULE_END))
+
+INDEX = ROOT / "catalog" / "agents.index.json"
+DIVISIONS = ROOT / "divisions.json"
+TEMPLATE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
+CORE = ROOT / "specialized" / "agents-orchestrator.md"
+REFERENCE = ROOT / "specialized" / "agents-orchestrator.reference.md"
+SKILL = ROOT / "skills" / "maestro" / "SKILL.md"
+CORE_REL = "specialized/agents-orchestrator.md"
+GENERATOR = ROOT / "scripts" / "build-agent-index.py"
+
+INSTALLER = ROOT / "scripts" / "install-maestro-lookup.sh"
+CHECKER = ROOT / "scripts" / "check-agent-lookup.sh"
+INSTALL_TEXT = INSTALLER.read_text(encoding="utf-8", errors="replace") if INSTALLER.is_file() else ""
+CHECK_TEXT = CHECKER.read_text(encoding="utf-8", errors="replace") if CHECKER.is_file() else ""
+ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
+TOOLS = ROOT / "tools.json"
+ADAPTER_FIELDS = {"id", "modo", "alvo", "escopo", "verificação"}
+ADAPTER_MODES = {"hook-capable", "instruction-driven"}
+ADAPTER_SCOPES = {"user", "repo"}
+
+# Convencoes vem de RULE_TARGETS. Nao capturar IMPORT_LINE ("@AGENTS.md") como
+# arquivo: a linha de import e semantica, avaliada separadamente abaixo.
+def declared_conventions() -> tuple[tuple[str, Path], ...]:
+    match = re.search(r"^\s*RULE_TARGETS\s*=\s*\((.*?)^\s*\)", INSTALL_TEXT,
+                      re.MULTILINE | re.DOTALL)
+    pairs = re.findall(r'\(\s*"([^"]+)"\s*,\s*"[^"]*"\s*\)', match.group(1)) if match else []
+    return tuple((f"convencao {i + 1}: {rel}", HOME_DIR / rel)
+                 for i, rel in enumerate(pairs))
+
+
+CONVENTIONS = declared_conventions()
+
+# Linha de import declarada pelo instalador: e uma linha dentro de um arquivo,
+# nao um caminho de convencao a ser exigido no HOME.
+IMPORT_LINE_VALUE = ""
+_match = re.search(r'^\s*IMPORT_LINE\s*=\s*[\'"]([^\'"]+)[\'"]', INSTALL_TEXT, re.MULTILINE)
+if _match:
+    IMPORT_LINE_VALUE = _match.group(1)
+IMPORT_TARGET = None
+for _line in INSTALL_TEXT.splitlines():
+    if re.match(r'\s*target\s*=\s*HOME\s*/', _line) and '"' in _line:
+        _segments = re.findall(r'"([^"]+)"', _line)
+        if _segments:
+            IMPORT_TARGET = HOME_DIR.joinpath(*_segments)
+        break
+
+failures: list[str] = []
+pending: list[str] = []
+
+
+def label(path: Path) -> str:
+    for base, prefix in ((ROOT, ""), (HOME_DIR, "~/")):
+        try:
+            return prefix + path.relative_to(base).as_posix()
+        except ValueError:
+            pass
+    return str(path)
+
+
+def ok(message: str) -> None:
+    print(f"OK       {message}")
+
+
+def fail(message: str) -> None:
+    print(f"FAIL     {message}")
+    failures.append(message)
+
+
+def na(message: str) -> None:
+    print(f"PENDENTE {message}")
+    pending.append(message)
+
+
+def show_diff(name: str, expected: bytes, actual: bytes, limit: int = 60) -> None:
+    left = expected.decode("utf-8", "replace").splitlines()
+    right = actual.decode("utf-8", "replace").splitlines()
+    lines = list(
+        difflib.unified_diff(
+            left, right, fromfile=name, tofile=name + " (atual)", lineterm=""
+        )
+    )
+    print(f"--- diff {name} ---", file=sys.stderr)
+    for line in lines[:limit]:
+        print(line, file=sys.stderr)
+    if len(lines) > limit:
+        print(f"... {len(lines) - limit} linhas de diff omitidas", file=sys.stderr)
+
+
+def read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        fail(f"nao foi possivel ler {label(path)}: {exc.strerror or exc}")
+        return None
+
+
+# Mesma gramatica de resolve_target() do instalador (FR-12/E.0):
+# sem prefixo ou ~/ -> HOME; repo: -> raiz do repo; sem '..', barra inicial ou '\'.
+def resolve_target(spec: str) -> Path | None:
+    base = HOME_DIR
+    relative = spec
+    if spec.startswith("repo:"):
+        base = ROOT
+        relative = spec[len("repo:"):]
+    elif spec.startswith("~/"):
+        relative = spec[len("~/"):]
+    if (not relative or relative.startswith("/") or ".." in relative
+            or "\\" in relative or not all(
+                c.isascii() and (c.isalnum() or c in "._/-") for c in relative)):
+        return None
+    return base / relative
+
+
+def dump_json(value) -> bytes:
+    return json.dumps(value, indent=2, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
+
+def canonical_ids() -> list[str]:
+    """Os ids canonicos vem de tools.json; nenhum id e fixo no gate."""
+    raw = read(TOOLS)
+    if raw is None:
+        return []
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"{label(TOOLS)}: JSON invalido ({exc})")
+        return []
+    tools = data.get("tools") if isinstance(data, dict) else None
+    if not isinstance(tools, dict) or not tools:
+        fail(f"{label(TOOLS)}: objeto 'tools' ausente ou vazio")
+        return []
+    return sorted(tools)
+
+
+def load_adapters() -> list[dict]:
+    """Valida a tabela E.0: 16 entradas canonicas, campos, alvos e escopos."""
+    raw = read(ADAPTERS_TABLE)
+    if raw is None:
+        return []
+    try:
+        table = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"{label(ADAPTERS_TABLE)}: JSON invalido ({exc})")
+        return []
+    if not isinstance(table, list) or not table:
+        fail(f"{label(ADAPTERS_TABLE)}: nao e uma lista de entradas")
+        return []
+    canonical = canonical_ids()
+    ids: set[str] = set()
+    targets: set[Path] = set()
+    for position, entry in enumerate(table, 1):
+        where = f"tabela ADAPTERS entrada {position}"
+        if not isinstance(entry, dict) or set(entry) != ADAPTER_FIELDS:
+            fail(f"{where}: campos obrigatorios ausentes ou extras")
+            continue
+        ident, mode, alvo, scope, verification = (
+            entry["id"], entry["modo"], entry["alvo"], entry["escopo"],
+            entry["verificação"])
+        if not isinstance(ident, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", ident):
+            fail(f"{where}: id invalido: {ident!r}")
+            continue
+        if ident in ids:
+            fail(f"tabela ADAPTERS: id duplicado {ident}")
+            continue
+        ids.add(ident)
+        if mode not in ADAPTER_MODES:
+            fail(f"tabela ADAPTERS adapter {ident}: modo invalido {mode!r}; "
+                 "use hook-capable ou instruction-driven")
+        if not isinstance(verification, str) or not verification.strip():
+            fail(f"tabela ADAPTERS adapter {ident}: verificacao ausente")
+        if not isinstance(alvo, str):
+            fail(f"tabela ADAPTERS adapter {ident}: alvo invalido")
+            continue
+        target = resolve_target(alvo)
+        if target is None:
+            fail(f"tabela ADAPTERS adapter {ident}: alvo nao resolvido: {alvo!r}")
+            continue
+        expected_scope = "repo" if alvo.startswith("repo:") else "user"
+        if scope != expected_scope:
+            fail(f"tabela ADAPTERS adapter {ident}: escopo {scope!r} "
+                 f"incoerente com alvo {alvo!r}")
+        if target in targets:
+            fail(f"tabela ADAPTERS: alvo duplicado {alvo}")
+        targets.add(target)
+    if canonical:
+        missing, extra = sorted(set(canonical) - ids), sorted(ids - set(canonical))
+        if sorted(ids) != canonical:
+            fail(f"tabela ADAPTERS divergente de tools.json "
+                 f"(tabela={len(ids)}, canonicos={len(canonical)}, "
+                 f"faltam={missing}, extras={extra})")
+            show_diff("templates/maestro-adapters.json ids",
+                      dump_json(canonical), dump_json(sorted(ids)))
+    return table
+
+
+CANONICAL = canonical_ids()
+ADAPTERS = load_adapters()
+HARNESSES = tuple(entry["id"] for entry in ADAPTERS
+                  if isinstance(entry, dict) and isinstance(entry.get("id"), str))
+TABLE_IDS = set(HARNESSES)
+
+
+def check_static_hardcode() -> None:
+    """Falha se instalador/gate trazerem lista literal parcial de ids."""
+    if not CANONICAL:
+        return
+    canonical = set(CANONICAL)
+    assignment = re.compile(
+        r"\b(?:ADAPTERS|HARNESSES|HARNESSES_IDS|IDS)\s*=\s*[\[(]([^\])]*)[\])]")
+    for text, where in ((INSTALL_TEXT, "instalador"), (CHECK_TEXT, "gate")):
+        for lineno, line in enumerate(text.splitlines(), 1):
+            quoted = re.findall(r"['\"]([A-Za-z0-9][A-Za-z0-9._-]*)['\"]", line)
+            hits = sorted(set(token for token in quoted if token in canonical))
+            if 2 <= len(hits) < len(canonical):
+                fail(f"{where} linha {lineno}: hardcode parcial de ids {hits}; "
+                     "iterar templates/maestro-adapters.json")
+                show_diff(f"{where}: hardcode de ids", b"tabela ADAPTERS (sem ids fixos)\n",
+                          (line + "\n").encode("utf-8", "replace"))
+        for match in assignment.finditer(text):
+            hits = sorted(set(token for token in
+                              re.findall(r"['\"]([A-Za-z0-9][A-Za-z0-9._-]*)['\"]",
+                                         match.group(1)) if token in canonical))
+            if 0 < len(hits) < len(canonical):
+                fail(f"{where}: lista fixa de ids {hits}; use a tabela ADAPTERS")
+                show_diff(f"{where}: lista fixa de ids",
+                          b"tabela ADAPTERS (sem ids fixos)\n",
+                          (match.group(0) + "\n").encode("utf-8", "replace"))
+
+
+def adapter_dirs() -> list[Path]:
+    """Diretorios candidatos: possuem target e/ou registration.block, em qualquer raiz."""
+    found: list[Path] = []
+    for base in ADAPTER_ROOTS:
+        if not base.is_dir():
+            continue
+        for directory in sorted(p for p in base.iterdir() if p.is_dir()):
+            if ((directory / "target").is_file()
+                    or (directory / "registration.block").is_file()):
+                found.append(directory)
+    return found
+
+
+def discover_from_table():
+    """Mapeia hooks/<id>/ ou integrations/<id>/ a uma entrada da tabela."""
+    by_target = {resolve_target(entry["alvo"]): entry for entry in ADAPTERS
+                 if isinstance(entry, dict) and isinstance(entry.get("alvo"), str)
+                 and resolve_target(entry["alvo"]) is not None}
+    mapping: dict[str, dict] = {}
+    for directory in adapter_dirs():
+        target_file = directory / "target"
+        if not target_file.is_file():
+            continue
+        lines = [line.strip() for line in target_file.read_text(
+            encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        target = resolve_target(lines[0]) if len(lines) == 1 else None
+        entry = by_target.get(target) if target is not None else None
+        if entry is None:
+            fail(f"adapter {directory.name}: alvo {lines if len(lines) != 1 else lines[0]!r} "
+                 "divergente da tabela ADAPTERS")
+            continue
+        ident = entry["id"]
+        if directory.name in TABLE_IDS and directory.name != ident:
+            fail(f"adapter {directory.name}: alvo diverge da entrada {directory.name} "
+                 "da tabela ADAPTERS")
+        if ident in mapping:
+            fail(f"adapter {ident}: registro ambiguo em {label(mapping[ident]['directory'])} "
+                 f"e {label(directory)}; use apenas uma raiz por id")
+            continue
+        mapping[ident] = {"entry": entry, "directory": directory}
+    return mapping
+
+
+def is_neogo_entry(entry) -> bool:
+    if isinstance(entry, dict):
+        return "neogo" in entry
+    return isinstance(entry, str) and "neogo" in entry
+
+
+def neogo_entries(container) -> list:
+    return [entry for entry in container if is_neogo_entry(entry)] if isinstance(container, list) else []
+
+
+def expected_payload(reg_raw: bytes) -> dict:
+    try:
+        wrapped = json.loads("{\n" + reg_raw.decode("utf-8") + "\n}\n")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    return {k: v for k, v in wrapped.items()
+            if not k.startswith("BEGIN ") and not k.startswith("END ")}
+
+
+def command_strings(value) -> list[str]:
+    found: list[str] = []
+    if isinstance(value, str) and re.search(r"\.(?:mjs|js|py|sh)\b", value):
+        found.append(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            found.extend(command_strings(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(command_strings(item))
+    return found
+
+
+def structural_signature(entry) -> dict:
+    """Identidade da entry: matcher/what e comandos, sem depender de marcadores."""
+    if not isinstance(entry, dict):
+        return {}
+    signature = {key: entry[key] for key in ("matcher", "what", "type", "event")
+                 if key in entry}
+    commands = sorted(set(command_strings(entry)))
+    if commands:
+        signature["commands"] = commands
+    return signature
+
+
+def structurally_matches(actual, expected) -> bool:
+    left, right = structural_signature(actual), structural_signature(expected)
+    return bool(left) and left == right
+
+
+def exact_lines(raw: bytes, marker: str) -> list[int]:
+    text = raw.decode("utf-8", "replace")
+    return [i for i, line in enumerate(text.splitlines()) if line == marker]
+
+
+def marker_report(path: Path, marker: str) -> tuple[int, int]:
+    raw = read(path)
+    if raw is None:
+        return 0, 0
+    text = raw.decode("utf-8", "replace")
+    return len(exact_lines(raw, marker)), text.count(marker)
+
+
+def block_bytes(raw: bytes, begin: str, end: str, what: str) -> bytes | None:
+    lines = raw.decode("utf-8", "replace").splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == begin]
+    stops = [i for i, line in enumerate(lines) if line.rstrip("\r\n") == end]
+    if len(starts) != 1 or len(stops) != 1 or starts[0] >= stops[0]:
+        fail(f"{what}: par de marcadores ausente/duplicado/fora de ordem "
+             f"(BEGIN={len(starts)}, END={len(stops)})")
+        return None
+    return "".join(lines[starts[0] + 1:stops[0]]).encode("utf-8")
+
+
+# --- 0) tabela ADAPTERS e ausencia de hardcode parcial ----------------------
+
+print("== 0. tabela ADAPTERS (E.0) ==")
+check_static_hardcode()
+if ADAPTERS and len(ADAPTERS) == len(CANONICAL) and not any(
+        "tabela ADAPTERS" in message for message in failures):
+    ok(f"tabela ADAPTERS: {len(ADAPTERS)} entradas, ids/escopos/alvos validados "
+       "contra tools.json; nenhum id fixo no instalador/gate")
+MAPPING = discover_from_table()
+# Alvos de configuracao sao nomeados pelo diretorio do adapter (ex.: hooks/claude),
+# que pode divergir do id canonico (claude-code): indice tambem por nome de diretorio.
+BY_DIRNAME = {item["directory"].name: item for item in MAPPING.values()}
+
+# --- 7) marcadores parciais/duplicados em qualquer arquivo auditado ---------
+
+print("== 7. marcadores (parcial/duplicado/segunda copia) ==")
+adapters_existing = [
+    p for directory in adapter_dirs()
+    for p in sorted(directory.rglob("*")) if p.is_file()
+]
+audited = [INDEX, TEMPLATE, CORE, REFERENCE, SKILL]
+audited += [path for _, path in CONVENTIONS if path.is_file()]
+audited += adapters_existing
+bad_files: set[Path] = set()
+
+# Em registration.block os unicos marcadores estruturais sao a primeira e a
+# ultima linha; marcadores de regra citados dentro do conteudo sao documentacao
+# (nao um bloco) e nao podem gerar falso positivo de "marcador parcial".
+adapter_owned: dict[Path, set[str]] = {}
+for directory in adapter_dirs():
+    reg = directory / "registration.block"
+    if reg.is_file():
+        lines = reg.read_text(encoding="utf-8", errors="replace").splitlines()
+        if len(lines) >= 2:
+            owned = {lines[0].rstrip(), lines[-1].rstrip()}
+            adapter_owned[reg] = owned
+            # O par estrutural do proprio registration.block e unico: duplicar
+            # BEGIN/END e fail closed mesmo antes de qualquer sincronizacao.
+            for marker in owned:
+                exact, substrings = marker_report(reg, marker)
+                if exact != 1 or substrings != 1:
+                    fail(f"{label(reg)}: marcador estrutural {marker} duplicado/parcial "
+                         f"(linhas exatas={exact}, ocorrencias={substrings})")
+                    show_diff(f"{label(reg)} {marker}", (marker + "\n").encode(),
+                              (f"exatas={exact}, ocorrencias={substrings}\n").encode())
+            for marker in (NAMES_BEGIN, NAMES_END, RULE_BEGIN, RULE_END):
+                _exact, substrings = marker_report(reg, marker)
+                if substrings > 1:
+                    fail(f"{label(reg)}: marcador {marker} duplicado "
+                         f"(ocorrencias={substrings})")
+
+for path in audited:
+    if not path.is_file():
+        continue
+    raw = read(path)
+    if raw is None:
+        bad_files.add(path)
+        continue
+    owned = adapter_owned.get(path)
+    for marker in (NAMES_BEGIN, NAMES_END, RULE_BEGIN, RULE_END):
+        if owned is not None and marker not in owned:
+            continue
+        exact, substrings = marker_report(path, marker)
+        if substrings != exact or exact > 1:
+            fail(f"{label(path)}: marcador parcial/duplicado {marker} "
+                 f"(linhas exatas={exact}, ocorrencias={substrings})")
+            bad_files.add(path)
+    is_core = path == CORE
+    is_convention = path in [p for _, p in CONVENTIONS]
+    for begin, end in PAIRS:
+        if owned is not None and begin not in owned:
+            continue
+        starts = exact_lines(raw, begin)
+        stops = exact_lines(raw, end)
+        if len(starts) != len(stops) or (starts and starts[0] >= stops[0]):
+            fail(f"{label(path)}: par {begin} incompleto/desordenado")
+            bad_files.add(path)
+            continue
+        allowed = {1} if (is_core and begin == NAMES_BEGIN) else (
+            {0, 1} if (is_convention and begin == RULE_BEGIN) else {0}
+        )
+        if len(starts) not in allowed:
+            fail(f"{label(path)}: {len(starts)} bloco(s) {begin}; esperado "
+                 f"{sorted(allowed)} neste arquivo")
+            bad_files.add(path)
+if not failures:
+    ok("marcadores unicos/ordenados; nenhuma segunda copia em SKILL/convencoes")
+
+
+# --- 1) indice regenerado em temp vs indice commitado -----------------------
+
+print("== 1. regeneracao deterministica do indice ==")
+index_bytes = read(INDEX)
+payload: dict | None = None
+if index_bytes is not None:
+    try:
+        decoded = json.loads(index_bytes.decode("utf-8"))
+        if not isinstance(decoded, dict):
+            raise ValueError("topo do JSON nao e objeto")
+        payload = decoded
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        fail(f"{label(INDEX)}: JSON invalido ({exc})")
+
+if DIVISIONS.is_file() and GENERATOR.is_file() and payload is not None:
+    try:
+        divisions = payload.get("divisions")
+        if not isinstance(divisions, list) or not divisions:
+            raise ValueError("campo 'divisions' ausente ou invalido")
+        mirror = WORK / "mirror"
+        mirror.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(DIVISIONS, mirror / "divisions.json")
+        copied = 0
+        for division in divisions:
+            source = ROOT / str(division)
+            if not source.is_dir():
+                fail(f"diretorio da divisao '{division}' ausente na copia de entrada")
+                continue
+            for md in sorted(source.rglob("*.md")):
+                if not md.is_file():
+                    continue
+                target = mirror / str(division) / md.relative_to(source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(md, target)
+                copied += 1
+        spec = importlib.util.spec_from_file_location("neogo_build_index", GENERATOR)
+        if spec is None or spec.loader is None:
+            raise RuntimeError("nao foi possivel importar build-agent-index.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.ROOT = mirror
+        module.DIVISIONS_FILE = mirror / "divisions.json"
+        module.OUT = mirror / "catalog" / "agents.index.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = module.main()
+        if code != 0:
+            fail(f"gerador retornou {code} na area temporaria")
+        else:
+            regenerated = module.OUT.read_bytes()
+            if regenerated == index_bytes:
+                ok(f"indice: {len(divisions)} divisoes, {copied} arquivos .md copiados, bytes identicos")
+            else:
+                fail("indice regenerado != catalog/agents.index.json (diff anexo)")
+                show_diff("catalog/agents.index.json", index_bytes, regenerated)
+    except Exception as exc:  # falha fechada: qualquer erro de regeneracao e drift
+        fail(f"regeneracao do indice falhou: {type(exc).__name__}: {exc}")
+else:
+    fail("fontes necessarias ausentes para regenerar o indice")
+
+
+slugs: list[str] = []
+agents: list[dict] = []
+if payload is not None:
+    if payload.get("schema_version") != 1:
+        fail("catalog/agents.index.json: schema_version != 1")
+    raw_agents = payload.get("agents")
+    if not isinstance(raw_agents, list) or not all(isinstance(a, dict) for a in raw_agents):
+        fail("catalog/agents.index.json: campo 'agents' invalido")
+    else:
+        agents = raw_agents
+        slugs = [a.get("slug") for a in agents]
+        if any(not isinstance(s, str) or not s for s in slugs):
+            fail("catalog/agents.index.json: slug vazio/invalido")
+        else:
+            if len(set(slugs)) != len(slugs):
+                fail("catalog/agents.index.json: slugs duplicados")
+            if slugs != sorted(slugs):
+                fail("catalog/agents.index.json: slugs fora de ordem crescente")
+
+
+# --- 2) regra sincronizada nas convencoes vs template -----------------------
+
+print("== 2. regra das convencoes (bloco marcado) ==")
+template_bytes = read(TEMPLATE) if TEMPLATE.is_file() else None
+if template_bytes is None:
+    fail("template da regra ausente/ilegivel")
+
+# Marcador de regra em arquivo nao previsto pelo baseline = FAIL.
+# Baseline previsto: convencoes declaradas, template, e alvos declarados
+# pelos adapters da tabela (onde marcadores/entry neogo sao esperados).
+expected_rule_files = {path.resolve() for _, path in CONVENTIONS}
+expected_rule_files.add(TEMPLATE.resolve())
+for _entry in ADAPTERS:
+    if isinstance(_entry, dict) and isinstance(_entry.get("alvo"), str):
+        _t = resolve_target(_entry["alvo"])
+        if _t is not None:
+            expected_rule_files.add(_t.resolve())
+# Tambem incluir alvos descobertos por adapters existentes (hooks/integrations).
+for _item in MAPPING.values():
+    _dir = _item.get("directory")
+    if _dir is None:
+        continue
+    _tf = _dir / "target"
+    if _tf.is_file():
+        _lines = [l.strip() for l in _tf.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+        if len(_lines) == 1:
+            _rt = resolve_target(_lines[0])
+            if _rt is not None:
+                expected_rule_files.add(_rt.resolve())
+rule_scan_roots = [HOME_DIR / ".claude", HOME_DIR / ".codex",
+                   HOME_DIR / ".config" / "opencode", HOME_DIR / ".gemini",
+                   HOME_DIR / ".config" / "gemini"]
+for scan_root in rule_scan_roots:
+    if not scan_root.is_dir():
+        continue
+    for candidate in sorted(scan_root.rglob("*")):
+        if not candidate.is_file() or candidate.resolve() in expected_rule_files:
+            continue
+        try:
+            raw_scan = candidate.read_bytes()
+        except OSError:
+            continue
+        if RULE_BEGIN in raw_scan.decode("utf-8", "replace"):
+            fail(f"marcador {RULE_BEGIN} em arquivo nao previsto pelo baseline: {label(candidate)}")
+            show_diff(f"{label(candidate)} marcador inesperado",
+                      b"<sem marcador neogo-agent-lookup-rule>\n",
+                      (RULE_BEGIN + "\n").encode())
+
+
+def has_rule_block(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    raw = read(path) or b""
+    starts = exact_lines(raw, RULE_BEGIN)
+    stops = exact_lines(raw, RULE_END)
+    return len(starts) == len(stops) == 1 and starts[0] < stops[0]
+
+
+sync_done = any(has_rule_block(path) for _, path in CONVENTIONS)
+if not sync_done:
+    na("--sync-globals nao executado: convencoes sem bloco de regra sao NA, nao FAIL")
+for name, path in CONVENTIONS:
+    if not path.is_file():
+        if sync_done:
+            fail(f"convencao {name} ({label(path)}) ausente apos --sync-globals")
+        else:
+            na(f"convencao {name}: arquivo ausente; NA ate --sync-globals")
+        continue
+    if path in bad_files:
+        continue
+    if not has_rule_block(path):
+        if sync_done:
+            fail(f"convencao {name}: bloco de regra ausente apos --sync-globals")
+        else:
+            na(f"convencao {name}: sem bloco de regra; NA ate --sync-globals")
+        continue
+    raw = read(path)
+    content = block_bytes(raw or b"", RULE_BEGIN, RULE_END, label(path)) if raw is not None else None
+    if content is not None and template_bytes is not None:
+        if content == template_bytes:
+            ok(f"regra {name}: byte a byte identica ao template")
+        else:
+            fail(f"regra {name} divergente do template (diff anexo)")
+            show_diff(f"regra {name} (template)", template_bytes, content)
+
+# A linha de import e semantica: "@AGENTS.md" e conteudo de uma linha no alvo
+# declarado, nao um arquivo ~/@AGENTS.md a ser exigido como convencao.
+if IMPORT_LINE_VALUE and IMPORT_TARGET is not None:
+    raw_import = read(IMPORT_TARGET) if IMPORT_TARGET.is_file() else None
+    if raw_import is None:
+        if sync_done:
+            fail(f"linha de import {IMPORT_LINE_VALUE} ausente em {label(IMPORT_TARGET)}")
+        else:
+            na(f"linha de import {IMPORT_LINE_VALUE}: NA ate --sync-globals")
+    else:
+        lines = raw_import.decode("utf-8", "replace").splitlines()
+        hits = [i + 1 for i, line in enumerate(lines) if line.strip() == IMPORT_LINE_VALUE]
+        if len(hits) > 1:
+            fail(f"linha de import {IMPORT_LINE_VALUE} duplicada em {label(IMPORT_TARGET)}")
+            show_diff(f"{label(IMPORT_TARGET)} import",
+                      (IMPORT_LINE_VALUE + "\n").encode(),
+                      ("\n".join(lines[i - 1] for i in hits) + "\n").encode())
+        elif len(hits) == 1:
+            ok(f"linha de import {IMPORT_LINE_VALUE} presente em {label(IMPORT_TARGET)}")
+        elif sync_done:
+            fail(f"linha de import {IMPORT_LINE_VALUE} ausente em {label(IMPORT_TARGET)}")
+            show_diff(f"{label(IMPORT_TARGET)} import",
+                      (IMPORT_LINE_VALUE + "\n").encode(), b"<nenhuma>\n")
+        else:
+            na(f"linha de import {IMPORT_LINE_VALUE}: ausente antes do sync; NA")
+
+
+# --- 3) bloco de nomes do core vs slugs do indice ---------------------------
+
+print("== 3. bloco de nomes do core vs indice ==")
+core_bytes = read(CORE) if CORE.is_file() else None
+if core_bytes is None:
+    fail("core da persona ausente/ilegivel")
+elif CORE in bad_files:
+    pass
+else:
+    content = block_bytes(core_bytes, NAMES_BEGIN, NAMES_END, label(CORE))
+    if content is not None:
+        actual = content.decode("utf-8", "replace").splitlines()
+        if slugs and actual == slugs:
+            ok(f"core: {len(slugs)} slugs em ordem, unicos e identicos ao indice")
+        else:
+            fail("bloco de nomes do core != slugs derivados do indice (diff anexo)")
+            show_diff("nomes do core (indice)", ("\n".join(slugs) + "\n").encode(), content)
+
+
+# --- 4) descricao/ferramenta de agente fora do bloco no core ----------------
+
+print("== 4. conteudo indevido no core fora do bloco ==")
+if core_bytes is not None:
+    lines = core_bytes.decode("utf-8", "replace").splitlines(keepends=True)
+    plain = [line.rstrip("\r\n") for line in lines]
+    starts = [i for i, line in enumerate(plain) if line == NAMES_BEGIN]
+    stops = [i for i, line in enumerate(plain) if line == NAMES_END]
+    if len(starts) == len(stops) == 1 and starts[0] < stops[0]:
+        outside = plain[:starts[0]] + plain[stops[0] + 1:]
+        maestro = next((a for a in agents if a.get("source_path") == CORE_REL), None)
+        allowed = f"description: {maestro.get('description', '')}" if maestro else None
+        fm_end = next((i for i in range(1, len(plain)) if plain[i] == "---"), 0)
+        cleaned = []
+        for i, line in enumerate(outside):
+            if allowed is not None and line == allowed and i < fm_end:
+                continue  # description do proprio frontmatter do maestro: permitida
+            if re.match(r"^\s*(description|tools)\s*:", line):
+                fail(f"core fora do bloco: campo de descricao/ferramenta na linha {i + 1}: {line}")
+            cleaned.append(line)
+        haystack = "\n".join(cleaned)
+        for agent in agents:
+            description = agent.get("description")
+            if isinstance(description, str) and description.strip() and description in haystack:
+                hit = next((i + 1 for i, line in enumerate(cleaned) if description in line), 0)
+                fail(f"core fora do bloco: descricao de '{agent.get('slug')}' na linha {hit}")
+        tool_names = sorted({
+            tool for agent in agents for tool in agent.get("tools_declared", [])
+            if isinstance(tool, str) and tool
+        })
+        if tool_names:
+            alternation = "|".join(re.escape(tool) for tool in tool_names)
+            tool_re = re.compile(
+                rf"(?:`({alternation})`|^\s*-\s+({alternation})\s*$)"
+            )
+            for i, line in enumerate(cleaned):
+                if tool_re.search(line):
+                    fail(f"core fora do bloco: ferramenta de agente na linha {i + 1}: {line}")
+        if not any("core fora do bloco" in f for f in failures):
+            ok("core: nenhuma descricao/ferramenta de agente fora do bloco")
+
+
+# --- 5) secao antiga na reference -----------------------------------------
+
+print("== 5. secao antiga na reference ==")
+ref_bytes = read(REFERENCE) if REFERENCE.is_file() else None
+if ref_bytes is None:
+    fail("reference da persona ausente/ilegivel")
+else:
+    ref_lines = ref_bytes.decode("utf-8", "replace").splitlines()
+    known = {a.get("name") for a in agents if isinstance(a.get("name"), str)}
+    known.update(s for s in slugs if isinstance(s, str))
+    old_bullet = re.compile(r"^- \*\*([^*]+)\*\*\s*:\s*(.+)$")
+    bad: list[tuple[int, str]] = []
+    for i, line in enumerate(ref_lines):
+        if "available specialist agents" in line.casefold():
+            bad.append((i + 1, line))
+        match = old_bullet.match(line)
+        if match and match.group(1).strip() in known:
+            bad.append((i + 1, line))
+    if bad:
+        for number, line in bad[:6]:
+            fail(f"reference linha {number}: secao/bullet antigo presente: {line}")
+        if len(bad) > 6:
+            fail(f"reference: mais {len(bad) - 6} ocorrencias antigas")
+    else:
+        ok("reference: sem 'Available Specialist Agents' e sem bullets antigos")
+
+
+# --- 6) adapters: ponteiros e hooks ----------------------------------------
+
+print("== 6. adapters declarados (ponteiros e hooks) ==")
+if not (ROOT / "hooks").is_dir():
+    na("hooks/ nao existe: adapters da tabela pendentes; ponteiros/hooks NA")
+resolved_targets: dict[str, Path] = {}
+for entry in ADAPTERS:
+    ident = entry["id"]
+    item = MAPPING.get(ident)
+    if item is None:
+        na(f"adapter {ident} ({entry['modo']}): PENDENTE/NA "
+           "(artefato local ainda nao criado; nao FAIL por ausencia)")
+        continue
+    directory = item["directory"]
+    harness = directory.name
+    files = sorted(p for p in directory.rglob("*") if p.is_file())
+    if not files:
+        na(f"adapter {ident} via {label(directory)}: PENDENTE/NA (sem artefatos locais)")
+        continue
+    registration = directory / "registration.block"
+    target_file = directory / "target"
+    relative_target = ""
+    if not registration.is_file() or not target_file.is_file():
+        fail(f"adapter {harness}: contrato incompleto (registration.block/target ausente)")
+    else:
+        reg_lines = registration.read_text(encoding="utf-8", errors="replace").splitlines()
+        if len(reg_lines) < 2 or reg_lines[0] == reg_lines[-1]:
+            fail(f"adapter {harness}: marcadores de registration.block invalidos")
+        target_lines = [line for line in target_file.read_text(
+            encoding="utf-8", errors="replace").splitlines() if line.strip()]
+        relative_target = target_lines[0] if len(target_lines) == 1 else ""
+        global_target = resolve_target(relative_target)
+        if global_target is None:
+            fail(f"adapter {harness}: destino invalido em target: {relative_target!r}")
+        else:
+            resolved_targets[harness] = global_target
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for token in sorted(set(re.findall(
+                r"[A-Za-z0-9_./~-]+\.(?:py|sh|json|jsonl)", text))):
+            low = token.lower()
+            # Autorreferencia do proprio adapter (ex.: verificador local) nao e
+            # ponteiro para outro CLI/indice; genérico para qualquer raiz.
+            candidate = (ROOT / token).resolve()
+            if candidate.is_file() and candidate.is_relative_to(directory.resolve()):
+                continue
+            if low.endswith((".py", ".sh")):
+                allowed = low == "scripts/agent-lookup.py" or low.endswith("/scripts/agent-lookup.py")
+            elif low.endswith((".json", ".jsonl")) and (
+                    "agent" in low or "index" in low or "catalog" in low):
+                allowed = (low == "catalog/agents.index.json"
+                           or low.endswith("/catalog/agents.index.json"))
+            else:
+                continue
+            if not allowed:
+                fail(f"adapter {harness}: {label(path)} aponta para outro CLI/arquivo: {token}")
+    if sync_done and registration.is_file() and relative_target:
+        global_target = resolved_targets.get(harness)
+        where = label(global_target) if global_target is not None else repr(relative_target)
+        registered_raw = read(global_target) if global_target and global_target.is_file() else None
+        if registered_raw is None:
+            fail(f"adapter {harness}: hook ausente em {where} apos --sync-globals")
+        else:
+            expected = expected_payload(registration.read_bytes())
+            text = registered_raw.decode("utf-8", "replace")
+            structural_ok = False
+            if global_target.suffix.lower() == ".json" and expected:
+                try:
+                    base = json.loads(text)
+                    if not isinstance(base, dict):
+                        raise ValueError("raiz nao e objeto")
+                    structural_ok = True
+                    actual_hooks = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
+                    for event, exp_entries in (expected.get("hooks") or {}).items():
+                        actual_entries = actual_hooks.get(event)
+                        actual_entries = actual_entries if isinstance(actual_entries, list) else []
+                        hits = [e for e in actual_entries
+                                if any(structurally_matches(e, x) for x in exp_entries)]
+                        if len(hits) != len(exp_entries) or any(
+                                not any(structurally_matches(e, x) for e in hits)
+                                for x in exp_entries):
+                            structural_ok = False
+                            fail(f"adapter {harness}: hook estrutural ausente/duplicado em "
+                                 f"{where} (evento {event})")
+                            shown = neogo_entries(actual_entries) or actual_entries
+                            show_diff(f"{where} hook {event}",
+                                      dump_json(exp_entries), dump_json(shown))
+                        else:
+                            ok(f"adapter {harness}: hook {event} identificado pela entry "
+                               f"estrutural em {where}")
+                    for key in ("plugin", "plugins"):
+                        exp_entries = expected.get(key) or []
+                        if not exp_entries:
+                            continue
+                        actual_entries = base.get(key)
+                        actual_entries = actual_entries if isinstance(actual_entries, list) else []
+                        hits = [e for e in actual_entries
+                                if any(structurally_matches(e, x) for x in exp_entries)]
+                        if len(hits) != len(exp_entries):
+                            structural_ok = False
+                            fail(f"adapter {harness}: entry {key} ausente/duplicada em {where}")
+                            shown = neogo_entries(actual_entries) or actual_entries
+                            show_diff(f"{where} {key}", dump_json(exp_entries), dump_json(shown))
+                        else:
+                            ok(f"adapter {harness}: entry {key} estrutural presente em {where}")
+                except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+                    structural_ok = False
+                    fail(f"adapter {harness}: JSON invalido em {where}: {exc}")
+                    show_diff(f"{where} JSON valido", b"JSON valido\n",
+                              f"JSON invalido: {exc}\n".encode())
+            if not structural_ok and expected:
+                reg_lines = registration.read_text(encoding="utf-8", errors="replace").splitlines()
+                if global_target.suffix.lower() != ".json" and (
+                        reg_lines[0] in text and reg_lines[-1] in text):
+                    ok(f"adapter {harness}: bloco de registro presente em {where}")
+                elif global_target.suffix.lower() != ".json":
+                    fail(f"adapter {harness}: bloco de registro ausente em {where} "
+                         "apos --sync-globals")
+                    show_diff(f"{where} bloco", ("\n".join(reg_lines) + "\n").encode(),
+                              text.encode("utf-8"))
+    ok(f"adapter {ident} via {label(directory)} ({entry['modo']}): "
+       "artefatos presentes, ponteiros conferidos com a tabela")
+
+
+# --- 8) configs globais: sintaxe, marcadores e entry de hook ----------------
+# Parse JSON/TOML com stdlib dentro do proprio processo `uvx python -`:
+# equivale a `uvx python -c "json.load(...)"` sem segundo processo e sem rede.
+
+print("== 8. configuracoes sincronizadas (JSON/TOML/marcadores/hooks) ==")
+
+MARKER_TOKEN = re.compile(r"\b(BEGIN|END)\s+(neogo-[A-Za-z0-9_-]+)\b", re.IGNORECASE)
+
+
+def neogo_report(text: str) -> dict[str, dict[str, list[int]]]:
+    found: dict[str, dict[str, list[int]]] = {}
+    for lineno, line in enumerate(text.splitlines()):
+        for kind, name in MARKER_TOKEN.findall(line):
+            found.setdefault(name.lower(), {"BEGIN": [], "END": []})[kind.upper()].append(lineno)
+    return found
+
+
+def marker_name(line: str) -> str:
+    match = MARKER_TOKEN.search(line)
+    return match.group(2).lower() if match else ""
+
+
+def registration_of(directory: Path | None):
+    if directory is None:
+        return None
+    reg = directory / "registration.block"
+    if not reg.is_file():
+        return None
+    raw = reg.read_bytes()
+    lines = raw.decode("utf-8", "replace").splitlines(keepends=True)
+    if len(lines) < 2:
+        return None
+    return reg, raw, lines, marker_name(lines[0])
+
+
+def check_hook_command(command: str, harness: str, path: Path) -> None:
+    expected = f"command do hook {harness} -> CLI/adapter do repo".encode()
+    item = BY_DIRNAME.get(harness)
+    owner_rel = label(item["directory"]) if item else f"hooks/{harness}"
+    adapter_marker = f"/{owner_rel}/"
+    for token in sorted(set(re.findall(r"[A-Za-z0-9_./~-]+\.(?:mjs|js|py|sh)", command))):
+        low = token.lower()
+        if low.endswith((".py", ".sh")):
+            valid = low == "scripts/agent-lookup.py" or low.endswith("/scripts/agent-lookup.py")
+        else:
+            # Caminho absoluto no repo real ou em copia de teste: basta o sufixo
+            # declarado do adapter; nao exigir o mesmo prefixo de instalacao.
+            valid = adapter_marker in low or low.endswith(f"/{owner_rel}/") or (
+                Path(token).is_file() if not Path(token).is_absolute() else False
+            )
+        if valid:
+            return
+    fail(f"{label(path)}: command de hook nao aponta para CLI/adapter esperado: {command}")
+    show_diff(f"{label(path)} command", expected, command.encode())
+
+
+# Alvos de configuracao = declarados pelos adapters + caminhos HOME declarados
+# no instalador (ex.: settings.json, opencode.json, config.toml). Nada fixo.
+config_targets: dict[Path, str] = {}
+target_owner: dict[Path, str] = {}
+for directory in adapter_dirs():
+    harness = directory.name
+    target_file = directory / "target"
+    if not target_file.is_file():
+        continue
+    entries = [line.strip() for line in target_file.read_text(
+        encoding="utf-8", errors="replace").splitlines() if line.strip()]
+    target = resolve_target(entries[0]) if len(entries) == 1 else None
+    if target is not None:
+        target_owner[target] = harness
+        config_targets.setdefault(target, harness)
+for rel in re.findall(r'"([^"\n]*\.(?:json|toml))"', INSTALL_TEXT):
+    if rel.startswith("/") or ".." in rel or not rel.split("/")[0].startswith("."):
+        continue  # exclui catalog/agents.index.json, tools.json etc.
+    target = HOME_DIR / rel
+    config_targets.setdefault(target, target_owner.get(target, "declarado"))
+
+# Superficies de configuracao do contrato: avaliadas apenas se existirem e
+# contiverem bloco/entry neogo. O dono vem do adapter declarado mais proximo.
+for rel in (".claude/settings.json", ".config/opencode/opencode.json", ".codex/config.toml"):
+    target = HOME_DIR / rel
+    owner = next((h for p, h in target_owner.items()
+                  if p == target or target.parent in p.parents), "declarado")
+    config_targets.setdefault(target, owner)
+
+
+configs_checked = 0
+for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0])):
+    if not path.is_file():
+        continue
+    raw = read(path)
+    if raw is None:
+        continue
+    text = raw.decode("utf-8", "replace")
+    suffix = path.suffix.lower()
+    parsed = None
+    if suffix == ".json":
+        try:
+            parsed = json.loads(text)  # stdlib via uvx python; sem rede
+            ok(f"{label(path)}: JSON parseavel")
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            fail(f"{label(path)}: JSON invalido: {exc}")
+            show_diff(f"{label(path)} JSON valido", b"JSON valido\n", f"JSON invalido: {exc}\n".encode())
+    elif suffix == ".toml":
+        if tomllib is None:
+            fail(f"{label(path)}: tomllib indisponivel para validar TOML")
+            show_diff(f"{label(path)} TOML", b"tomllib disponivel\n", b"tomllib indisponivel\n")
+        else:
+            try:
+                parsed = tomllib.loads(text)  # stdlib via uvx python; sem rede
+                ok(f"{label(path)}: TOML parseavel")
+            except tomllib.TOMLDecodeError as exc:
+                fail(f"{label(path)}: TOML invalido: {exc}")
+                show_diff(f"{label(path)} TOML valido", b"TOML valido\n", f"TOML invalido: {exc}\n".encode())
+
+    # Origem declarada primeiro: a superficie real pode ser entry JSON sem
+    # marcadores, ou bloco marcado (texto/TOML/JS). Nao exigir campo "neogo".
+    item = BY_DIRNAME.get(harness)
+    registration = registration_of(item["directory"] if item else None)
+    reg, reg_raw, reg_lines, reg_name = registration if registration else (None, b"", [], "")
+    payload = expected_payload(reg_raw)
+    expected_entries = [entry
+                        for entries in (payload.get("hooks") or {}).values()
+                        for entry in entries]
+    expected_entries += [entry
+                         for key in ("plugin", "plugins")
+                         for entry in (payload.get(key) or [])]
+
+    def relevant(entry) -> bool:
+        if is_neogo_entry(entry):
+            return True
+        return any(structurally_matches(entry, candidate) for candidate in expected_entries)
+
+    def relevant_entries(container) -> list:
+        return [entry for entry in container if relevant(entry)] if isinstance(container, list) else []
+
+    found = neogo_report(text)
+    json_entries = []
+    if suffix == ".json" and isinstance(parsed, dict):
+        for key in ("plugin", "plugins"):
+            json_entries.extend(relevant_entries(parsed.get(key)))
+        if isinstance(parsed.get("hooks"), dict):
+            for entries in parsed["hooks"].values():
+                json_entries.extend(relevant_entries(entries))
+    if suffix != ".json" and not found:
+        continue  # sem bloco: NA antes do sync
+    if suffix == ".json" and not json_entries and not found:
+        continue
+    configs_checked += 1
+
+    surface = "entry de hook em JSON (superficie de hook real)" if json_entries else "bloco marcado"
+    ok(f"{label(path)}: superficie {surface}; paridade entre harnesses nao reivindicada")
+
+    # (c) exatamente uma ocorrencia de cada marcador BEGIN/END por arquivo.
+    for marker, positions in found.items():
+        begins, ends = positions["BEGIN"], positions["END"]
+        expected_marks = f"{marker}: BEGIN=1, END=1".encode()
+        actual_marks = (f"{marker}: BEGIN={len(begins)} (linhas {[i + 1 for i in begins]}), "
+                        f"END={len(ends)} (linhas {[i + 1 for i in ends]})").encode()
+        if len(begins) != 1 or len(ends) != 1:
+            fail(f"{label(path)}: marcadores {marker} parciais/duplicados")
+            show_diff(f"{label(path)} marcadores", expected_marks, actual_marks)
+        elif marker == reg_name and suffix != ".json" and begins[0] >= ends[0]:
+            fail(f"{label(path)}: bloco {marker} fora de ordem")
+            show_diff(f"{label(path)} ordem do bloco", b"BEGIN antes de END", b"BEGIN depois de END")
+        else:
+            ok(f"{label(path)}: marcadores {marker} exatamente uma vez cada")
+
+    if registration is None:
+        fail(f"{label(path)}: bloco/entry neogo sem registration.block de origem "
+             f"em {label(BY_DIRNAME[harness]['directory']) if harness in BY_DIRNAME else harness}")
+        continue
+
+    # JSON: BEGIN/END sao strings dentro da entry neogo, nao um bloco textual
+    # contiguo. A contagem 1/1 ja foi validada acima; nao comparar bytes de um
+    # bloco inexistente. A identidade real e a assinatura estrutural abaixo.
+    if suffix == ".json":
+        if reg_name in found:
+            ok(f"{label(path)}: BEGIN/END de {reg_name} presentes como strings "
+               "na entry neogo; bloco textual nao exigido")
+        else:
+            fail(f"{label(path)}: strings BEGIN/END de {reg_name} ausentes na entry neogo")
+            show_diff(f"{label(path)} marcadores {reg_name}",
+                      (f"{reg_name}: BEGIN=1, END=1\n").encode(), b"<nenhum>\n")
+    elif reg_name in found:
+        # Bloco marcado (texto/TOML/JS): conteudo byte a byte identico a origem.
+        begins, ends = found[reg_name]["BEGIN"], found[reg_name]["END"]
+        if len(begins) == len(ends) == 1 and begins[0] < ends[0]:
+            lines = raw.splitlines(keepends=True)
+            actual_content = b"".join(lines[begins[0] + 1:ends[0]])
+            expected_content = "".join(reg_lines[1:-1]).encode("utf-8")
+            if actual_content == expected_content:
+                ok(f"{label(path)}: bloco identico a registration.block de {harness}")
+            else:
+                fail(f"{label(path)}: bloco divergente da origem (diff anexo)")
+                show_diff(f"{label(path)} bloco {reg_name}", expected_content, actual_content)
+    else:
+        fail(f"{label(path)}: bloco estrutural {reg_name} ausente")
+        show_diff(f"{label(path)} bloco", (reg_name + "\n").encode(), b"<nenhum>\n")
+
+    # (d) entry de hook: matcher/comando e ponteiros, derivados da origem.
+    if suffix == ".json" and parsed is not None and payload:
+        if not json_entries:
+            fail(f"{label(path)}: entry neogo ausente")
+            show_diff(f"{label(path)} entry neogo", dump_json(payload), dump_json(parsed))
+        for event, entries in (payload.get("hooks") or {}).items():
+            actual_entries = relevant_entries(
+                parsed.get("hooks", {}).get(event)) if isinstance(parsed.get("hooks"), dict) else []
+            hits = [e for e in actual_entries
+                    if any(structurally_matches(e, x) for x in entries)]
+            if len(hits) != len(entries) or any(
+                    not any(structurally_matches(e, x) for e in hits) for x in entries):
+                matcher = entries[0].get("matcher", "") if entries and isinstance(entries[0], dict) else ""
+                word = "duplicada" if len(actual_entries) > len(entries) else "divergente"
+                fail(f"{label(path)}: entry de hook {event} {word} "
+                     f"(esperado matcher={matcher!r})")
+                show_diff(f"{label(path)} hook {event}",
+                          dump_json(entries), dump_json(actual_entries))
+            else:
+                ok(f"{label(path)}: hook {event} com matcher/comando/what esperados")
+                for expected_entry in entries:
+                    for sub in expected_entry.get("hooks", []):
+                        if isinstance(sub, dict) and isinstance(sub.get("command"), str):
+                            check_hook_command(sub["command"], harness, path)
+        for key in ("plugin", "plugins"):
+            expected_entries = payload.get(key) or []
+            actual_entries = relevant_entries(parsed.get(key))
+            hits = [e for e in actual_entries
+                    if any(structurally_matches(e, x) for x in expected_entries)]
+            if expected_entries and len(hits) != len(expected_entries):
+                word = "duplicada" if len(actual_entries) > len(expected_entries) else "divergente"
+                fail(f"{label(path)}: entry de plugin {word} em {key}")
+                show_diff(f"{label(path)} {key}", dump_json(expected_entries), dump_json(actual_entries))
+            elif expected_entries:
+                adapter_directory = BY_DIRNAME[harness]["directory"] if harness in BY_DIRNAME else ROOT / "hooks" / harness
+                target_file = adapter_directory / "target"
+                relative = target_file.read_text(encoding="utf-8", errors="replace").strip() if target_file.is_file() else ""
+                if relative and relative not in text:
+                    fail(f"{label(path)}: entry do plugin nao aponta para {relative}")
+                    show_diff(f"{label(path)} plugin", relative.encode(), b"entry divergente")
+                else:
+                    ok(f"{label(path)}: entry de plugin aponta para o adapter declarado")
+    elif suffix == ".toml" and parsed is not None:
+        hooks = parsed.get("hooks") if isinstance(parsed, dict) else None
+        has_session = isinstance(hooks, dict) and any("SessionStart" in key for key in hooks)
+        pointers = "scripts/agent-lookup.py" in text and "catalog/agents.index.json" in text
+        if not has_session or not pointers:
+            fail(f"{label(path)}: entry hooks.SessionStart/pontoes do CLI-indice ausente")
+            show_diff(f"{label(path)} hook SessionStart",
+                      b"hooks.SessionStart\nscripts/agent-lookup.py\ncatalog/agents.index.json\n",
+                      dump_json(hooks))
+        else:
+            ok(f"{label(path)}: hook SessionStart aponta para CLI/indice corretos")
+
+for _name, path in CONVENTIONS:
+    if path.is_file() and has_rule_block(path):
+        ok(f"{label(path)}: convencao instrucional (nao e hook; sem paridade reivindicada)")
+
+if configs_checked == 0:
+    na("nenhum bloco/entry neogo em configs globais; JSON/TOML/hooks sao NA ate --sync-globals")
+
+
+print("== RESUMO ==")
+for message in pending:
+    print(f"  PENDENTE/NA: {message}")
+if failures:
+    noun = "problema" if len(failures) == 1 else "problemas"
+    print(f"RESULTADO: FAIL ({len(failures)} {noun}); diffs de falha estao no stderr")
+    sys.exit(1)
+print("RESULTADO: PASS (0 FAIL; PENDENTE/NA explicito onde sync/adapters ainda nao ocorreram)")
+PY
