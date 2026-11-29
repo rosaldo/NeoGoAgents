@@ -8,29 +8,34 @@
 # is missing or stale.
 #
 # Usage:
-#   ./scripts/install.sh [selection] [mode] [behavior]
-#   Bare invocation installs all teams to detected tools (interactive when a TTY).
+#   ./scripts/install.sh [scope] [selection] [mode] [behavior]
+#   Bare invocation installs all tools available in the selected scope
+#   (interactive when a TTY). Default scope: user; there is no 'system' scope.
 #
-# Tools:
-#   claude-code  -- Copy agents to ~/.claude/agents/
-#   copilot      -- Copy agents to ~/.github/agents/ and ~/.copilot/agents/
-#   antigravity  -- Copy skills to ~/.gemini/config/skills/
-#   gemini-cli   -- Install agents to ~/.gemini/agents/
-#   opencode     -- Copy agents to .opencode/agents/ in current directory
-#   cursor       -- Copy rules to .cursor/rules/ in current directory
-#   aider        -- Copy CONVENTIONS.md to current directory
-#   windsurf     -- Copy .windsurfrules to current directory
-#   openclaw     -- Copy workspaces to ~/.openclaw/agency-agents/
-#   qwen         -- Copy SubAgents to ~/.qwen/agents/ (user-wide) or .qwen/agents/ (project)
-#   zcode        -- Copy agents to ~/.zcode/agents/ (global) or .zcode/agents/ (project)
-#   codex        -- Copy custom agent TOML files to ~/.codex/agents/
-#   osaurus      -- Copy skills to ~/.osaurus/skills/
-#   hermes       -- Copy lazy-router plugin to ~/.hermes/plugins/ and enable it
-#   vibe         -- Copy agents and prompts to ~/.vibe/agents/ and ~/.vibe/prompts/
-#   all          -- Install for all detected tools (default)
+# Scope (tools.json owns scope.user/scope.project and dest[scope]):
+#   --scope user          Install where the tool reads user-wide config (default)
+#   --scope project       Install into the current project directory
 #
-# Selection (compose freely; empty = everything):
-#   --tool <a,b>          Only these tools
+# Tools (destination shown for the default user scope):
+#   claude-code  -- ~/.claude/agents/          (or .claude/agents/ in project scope)
+#   copilot      -- ~/.github/agents/ + ~/.copilot/agents/ (project: .github/agents/)
+#   antigravity  -- ~/.gemini/config/skills/   (project: .agents/skills/)
+#   gemini-cli   -- ~/.gemini/agents/          (project: .gemini/agents/)
+#   opencode     -- ~/.config/opencode/agents/ (project: .opencode/agents/)
+#   cursor       -- project only: .cursor/rules/
+#   aider        -- project only: CONVENTIONS.md
+#   windsurf     -- project only: .windsurfrules
+#   openclaw     -- ~/.openclaw/agency-agents/
+#   qwen         -- ~/.qwen/agents/            (project: .qwen/agents/)
+#   zcode        -- ~/.zcode/agents/           (project: .zcode/agents/)
+#   codex        -- ~/.codex/agents/           (project: .codex/agents/)
+#   osaurus      -- ~/.osaurus/skills/
+#   hermes       -- ~/.hermes/plugins/agency-agents-router/ and enable it
+#   vibe         -- ~/.vibe/agents/ + ~/.vibe/prompts/ (same paths under .vibe/ in project)
+#   all          -- Install every tool available in the selected scope (default)
+#
+# Selection (compose freely; empty = everything in scope):
+#   --tool <a,b>          Only these tools (out-of-scope tools are warned and skipped)
 #   --division <a,b>      Only these teams/divisions (comma-separated)
 #   --agent <slug,slug>   Only these specific agents
 #   --agents-file <path>  Agents listed in a file (one slug/name per line, # comments ok)
@@ -38,7 +43,8 @@
 # Mode:
 #   --link                Symlink instead of copy (updates propagate for unsplit
 #                         agents; split agents need a re-run after edits)
-#   --path <dir>          Override the install directory (single destination)
+#   --path <dir>          Override the destination (wins over scope defaults and
+#                         every per-tool env var; single shared destination)
 #
 # Behavior:
 #   --interactive         Show the interactive wizard (default when run in a terminal)
@@ -51,9 +57,15 @@
 #   --help                Show this help
 #
 # Env: CLAUDE_CONFIG_DIR, COPILOT_AGENT_DIR, CURSOR_RULES_DIR, GEMINI_AGENTS_DIR,
-#      OPENCODE_AGENTS_DIR, OPENCLAW_DIR, QWEN_AGENTS_DIR, CODEX_AGENTS_DIR,
-#      OSAURUS_SKILLS_DIR, HERMES_HOME, HERMES_PLUGIN_DIR, VIBE_HOME
-#      override default install paths (checked before hardcoded defaults).
+#      OPENCODE_AGENTS_DIR, OPENCLAW_DIR, QWEN_AGENTS_DIR, ZCODE_AGENTS_DIR,
+#      CODEX_AGENTS_DIR, OSAURUS_SKILLS_DIR, HERMES_HOME, HERMES_PLUGIN_DIR,
+#      VIBE_HOME override the tools.json destinations when --path is absent.
+#
+# Examples:
+#   ./scripts/install.sh                          # all 13 user-scope tools
+#   ./scripts/install.sh --scope project          # all 12 project-scope tools
+#   ./scripts/install.sh --tool cursor --scope project
+#   ./scripts/install.sh --scope user --dry-run   # exact destinations, no writes
 #
 # --- USAGE-END ---  (sentinel for usage(); do not remove)
 # Platform support:
@@ -132,6 +144,223 @@ INTEGRATIONS="$REPO_ROOT/integrations"
 . "$SCRIPT_DIR/lib.sh"
 
 ALL_TOOLS=(claude-code copilot antigravity gemini-cli opencode openclaw cursor aider windsurf qwen zcode kimi codex osaurus hermes vibe)
+
+# ---------------------------------------------------------------------------
+# tools.json catalog — source of truth for tool list, scope and destinations.
+#
+# ALL_TOOLS above stays a flat, grep-able mirror because scripts/check-tools.sh
+# (commit gate) compares it to tools.json. load_catalog() re-checks that mirror
+# at runtime, so a stale copy fails loudly instead of installing from a list
+# nobody maintains. No jq: the same uvx python already used by this installer
+# parses the JSON once, into parallel bash arrays (bash 3.2 has no associative
+# arrays).
+# ---------------------------------------------------------------------------
+CATALOG="$REPO_ROOT/tools.json"
+CATALOG_KEYS=()
+CATALOG_USER=()
+CATALOG_PROJECT=()
+CATALOG_DEST_USER=()
+CATALOG_DEST_PROJECT=()
+SCOPE=user
+CATALOG_INDEX=-1
+
+load_catalog() {
+  local tmp k u p du dp sorted_all sorted_json
+  [[ -f "$CATALOG" ]] || {
+    err "tools.json not found at $CATALOG — restore it from the repo; install.sh cannot derive destinations without it"
+    exit 1
+  }
+  tmp="$(mktemp "${TMPDIR:-/tmp}/agency-tools.XXXXXX")"
+  if ! uvx python - "$CATALOG" > "$tmp" <<'PY'
+import json, sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+
+def die(msg):
+    print(f"tools.json: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+try:
+    tools = json.loads(path.read_text(encoding="utf-8")).get("tools", {})
+except Exception as exc:
+    die(f"could not parse {path} ({exc})")
+
+if not isinstance(tools, dict) or not tools:
+    die("'tools' must be a non-empty object")
+
+for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
+    if not isinstance(entry, dict):
+        die(f"entry '{key}' must be an object")
+    scope, dest = entry.get("scope"), entry.get("dest")
+    if not isinstance(scope, dict) or not isinstance(dest, dict):
+        die(f"entry '{key}' needs 'scope' and 'dest' objects")
+    for name in ("user", "project"):
+        flag, templates = scope.get(name), dest.get(name)
+        if not isinstance(flag, bool):
+            die(f"entry '{key}' needs scope.{name} as true/false")
+        if not isinstance(templates, list) or not all(isinstance(t, str) for t in templates):
+            die(f"entry '{key}' needs dest.{name} as a list of strings")
+        if flag and not templates:
+            die(f"entry '{key}' has scope.{name}=true but no dest.{name} templates")
+    # Unit separator (not whitespace) keeps empty user/project dest fields
+    # distinct: a tab would collapse the two tabs of a project-only tool.
+    print("\x1f".join((
+        key,
+        "1" if scope["user"] else "0",
+        "1" if scope["project"] else "0",
+        ",".join(dest["user"]),
+        ",".join(dest["project"]),
+    )))
+PY
+  then
+    rm -f "$tmp"
+    err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool tools.json"
+    exit 1
+  fi
+  while IFS=$'\x1f' read -r k u p du dp; do
+    [[ -n "$k" ]] || continue
+    CATALOG_KEYS+=("$k")
+    CATALOG_USER+=("$u")
+    CATALOG_PROJECT+=("$p")
+    CATALOG_DEST_USER+=("$du")
+    CATALOG_DEST_PROJECT+=("$dp")
+  done < "$tmp"
+  rm -f "$tmp"
+  [[ ${#CATALOG_KEYS[@]} -gt 0 ]] || {
+    err "tools.json lists no tools — add at least one entry to $CATALOG"
+    exit 1
+  }
+  sorted_all="$(printf '%s\n' "${ALL_TOOLS[@]}" | sort)"
+  sorted_json="$(printf '%s\n' "${CATALOG_KEYS[@]}" | sort)"
+  [[ "$sorted_all" == "$sorted_json" ]] || {
+    err "tools.json tool list disagrees with ALL_TOOLS in scripts/install.sh."
+    err "Fix: update ALL_TOOLS (and convert.sh if needed), then run scripts/check-tools.sh."
+    exit 1
+  }
+}
+
+catalog_index() {
+  local i
+  CATALOG_INDEX=-1
+  for (( i=0; i<${#CATALOG_KEYS[@]}; i++ )); do
+    if [[ "${CATALOG_KEYS[$i]}" == "$1" ]]; then CATALOG_INDEX=$i; return 0; fi
+  done
+  return 1
+}
+
+# tool_scope_allows <tool> [scope] — tools.json scope.<scope> is the gate.
+tool_scope_allows() {
+  local flag
+  catalog_index "$1" || return 1
+  if [[ "${2:-$SCOPE}" == project ]]; then flag="${CATALOG_PROJECT[$CATALOG_INDEX]}"
+  else flag="${CATALOG_USER[$CATALOG_INDEX]}"; fi
+  [[ "$flag" == 1 ]]
+}
+
+# tool_templates <tool> [scope] — dest.<scope> entries, one per line.
+tool_templates() {
+  local list
+  catalog_index "$1" || return 1
+  if [[ "${2:-$SCOPE}" == project ]]; then list="${CATALOG_DEST_PROJECT[$CATALOG_INDEX]}"
+  else list="${CATALOG_DEST_USER[$CATALOG_INDEX]}"; fi
+  local IFS=','
+  local t
+  for t in $list; do [[ -n "$t" ]] && printf '%s\n' "$t"; done
+}
+
+# template_base <template> — directory for per-agent templates, full path for
+# roster/plugin templates (no {slug}). '.gemini/config/skills/{slug}/SKILL.md'
+# -> '.gemini/config/skills'; '.windsurfrules' stays a file path.
+template_base() {
+  local t="$1" base
+  if [[ "$t" == *'{slug}'* ]]; then
+    base="${t%%\{slug\}*}"
+    base="${base%/}"
+  else
+    base="$t"
+  fi
+  printf '%s' "$base"
+}
+
+# tool_default_paths <tool> [scope] — catalog destinations anchored to $HOME
+# (user) or $PWD (project), deduplicated in catalog order.
+tool_default_paths() {
+  local scope="${2:-$SCOPE}" root="$HOME" t base p seen=""
+  [[ "$scope" == project ]] && root="$PWD"
+  while IFS= read -r t; do
+    base="$(template_base "$t")"
+    p="$root/$base"
+    case "|$seen|" in *"|$p|"*) continue ;; esac
+    seen="|$seen$p|"
+    printf '%s\n' "$p"
+  done < <(tool_templates "$1" "$scope")
+}
+
+# tool_targets <tool> [scope] — FINAL destinations, after --path and env.
+# Most tools have one; copilot (user scope) has two; vibe returns its root so
+# installers can place agents/ and prompts/ under the same override.
+tool_targets() {
+  local tool="$1" scope="${2:-$SCOPE}" p
+  local -a paths=()
+  while IFS= read -r p; do paths+=("$p"); done < <(tool_default_paths "$tool" "$scope")
+  (( ${#paths[@]} > 0 )) || return 1
+  if [[ "$tool" == vibe ]]; then
+    printf '%s\n' "$(resolve_dest vibe "${paths[0]%/*}")"
+    return
+  fi
+  # --path is one shared directory: one write target, never two copies.
+  [[ -n "$OVERRIDE_PATH" ]] && { printf '%s\n' "$OVERRIDE_PATH"; return; }
+  if [[ "$tool" == copilot && ${#paths[@]} -gt 1 ]]; then
+    # Classify by catalog role BEFORE resolve_dest applies env/--path: an
+    # overridden .github path no longer ends in /.github/agents.
+    local github_path="" secondary=""
+    for p in "${paths[@]}"; do
+      if [[ "$p" == */.github/agents ]]; then github_path="$p"; else secondary="$p"; fi
+    done
+    [[ -n "$github_path" ]] && printf '%s\n' "$(resolve_dest copilot "$github_path")"
+    [[ -n "$secondary" ]] && printf '%s\n' "$secondary"
+    return
+  fi
+  printf '%s\n' "$(resolve_dest "$tool" "${paths[0]}")"
+}
+
+# first_target <tool> [scope] — the single destination for most installers.
+first_target() {
+  local line=""
+  IFS= read -r line || true
+  printf '%s' "$line"
+}
+
+# tool_plan_operations <tool> [scope] — exact destination files/dirs printed by
+# --dry-run. The same tool_targets() helper feeds the installers, so the plan
+# cannot disagree with what an install writes.
+tool_plan_operations() {
+  local tool="$1" scope="${2:-$SCOPE}" t base rel root="" dest=""
+  local -a targets=()
+  while IFS= read -r dest; do targets+=("$dest"); done < <(tool_targets "$tool" "$scope")
+  (( ${#targets[@]} > 0 )) || return 0
+  if [[ "$tool" == vibe ]]; then
+    # templates are relative to the scope root; keep root relative so the
+    # suffix (agents/{slug}.toml, prompts/{slug}.md) can be stripped below.
+    local first_template base
+    first_template="$(tool_templates "$tool" "$scope" | sed -n 1p)"
+    base="$(template_base "$first_template")"
+    root="${base%/*}"
+  fi
+  while IFS= read -r t; do
+    base="$(template_base "$t")"
+    if [[ -n "$root" ]]; then rel="${t#"$root"/}"
+    elif [[ "$base" == "$t" ]]; then rel=""
+    else rel="${t#"$base"/}"; fi
+    dest="${targets[0]}"
+    if [[ "$tool" == copilot && ${#targets[@]} -gt 1 && "$t" == *copilot/agents/* ]]; then
+      dest="${targets[1]}"
+    fi
+    if [[ -n "$rel" ]]; then printf '      -> %s/%s\n' "$dest" "$rel"
+    else printf '      -> %s\n' "$dest"; fi
+  done < <(tool_templates "$tool" "$scope")
+}
 
 # The division set is derived from divisions.json (the single source of truth)
 # so the installer can never drift from the catalog — a hardcoded copy silently
@@ -254,7 +483,7 @@ selected_agent_count_all() {
 
 # worker_flags — re-emit the active selection/mode flags for parallel workers.
 worker_flags() {
-  local out="" d a
+  local out=" --scope $SCOPE" d a
   $USE_LINK && out="$out --link"
   $AUTO_CONVERT || out="$out --no-convert"
   [[ -n "$OVERRIDE_PATH" ]] && out="$out --path $OVERRIDE_PATH"
@@ -377,18 +606,35 @@ resolve_tool_path() {
   [[ -n "$bin" ]] && command -v "$bin" 2>/dev/null
 }
 
+# integration_ready <tool> — true when the tool's ACTUAL converter output is
+# present. "Any non-README file" is not enough: README.md plus registration/
+# verification files ship in several integrations/ dirs, so that heuristic
+# skipped conversion and the installer then failed on the missing agents dir.
+integration_ready() {
+  local tool="$1" d="$INTEGRATIONS/$1"
+  case "$tool" in
+    claude-code|copilot) return 0 ;;  # installed straight from source agents
+    aider)      [[ -f "$d/CONVENTIONS.md" ]] ;;
+    windsurf)   [[ -f "$d/.windsurfrules" ]] ;;
+    cursor)     [[ -n "$(find "$d/rules" -maxdepth 1 -name '*.mdc' -type f -print 2>/dev/null | head -1)" ]] ;;
+    gemini-cli|qwen|zcode)
+      [[ -n "$(find "$d/agents" -maxdepth 1 -type f -print 2>/dev/null | head -1)" ]] ;;
+    vibe)       [[ -d "$d/agents" && -d "$d/prompts" ]] ;;
+    hermes)     [[ -f "$d/agency-agents-router/plugin.yaml" ]] ;;
+    opencode)   [[ -n "$(find "$d" -name '*.md' -type f ! -name README.md -print 2>/dev/null | head -1)" ]] ;;
+    codex)      [[ -n "$(find "$d/agents" -maxdepth 1 -name '*.toml' -type f -print 2>/dev/null | head -1)" ]] ;;
+    antigravity|osaurus|kimi|openclaw)
+      [[ -n "$(find "$d" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | head -1)" ]] ;;
+    *) return 0 ;;
+  esac
+}
+
 # ensure_converted <tool> — auto-run convert.sh if a converted tool's output
 # is missing (absorbs #426). No-op for source tools and when --no-convert.
 ensure_converted() {
   local tool="$1"
   $AUTO_CONVERT || return 0
-  case "$tool" in claude-code|copilot) return 0 ;; esac
-  local d="$INTEGRATIONS/$tool"
-  # Every integrations/<tool>/ ships a committed README.md, so "any file
-  # present" mistook the README for generated output and never converted in a
-  # fresh checkout (the installer then hard-failed "<tool> missing"). Only files
-  # other than the README count as output.
-  if [[ ! -d "$d" ]] || [[ -z "$(find "$d" -type f ! -name 'README.md' 2>/dev/null | head -1)" ]]; then
+  if ! integration_ready "$tool"; then
     warn "$tool: integration files missing — running convert.sh --tool $tool"
     "$SCRIPT_DIR/convert.sh" --tool "$tool" >/dev/null 2>&1 \
       && ok "$tool: generated integration files" \
@@ -465,7 +711,7 @@ capacity_warn() {
 do_list() {
   case "$1" in
     tools)
-      printf '%s\n' "${ALL_TOOLS[@]}" ;;
+      printf '%s\n' "${CATALOG_KEYS[@]}" ;;
     teams|divisions)
       local d; for d in "${ALL_DIVISIONS[@]}"; do printf '%-22s %3s agents\n' "$d" "$(division_count "$d")"; done ;;
     agents)
@@ -473,10 +719,29 @@ do_list() {
         while IFS= read -r f; do printf '%-20s %s\n' "$d" "$(agent_slug "$f")"; done < <(division_files "$d")
       done ;;
     *)
-      echo "Tools (${#ALL_TOOLS[@]}):"; printf '  %s\n' "${ALL_TOOLS[@]}"; echo
+      echo "Tools (${#CATALOG_KEYS[@]}):"; printf '  %s\n' "${CATALOG_KEYS[@]}"; echo
       echo "Teams (${#ALL_DIVISIONS[@]}):"
       local d; for d in "${ALL_DIVISIONS[@]}"; do printf '  %-22s %3s agents\n' "$d" "$(division_count "$d")"; done ;;
   esac
+}
+
+# filter_scope — drop tools whose tools.json scope.<SCOPE> is false. An explicit
+# --tool must warn, not fail silently or write to a destination that scope does
+# not own; the wizard can also select an out-of-scope tool.
+filter_scope() {
+  local -a kept=() t
+  local other=user
+  [[ "$SCOPE" == user ]] && other=project
+  for t in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
+    if tool_scope_allows "$t" "$SCOPE"; then
+      kept+=("$t")
+    else
+      warn "$t: tools.json has no '$SCOPE' destination (scope.$SCOPE=false). Nothing written for '$t'."
+      dim  "      Fix: rerun with --scope $other, or omit --tool to install all in-scope tools."
+    fi
+  done
+  SELECTED_TOOLS=()
+  for t in ${kept[@]+"${kept[@]}"}; do SELECTED_TOOLS+=("$t"); done
 }
 
 # ---------------------------------------------------------------------------
@@ -841,7 +1106,7 @@ interactive_wizard() {
 # ---------------------------------------------------------------------------
 
 install_claude_code() {
-  local dest; dest="$(resolve_dest claude-code "${HOME}/.claude/agents")"
+  local dest; dest="$(first_target < <(tool_targets claude-code "$SCOPE"))"
   local count=0 dir f slug
   mkdir -p "$dest"
   for dir in "${AGENT_DIRS[@]}"; do
@@ -1030,29 +1295,39 @@ install_skill_binary() {
 }
 
 install_copilot() {
-  local dest_github; dest_github="$(resolve_dest copilot "${HOME}/.github/agents")"
-  local dest_copilot="${HOME}/.copilot/agents"
+  # tools.json gives user scope two destinations (.github + .copilot) and
+  # project scope one (.github). Classify by catalog role BEFORE resolve_dest
+  # applies env/--path: an overridden .github path no longer ends in
+  # /.github/agents. --path is one shared destination (secondary suppressed).
+  local dest_github="" dest_copilot="" p
+  while IFS= read -r p; do
+    if [[ "$p" == */.github/agents ]]; then dest_github="$p"; else dest_copilot="$p"; fi
+  done < <(tool_default_paths copilot "$SCOPE")
+  [[ -n "$dest_github" ]] || { err "Copilot: tools.json has no '$SCOPE' destination."; return 1; }
+  dest_github="$(resolve_dest copilot "$dest_github")"
+  [[ -n "$OVERRIDE_PATH" ]] && dest_copilot=""
   local count=0 dir f slug
-  mkdir -p "$dest_github" "$dest_copilot"
+  mkdir -p "$dest_github"
+  if [[ -n "$dest_copilot" ]]; then mkdir -p "$dest_copilot"; fi
   for dir in "${AGENT_DIRS[@]}"; do
     [[ -d "$REPO_ROOT/$dir" ]] || continue
     while IFS= read -r -d '' f; do
       is_agent_file "$f" || continue
       slug="$(agent_slug "$f")"; slug_allowed "$slug" || continue
       install_agent_md "$f" "$dest_github/$(basename "$f")"
-      install_agent_md "$f" "$dest_copilot/$(basename "$f")"
+      if [[ -n "$dest_copilot" ]]; then install_agent_md "$f" "$dest_copilot/$(basename "$f")"; fi
       incr count
     done < <(find "$REPO_ROOT/$dir" -name "*.md" -type f -print0)
   done
   ok "Copilot: $count agents -> $dest_github"
-  ok "Copilot: $count agents -> $dest_copilot"
+  if [[ -n "$dest_copilot" ]]; then ok "Copilot: $count agents -> $dest_copilot"; fi
   warn "Copilot: Verify VS Code setting 'chat.agentFilesLocations' includes your install path."
   dim  "         Open Settings (Ctrl/Cmd+,) -> search 'chat.agentFilesLocations'"
 }
 
 install_antigravity() {
   local src="$INTEGRATIONS/antigravity"
-  local dest; dest="$(resolve_dest antigravity "${HOME}/.gemini/config/skills")"
+  local dest; dest="$(first_target < <(tool_targets antigravity "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/antigravity missing. Run convert.sh first."; return 1; }
   mkdir -p "$dest"
@@ -1069,7 +1344,7 @@ install_antigravity() {
 
 install_osaurus() {
   local src="$INTEGRATIONS/osaurus"
-  local dest; dest="$(resolve_dest osaurus "${HOME}/.osaurus/skills")"
+  local dest; dest="$(first_target < <(tool_targets osaurus "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/osaurus missing. Run convert.sh first."; return 1; }
   mkdir -p "$dest"
@@ -1086,7 +1361,7 @@ install_osaurus() {
 
 install_gemini_cli() {
   local src="$INTEGRATIONS/gemini-cli/agents"
-  local dest; dest="$(resolve_dest gemini-cli "${HOME}/.gemini/agents")"
+  local dest; dest="$(first_target < <(tool_targets gemini-cli "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/gemini-cli/agents missing. Run ./scripts/convert.sh --tool gemini-cli first."; return 1; }
   mkdir -p "$dest"
@@ -1101,7 +1376,7 @@ install_gemini_cli() {
 
 install_opencode() {
   local src="$INTEGRATIONS/opencode"
-  local dest; dest="$(resolve_dest opencode "${PWD}/.opencode/agents")"
+  local dest; dest="$(first_target < <(tool_targets opencode "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/opencode missing. Run convert.sh first."; return 1; }
   # Support both flat layout (integrations/opencode/*.md) and nested (integrations/opencode/agents/*.md)
@@ -1121,12 +1396,12 @@ install_opencode() {
     ok "OpenCode: $count agents -> $dest"
   fi
   capacity_warn opencode "$count"
-  warn "OpenCode: project-scoped. Run from your project root to install there."
+  dim "OpenCode: $SCOPE scope from tools.json; use --scope to switch."
 }
 
 install_openclaw() {
   local src="$INTEGRATIONS/openclaw"
-  local dest; dest="$(resolve_dest openclaw "${HOME}/.openclaw/agency-agents")"
+  local dest; dest="$(first_target < <(tool_targets openclaw "$SCOPE"))"
   local count=0
   local existing_agents=""
   [[ -d "$src" ]] || { err "integrations/openclaw missing. Run convert.sh first."; return 1; }
@@ -1162,7 +1437,7 @@ install_openclaw() {
 
 install_cursor() {
   local src="$INTEGRATIONS/cursor/rules"
-  local dest; dest="$(resolve_dest cursor "${PWD}/.cursor/rules")"
+  local dest; dest="$(first_target < <(tool_targets cursor "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/cursor missing. Run convert.sh first."; return 1; }
   mkdir -p "$dest"
@@ -1172,13 +1447,14 @@ install_cursor() {
     install_file "$f" "$dest/"; incr count
   done < <(find "$src" -maxdepth 1 -name "*.mdc" -print0)
   ok "Cursor: $count rules -> $dest"
-  warn "Cursor: project-scoped. Run from your project root to install there."
+  dim "Cursor: $SCOPE scope from tools.json; use --scope project to install here."
 }
 
 install_aider() {
   local src="$INTEGRATIONS/aider/CONVENTIONS.md"
-  local dest="${PWD}/CONVENTIONS.md"
+  local dest; dest="$(first_target < <(tool_targets aider "$SCOPE"))"
   [[ -f "$src" ]] || { err "integrations/aider/CONVENTIONS.md missing. Run convert.sh first."; return 1; }
+  mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Aider: CONVENTIONS.md already exists at $dest (remove to reinstall)."
     return 0
@@ -1186,13 +1462,14 @@ install_aider() {
   install_file "$src" "$dest"
   ok "Aider: installed -> $dest"
   $SELECTION_ACTIVE && warn "Aider: single-file format — team/agent filtering N/A (installs the full roster)."
-  warn "Aider: project-scoped. Run from your project root to install there."
+  dim "Aider: $SCOPE scope from tools.json; --path overrides this file."
 }
 
 install_windsurf() {
   local src="$INTEGRATIONS/windsurf/.windsurfrules"
-  local dest="${PWD}/.windsurfrules"
+  local dest; dest="$(first_target < <(tool_targets windsurf "$SCOPE"))"
   [[ -f "$src" ]] || { err "integrations/windsurf/.windsurfrules missing. Run convert.sh first."; return 1; }
+  mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Windsurf: .windsurfrules already exists at $dest (remove to reinstall)."
     return 0
@@ -1200,12 +1477,12 @@ install_windsurf() {
   install_file "$src" "$dest"
   ok "Windsurf: installed -> $dest"
   $SELECTION_ACTIVE && warn "Windsurf: single-file format — team/agent filtering N/A (installs the full roster)."
-  warn "Windsurf: project-scoped. Run from your project root to install there."
+  dim "Windsurf: $SCOPE scope from tools.json; --path overrides this file."
 }
 
 install_qwen() {
   local src="$INTEGRATIONS/qwen/agents"
-  local dest; dest="$(resolve_dest qwen "${PWD}/.qwen/agents")"
+  local dest; dest="$(first_target < <(tool_targets qwen "$SCOPE"))"
   local count=0
 
   [[ -d "$src" ]] || { err "integrations/qwen missing. Run convert.sh first."; return 1; }
@@ -1220,13 +1497,13 @@ install_qwen() {
   done < <(find "$src" -maxdepth 1 -name "*.md" -print0)
 
   ok "Qwen Code: installed $count agents to $dest"
-  warn "Qwen Code: project-scoped. Run from your project root to install there."
+  dim "Qwen Code: $SCOPE scope from tools.json; use --scope to switch."
   warn "Tip: Run '/agents manage' in Qwen Code to refresh, or restart session"
 }
 
 install_zcode() {
   local src="$INTEGRATIONS/zcode/agents"
-  local dest; dest="$(resolve_dest zcode "${HOME}/.zcode/agents")"
+  local dest; dest="$(first_target < <(tool_targets zcode "$SCOPE"))"
   local count=0
 
   [[ -d "$src" ]] || { err "integrations/zcode missing. Run convert.sh first."; return 1; }
@@ -1241,12 +1518,12 @@ install_zcode() {
   done < <(find "$src" -maxdepth 1 -name "*.md" -print0)
 
   ok "ZCode: installed $count agents to $dest"
-  warn "ZCode: set ZCODE_AGENTS_DIR=.zcode/agents (in a project) to install there instead."
+  dim "ZCode: $SCOPE scope from tools.json; ZCODE_AGENTS_DIR or --path overrides it."
 }
 
 install_kimi() {
   local src="$INTEGRATIONS/kimi"
-  local dest; dest="$(resolve_dest kimi "${HOME}/.config/kimi/agents")"
+  local dest; dest="$(first_target < <(tool_targets kimi "$SCOPE"))"
   local count=0
 
   [[ -d "$src" ]] || { err "integrations/kimi missing. Run convert.sh first."; return 1; }
@@ -1264,12 +1541,12 @@ install_kimi() {
   done < <(find "$src" -mindepth 1 -maxdepth 1 -type d -print0)
 
   ok "Kimi Code: installed $count agents to $dest"
-  ok "Usage: kimi --agent-file ~/.config/kimi/agents/<agent-name>/agent.yaml"
+  ok "Usage: kimi --agent-file $dest/<agent-name>/agent.yaml"
 }
 
 install_codex() {
   local src="$INTEGRATIONS/codex/agents"
-  local dest; dest="$(resolve_dest codex "${HOME}/.codex/agents")"
+  local dest; dest="$(first_target < <(tool_targets codex "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/codex missing. Run convert.sh first."; return 1; }
   mkdir -p "$dest"
@@ -1285,7 +1562,7 @@ install_codex() {
 install_vibe() {
   local src_agents="$INTEGRATIONS/vibe/agents"
   local src_prompts="$INTEGRATIONS/vibe/prompts"
-  local dest; dest="$(resolve_dest vibe "${HOME}/.vibe")"
+  local dest; dest="$(first_target < <(tool_targets vibe "$SCOPE"))"
   local count=0
   
   [[ -d "$src_agents" && -d "$src_prompts" ]] || { err "integrations/vibe missing. Run convert.sh first."; return 1; }
@@ -1490,8 +1767,7 @@ PY
 
 install_hermes() {
   local src="$INTEGRATIONS/hermes/agency-agents-router"
-  local hermes_home; hermes_home="$(hermes_home_dir)"
-  local dest; dest="$(resolve_dest hermes "${hermes_home}/plugins/agency-agents-router")"
+  local dest; dest="$(first_target < <(tool_targets hermes "$SCOPE"))"
   # HERMES_PLUGIN_DIR is ambiguous: its name invites setting it to the plugins
   # parent (~/.hermes/plugins) rather than the full plugin path. Always target
   # the agency-agents-router subdir so we never rm -rf a shared plugins dir that
@@ -1557,6 +1833,13 @@ install_tool() {
 # ---------------------------------------------------------------------------
 main() {
   local tool="all"
+  # Help is static: answer before parsing tools.json so --help stays instant
+  # (the arg loop below would otherwise pay the uvx-python catalog parse).
+  local _a
+  for _a in "$@"; do
+    [[ "$_a" == "-h" || "$_a" == "--help" ]] && usage
+  done
+  load_catalog
   local interactive_mode="auto"
   local use_parallel=false
   local parallel_jobs
@@ -1566,6 +1849,14 @@ main() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --tool)            tool="${2:?'--tool requires a value'}"; shift 2; interactive_mode="no" ;;
+      --scope)
+        SCOPE="${2:?'--scope requires a value'}"
+        case "$SCOPE" in
+          user|project) ;;
+          *) err "Invalid scope '$SCOPE'. Valid: user, project (default: user). There is no 'system' scope in this release."
+             exit 1 ;;
+        esac
+        shift 2 ;;
       --division)
         local _d
         IFS=',' read -ra _divs <<< "${2:?'--division requires a value'}"
@@ -1660,25 +1951,28 @@ main() {
     SELECTED_TOOLS=("${_tool_list[@]}")
 
   else
-    # Non-interactive (or no TTY): auto-detect
-    header "The Agency -- Scanning for installed tools..."
+    # No --tool: install every tool whose tools.json scope.<SCOPE> is true.
+    # Detection is a wizard convenience, not a gate — the catalog is the set.
+    header "The Agency -- Selecting tools for '$SCOPE' scope..."
     printf "\n"
     local t
-    for t in "${ALL_TOOLS[@]}"; do
-      if is_detected "$t" 2>/dev/null; then
+    for t in "${CATALOG_KEYS[@]}"; do
+      if tool_scope_allows "$t" "$SCOPE"; then
         SELECTED_TOOLS+=("$t")
-        printf "  ${C_GREEN}[*]${C_RESET}  %s  ${C_DIM}detected${C_RESET}\n" "$(tool_label "$t")"
+        printf "  ${C_GREEN}[*]${C_RESET}  %s  ${C_DIM}$SCOPE scope${C_RESET}\n" "$(tool_label "$t")"
       else
-        printf "  ${C_DIM}[ ]  %s  not found${C_RESET}\n" "$(tool_label "$t")"
+        printf "  ${C_DIM}[ ]  %s  not in $SCOPE scope${C_RESET}\n" "$(tool_label "$t")"
       fi
     done
   fi
 
+  filter_scope
+
   if [[ ${#SELECTED_TOOLS[@]} -eq 0 ]]; then
-    warn "No tools selected or detected. Nothing to install."
+    warn "No tools available in '$SCOPE' scope. Nothing to install."
     printf "\n"
-    dim "  Tip: use --tool <name> to force-install a specific tool."
-    dim "  Available: ${ALL_TOOLS[*]}"
+    dim "  Tip: use --tool <name> --scope user|project to pick one."
+    dim "  Available: ${CATALOG_KEYS[*]}"
     exit 0
   fi
 
@@ -1686,7 +1980,8 @@ main() {
   if $DRY_RUN; then
     local agents; agents="$(selected_agent_count)"
     printf "\n"; header "The Agency -- Dry run (nothing written)"
-    printf "  Tools:   %s\n" "${SELECTED_TOOLS[*]}"
+    printf "  Scope:   %s\n" "$SCOPE"
+    printf "  Tools:   %s (%s)\n" "${SELECTED_TOOLS[*]}" "${#SELECTED_TOOLS[@]}"
     if $SELECTION_ACTIVE; then
       [[ ${#FILTER_DIVISIONS[@]} -gt 0 ]] && printf "  Teams:   %s\n" "${FILTER_DIVISIONS[*]}"
       [[ ${#FILTER_AGENTS[@]} -gt 0 ]]    && printf "  Agents:  %s\n" "${FILTER_AGENTS[*]}"
@@ -1695,8 +1990,11 @@ main() {
       printf "  Teams:   all (%s)\n" "${#ALL_DIVISIONS[@]}"
     fi
     printf "  Agents:  %s   Mode: %s\n" "$agents" "$($USE_LINK && echo symlink || echo copy)"
+    printf "  Plan (destinations from tools.json, --path/env applied):\n"
     local _t _cap
     for _t in "${SELECTED_TOOLS[@]}"; do
+      printf '    - %s\n' "$_t"
+      tool_plan_operations "$_t" "$SCOPE"
       _cap="$(tool_cap "$_t")"
       [[ "$_cap" -gt 0 && "$agents" -gt "$_cap" ]] && \
         warn "$_t before $OPENCODE_QUIET_CAP_VERSION can silently skip ~$(( agents - _cap )) of $agents (anomalyco/opencode#27988)"
@@ -1717,6 +2015,7 @@ main() {
   printf "\n"
   header "The Agency -- Installing agents"
   printf "  Repo:       %s\n" "$REPO_ROOT"
+  printf "  Scope:      %s (from tools.json)\n" "$SCOPE"
   local n_selected=${#SELECTED_TOOLS[@]}
   printf "  Installing: %s\n" "${SELECTED_TOOLS[*]}"
   if $SELECTION_ACTIVE; then

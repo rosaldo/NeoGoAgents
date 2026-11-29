@@ -79,6 +79,16 @@ run_install() {
   return 0
 }
 
+# run_install_at <home> <cwd> [args...] — like run_install, but from a sandbox
+# project directory so project-scope destinations are distinguishable from HOME.
+run_install_at() {
+  local home="$1" cwd="$2"; shift 2
+  RUN_OUT="$(cd "$cwd" && HOME="$home" "$INSTALL" --no-interactive "$@" 2>&1)"
+  RUN_STATUS=$?
+  $VERBOSE && printf '%s\n' "$RUN_OUT"
+  return 0
+}
+
 # count_md <dir> — .md files directly in <dir> (0 when the dir does not exist).
 count_md() {
   [[ -d "$1" ]] || { printf '0'; return; }
@@ -156,6 +166,63 @@ run_install "$home" --tool claude-code --dry-run
 assert_eq 0 "$RUN_STATUS" "--dry-run exits 0"
 assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "--dry-run creates no files"
 
+# Scope is part of the plan: 13 user tools vs 12 project tools from tools.json,
+# with exact destinations so a dry-run can be compared to a real install.
+home="$(sandbox dry-run-scope-user)"
+project="$(sandbox dry-run-scope-project)"
+run_install_at "$home" "$project" --dry-run
+assert_eq 0 "$RUN_STATUS" "--scope user --dry-run exits 0"
+assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
+  "default scope installs all 13 user-scope tools"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^    - (cursor|aider|windsurf)$')" \
+  "default scope excludes the 3 project-only tools"
+case "$RUN_OUT" in
+  *"$home/.config/opencode/agents/{slug}.md"*) pass "user scope resolves opencode under HOME" ;;
+  *) fail "user scope resolves opencode under HOME" "missing plan line" ;;
+esac
+case "$RUN_OUT" in
+  *"$project/.opencode/agents"*) fail "user scope writes to the project directory" ;;
+  *) pass "user scope writes nothing to the project directory" ;;
+esac
+assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "--dry-run creates no files (all 13 tools)"
+
+run_install_at "$home" "$project" --scope project --dry-run
+assert_eq 0 "$RUN_STATUS" "--scope project --dry-run exits 0"
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
+  "--scope project installs all 12 project-scope tools"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^    - (osaurus|kimi|openclaw|hermes)$')" \
+  "--scope project excludes the 4 user-only tools"
+case "$RUN_OUT" in
+  *"$project/.opencode/agents/{slug}.md"*) pass "project scope resolves opencode under PWD" ;;
+  *) fail "project scope resolves opencode under PWD" "missing plan line" ;;
+esac
+
+# ---------------------------------------------------------------------------
+# 2b. Out-of-scope --tool warns and writes nothing (not a silent miss)
+# ---------------------------------------------------------------------------
+echo ""
+echo "scope enforcement"
+
+home="$(sandbox out-of-scope-user)"
+project="$(sandbox out-of-scope-user-project)"
+run_install_at "$home" "$project" --tool cursor --scope user --no-convert
+assert_eq 0 "$RUN_STATUS" "--tool cursor --scope user exits 0 (warn, not fail)"
+assert_eq 1 "$([[ "$RUN_OUT" == *"cursor: tools.json has no 'user' destination"* ]] && echo 1 || echo 0)" \
+  "out-of-scope tool warns with the exact scope and cause"
+assert_eq 1 "$([[ "$RUN_OUT" == *'Fix: rerun with --scope project'* ]] && echo 1 || echo 0)" \
+  "out-of-scope warning names the fix"
+assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under HOME"
+assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under PWD"
+
+home="$(sandbox out-of-scope-project)"
+project="$(sandbox out-of-scope-project-pwd)"
+run_install_at "$home" "$project" --tool osaurus --scope project --no-convert
+assert_eq 0 "$RUN_STATUS" "--tool osaurus --scope project exits 0 (warn, not fail)"
+assert_eq 1 "$([[ "$RUN_OUT" == *"osaurus: tools.json has no 'project' destination"* ]] && echo 1 || echo 0)" \
+  "symmetric out-of-scope tool warns with the exact scope and cause"
+assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under HOME (project scope)"
+assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under PWD (project scope)"
+
 # ---------------------------------------------------------------------------
 # 3. Default destination + --path override
 # ---------------------------------------------------------------------------
@@ -212,6 +279,35 @@ RUN_OUT="$(HOME="$home" COPILOT_AGENT_DIR="$home/from-env" "$INSTALL" --no-inter
   --tool copilot --path "$home/from-flag" 2>&1)"
 assert_eq "$TOTAL_AGENTS" "$(count_md "$home/from-flag")" "--path wins over the env var"
 assert_eq 0 "$(count_md "$home/from-env")" "env var destination is unused when --path is given"
+
+# aider and windsurf used to ignore --path entirely (hardcoded $PWD files).
+# The catalog-driven plan must now show the override for both (dry-run keeps
+# the case independent of convert.sh output).
+home="$(sandbox file-tool-path)"
+project="$(sandbox file-tool-path-pwd)"
+custom="$home/custom"
+run_install_at "$home" "$project" --no-convert --scope project --tool aider,windsurf --path "$custom" --dry-run
+assert_eq 0 "$RUN_STATUS" "aider/windsurf --path dry-run exits 0"
+assert_eq 2 "$(printf '%s\n' "$RUN_OUT" | grep -cF "      -> $custom")" \
+  "--path overrides both aider and windsurf destinations"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$project/CONVENTIONS.md")" \
+  "--path leaves aider's default project file out of the plan"
+
+# The exact-operation plan also reflects per-tool env vars, then --path on top.
+home="$(sandbox plan-env)"
+run_install "$home" --no-convert --tool opencode --dry-run
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/.config/opencode/agents/{slug}.md")" \
+  "dry-run plan shows the catalog user destination for opencode"
+RUN_OUT="$(HOME="$home" OPENCODE_AGENTS_DIR="$home/from-env" "$INSTALL" --no-interactive \
+  --no-convert --tool opencode --dry-run 2>&1)"
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-env/{slug}.md")" \
+  "dry-run plan applies the per-tool env var"
+RUN_OUT="$(HOME="$home" OPENCODE_AGENTS_DIR="$home/from-env" "$INSTALL" --no-interactive \
+  --no-convert --tool opencode --path "$home/from-flag" --dry-run 2>&1)"
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-flag/{slug}.md")" \
+  "dry-run plan applies --path over the env var"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-env")" \
+  "dry-run plan drops the env destination when --path wins"
 
 # ---------------------------------------------------------------------------
 # 3b. CLAUDE_CONFIG_DIR is the config root, not the agents dir (issue #578)
