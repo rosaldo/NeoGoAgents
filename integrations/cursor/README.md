@@ -1,38 +1,11 @@
-# Cursor Integration
+# Adapter Cursor — lookup do Maestro
 
-Converts the full Agency roster into Cursor `.mdc` rule files. Rules are
-**project-scoped** — install them from your project root.
+- **Modo:** `instruction-driven`. Alvo: `repo:.cursor/rules/maestro-lookup.mdc` (escopo `repo`).
+- **Superfície:** convenção de rule de projeto (`.mdc`). Nenhum hook/registro de runtime evidenciado para o Cursor; **nenhuma paridade de enforcement é afirmada** e nenhum enforcement determinístico de runtime é reivindicado.
+- **Fail-closed:** ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo, sem sugestão inventada.
+- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico grava no alvo. O bloco marcado da regra é byte idêntico a `templates/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas, índice nem segunda cópia da regra.
+- **CLI único:** `uvx python scripts/agent-lookup.py --query "<consulta>"` (caminho relativo a `NeoGoAgents/`).
+- **Contrato com instalador/gate:** `target` (uma linha, com prefixo `repo:`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Registro descoberto em `integrations/cursor/`; nenhum staging em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
+- **Estado:** somente modelo local. O caminho real `.cursor/` não foi escrito e a sincronização de globais não foi executada no repositório real.
 
-## Install
-
-```bash
-# Run from your project root
-cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool cursor
-```
-
-This creates `.cursor/rules/<agent-slug>.mdc` files in your project.
-
-## Activate a Rule
-
-In Cursor, reference an agent in your prompt:
-
-```
-@frontend-developer Review this React component for performance issues.
-```
-
-Or enable a rule as always-on by editing its frontmatter:
-
-```yaml
----
-description: Expert frontend developer...
-globs: "**/*.tsx,**/*.ts"
-alwaysApply: true
----
-```
-
-## Regenerate
-
-```bash
-./scripts/convert.sh --tool cursor
-```
+Validação local somente leitura: executar o verificador deste diretório via `uvx python integrations/cursor/verify.py`, sem argumentos. A verificação compara os bytes do bloco com o template, confere o alvo, o modo e a tabela declarativa, checa duplicação interna/externa e ponteiros, e falha com exit 3 e correção explícita em caso de drift; nenhuma escrita é realizada.
