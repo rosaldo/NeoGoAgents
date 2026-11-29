@@ -1,0 +1,16 @@
+"BEGIN neogo-claude-maestro-lookup": ""
+,"hooks": {
+  "PreToolUse": [
+    {
+      "neogo": "<!-- BEGIN neogo-agent-lookup-rule --> / <!-- END neogo-agent-lookup-rule -->",
+      "matcher": "Agent|Task",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node /home/rosaldo/Projetos/desenvolvimento/IA/NeoGoEcoSystem/NeoGoAgents/hooks/claude/hook.mjs"
+        }
+      ]
+    }
+  ]
+}
+,"END neogo-claude-maestro-lookup": ""
