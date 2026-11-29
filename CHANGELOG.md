@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.22.0** (2026-11-29) · `feat` — add Osaurus instruction-driven adapter
 - **v2.21.0** (2026-11-29) · `feat` — add Cursor instruction-driven adapter
 - **v2.20.0** (2026-11-29) · `feat` — add Qwen hook-capable adapter
 - **v2.19.0** (2026-11-29) · `feat` — add Antigravity hook-capable adapter
