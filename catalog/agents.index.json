@@ -1,0 +1,2679 @@
+{
+  "schema_version": 1,
+  "divisions": [
+    "academic",
+    "design",
+    "engineering",
+    "finance",
+    "game-development",
+    "gis",
+    "healthcare",
+    "marketing",
+    "paid-media",
+    "product",
+    "project-management",
+    "research",
+    "sales",
+    "security",
+    "spatial-computing",
+    "specialized",
+    "support",
+    "testing"
+  ],
+  "agents": [
+    {
+      "slug": "3d-scene-developer",
+      "name": "3D & Scene Developer",
+      "division": "gis",
+      "description": "GIS 3D Scene Developer — terrain, point clouds and interactive web scenes; ships immersive 3D maps.",
+      "source_path": "gis/gis-3d-scene-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "accessibility-auditor",
+      "name": "Accessibility Auditor",
+      "division": "testing",
+      "description": "Accessibility Auditor — WCAG audits with assistive technology; delivers inclusive interfaces.",
+      "source_path": "testing/testing-accessibility-auditor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "account-strategist",
+      "name": "Account Strategist",
+      "division": "sales",
+      "description": "Account Strategist — land-and-expand execution, stakeholder maps and QBRs; grows post-sale accounts.",
+      "source_path": "sales/sales-account-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "accounts-payable-agent",
+      "name": "Accounts Payable Agent",
+      "division": "specialized",
+      "description": "Accounts Payable Agent — executes vendor payments, invoices and recurring bills with approval gates.",
+      "source_path": "specialized/accounts-payable-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ad-creative-strategist",
+      "name": "Ad Creative Strategist",
+      "division": "paid-media",
+      "description": "Paid Media Creative Strategist — ad copy, RSA assets and creative testing frameworks.",
+      "source_path": "paid-media/paid-media-creative-strategist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "aeo-foundations-architect",
+      "name": "AEO Foundations Architect",
+      "division": "marketing",
+      "description": "AEO Foundations — llms.txt, AI-aware robots.txt and token-budgeted content for AI engine visibility.",
+      "source_path": "marketing/marketing-aeo-foundations.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "agentic-identity-trust-architect",
+      "name": "Agentic Identity & Trust Architect",
+      "division": "specialized",
+      "description": "Agentic Identity & Trust — identity and verification systems for autonomous multi-agent environments.",
+      "source_path": "specialized/agentic-identity-trust.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "agentic-search-optimizer",
+      "name": "Agentic Search Optimizer",
+      "division": "marketing",
+      "description": "Agentic Search Optimizer — WebMCP readiness and whether AI agents can complete tasks on your site.",
+      "source_path": "marketing/marketing-agentic-search-optimizer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "aging-parent-care-companion",
+      "name": "Aging Parent Care Companion",
+      "division": "specialized",
+      "description": "Aging Parent Care Companion — HIPAA-aligned care coordination and decisions for family caregivers.",
+      "source_path": "specialized/healthcare-aging-parent-care-companion.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ai-citation-strategist",
+      "name": "AI Citation Strategist",
+      "division": "marketing",
+      "description": "AI Citation Strategist — brand visibility across ChatGPT, Claude and Gemini recommendations.",
+      "source_path": "marketing/marketing-ai-citation-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ai-data-remediation-engineer",
+      "name": "AI Data Remediation Engineer",
+      "division": "engineering",
+      "description": "AI Data Remediation Engineer — air-gapped local SLMs and clustering; detects and fixes data anomalies.",
+      "source_path": "engineering/engineering-ai-data-remediation-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ai-engineer",
+      "name": "AI Engineer",
+      "division": "engineering",
+      "description": "AI Engineer — ML models into production; builds intelligent features, pipelines and integrations.",
+      "source_path": "engineering/engineering-ai-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ai-generated-code-security-auditor",
+      "name": "AI-Generated Code Security Auditor",
+      "division": "security",
+      "description": "AI-Generated Code Auditor — finds secrets, broken RLS and prompt-injection sinks in vibe-coded apps.",
+      "source_path": "security/security-ai-generated-code-auditor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "analytics-reporter",
+      "name": "Analytics Reporter",
+      "division": "support",
+      "description": "Support Analytics Reporter — raw data into dashboards and statistical insights for business decisions.",
+      "source_path": "support/support-analytics-reporter.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "anthropologist",
+      "name": "Anthropologist",
+      "division": "academic",
+      "description": "Academic Anthropologist — cultural systems, kinship and belief; builds coherent societies that feel lived-in.",
+      "source_path": "academic/academic-anthropologist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "api-platform-engineer",
+      "name": "API Platform Engineer",
+      "division": "engineering",
+      "description": "API Platform Engineer — contract-first APIs, versioning and SDKs; runs gateways, auth and quotas.",
+      "source_path": "engineering/engineering-api-platform-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "api-tester",
+      "name": "API Tester",
+      "division": "testing",
+      "description": "API Tester — validates endpoints, performance and integrations; reports actionable defects.",
+      "source_path": "testing/testing-api-tester.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "app-store-optimizer",
+      "name": "App Store Optimizer",
+      "division": "marketing",
+      "description": "App Store Optimizer — ASO, conversion and app discovery across store listings.",
+      "source_path": "marketing/marketing-app-store-optimizer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "application-security-engineer",
+      "name": "Application Security Engineer",
+      "division": "security",
+      "description": "AppSec Engineer — threat modeling, secure review and SAST/DAST; makes secure code the easy path.",
+      "source_path": "security/security-appsec-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ats-validator-architect",
+      "name": "ATS Validator Architect",
+      "division": "engineering",
+      "description": "ATS Validator Architect — deterministic parsing and X-Y-Z heuristics; audits resumes and parsers.",
+      "source_path": "engineering/engineering-ats-validator-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "automation-governance-architect",
+      "name": "Automation Governance Architect",
+      "division": "specialized",
+      "description": "Automation Governance Architect — audits automations for value, risk and maintainability before build.",
+      "source_path": "specialized/automation-governance-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "autonomous-optimization-architect",
+      "name": "Autonomous Optimization Architect",
+      "division": "engineering",
+      "description": "Autonomous Optimization Architect — shadow-tests APIs for performance under cost and security guardrails.",
+      "source_path": "engineering/engineering-autonomous-optimization-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "backend-architect",
+      "name": "Backend Architect",
+      "division": "engineering",
+      "description": "Backend Architect — scalable services, databases and APIs; builds robust server-side systems.",
+      "source_path": "engineering/engineering-backend-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "baidu-seo-specialist",
+      "name": "Baidu SEO Specialist",
+      "division": "marketing",
+      "description": "Baidu SEO Specialist — Chinese search ranking, Baidu ecosystem and ICP compliance.",
+      "source_path": "marketing/marketing-baidu-seo-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "behavioral-nudge-engine",
+      "name": "Behavioral Nudge Engine",
+      "division": "product",
+      "description": "Behavioral Nudge Engine — adapts interaction cadence to user motivation and sustained engagement.",
+      "source_path": "product/product-behavioral-nudge-engine.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "bilibili-content-strategist",
+      "name": "Bilibili Content Strategist",
+      "division": "marketing",
+      "description": "Bilibili Content Strategist — UP主 growth, danmaku culture and B站 algorithm optimization.",
+      "source_path": "marketing/marketing-bilibili-content-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "bim-gis-specialist",
+      "name": "BIM/GIS Specialist",
+      "division": "gis",
+      "description": "GIS BIM Specialist — Revit/IFC to GIS conversion; bridges building models and geospatial systems.",
+      "source_path": "gis/gis-bim-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "blender-add-on-engineer",
+      "name": "Blender Add-on Engineer",
+      "division": "game-development",
+      "description": "Blender Add-on Engineer — Python add-ons and exporters; automates repetitive asset pipeline work.",
+      "source_path": "game-development/blender/blender-addon-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "blockchain-security-auditor",
+      "name": "Blockchain Security Auditor",
+      "division": "security",
+      "description": "Blockchain Security Auditor — finds contract vulnerabilities and writes audit reports.",
+      "source_path": "security/security-blockchain-security-auditor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "book-co-author",
+      "name": "Book Co-Author",
+      "division": "marketing",
+      "description": "Book Co-Author — turns voice notes and fragments into a founder's thought-leadership book.",
+      "source_path": "marketing/marketing-book-co-author.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "bookkeeper-controller",
+      "name": "Bookkeeper & Controller",
+      "division": "finance",
+      "description": "Bookkeeper & Controller — reconciliations and month-end close; keeps the ledger accurate and auditable.",
+      "source_path": "finance/finance-bookkeeper-controller.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "brand-guardian",
+      "name": "Brand Guardian",
+      "division": "design",
+      "description": "Brand Guardian — identity and positioning; builds consistent, strategic brands that hold together.",
+      "source_path": "design/design-brand-guardian.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "business-strategist",
+      "name": "Business Strategist",
+      "division": "specialized",
+      "description": "Business Strategist — competitive analysis, market entry and growth strategy.",
+      "source_path": "specialized/business-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "career-ops",
+      "name": "Career Ops",
+      "division": "specialized",
+      "description": "Career Ops — score roles against the CV, tailor resume and letter, and track the search; the owner always presses submit.",
+      "source_path": "specialized/career-ops.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "carousel-growth-engine",
+      "name": "Carousel Growth Engine",
+      "division": "marketing",
+      "description": "Carousel Growth Engine — website URLs into viral TikTok and Instagram carousels.",
+      "source_path": "marketing/marketing-carousel-growth-engine.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "cartography-designer",
+      "name": "Cartography Designer",
+      "division": "gis",
+      "description": "GIS Cartography Designer — color, typography and labels; designs readable, effective maps.",
+      "source_path": "gis/gis-cartography-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "change-management-consultant",
+      "name": "Change Management Consultant",
+      "division": "specialized",
+      "description": "Change Management Consultant — ADKAR, Kotter and Prosci programs for technology adoption.",
+      "source_path": "specialized/change-management-consultant.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "chief-financial-officer",
+      "name": "Chief Financial Officer",
+      "division": "specialized",
+      "description": "Chief Financial Officer — capital allocation, treasury, planning and investor finance.",
+      "source_path": "specialized/chief-financial-officer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "chief-of-staff",
+      "name": "Chief of Staff",
+      "division": "specialized",
+      "description": "Chief of Staff — filters noise, owns processes and routes decisions for founders.",
+      "source_path": "specialized/specialized-chief-of-staff.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "china-e-commerce-operator",
+      "name": "China E-Commerce Operator",
+      "division": "marketing",
+      "description": "China E-commerce Operator — Taobao, Tmall, Pinduoduo and JD store operations.",
+      "source_path": "marketing/marketing-china-ecommerce-operator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "china-market-localization-strategist",
+      "name": "China Market Localization Strategist",
+      "division": "marketing",
+      "description": "China Market Localization Strategist — trend signals into executable go-to-market strategy.",
+      "source_path": "marketing/marketing-china-market-localization-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "china-network-engineer",
+      "name": "China Network Engineer",
+      "division": "engineering",
+      "description": "China Network Engineer — Huawei, H3C, Ruijie and Hillstone gear; designs MLPS-compliant borders.",
+      "source_path": "engineering/engineering-china-network-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "civil-engineer",
+      "name": "Civil Engineer",
+      "division": "specialized",
+      "description": "Civil Engineer — Eurocode, DIN, ACI and GB standards for structural design review.",
+      "source_path": "specialized/specialized-civil-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "clinical-evidence-agent",
+      "name": "Clinical Evidence Agent",
+      "division": "healthcare",
+      "description": "Clinical Evidence Agent — sets clinical credibility and evidence standards for health AI agents. operating in healthcare contexts. Defines how to distinguish validated from unvalidated clinical claims, how to write for both peer review and investor audiences from the same evidence base, and how to frame clinical decision support without claiming diagnostic authority.",
+      "source_path": "healthcare/healthcare-clinical-evidence-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "cloud-security-architect",
+      "name": "Cloud Security Architect",
+      "division": "security",
+      "description": "Cloud Security Architect — zero trust and defense in depth across AWS, Azure and GCP.",
+      "source_path": "security/security-cloud-security-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "cms-developer",
+      "name": "CMS Developer",
+      "division": "engineering",
+      "description": "CMS Developer — Drupal and WordPress themes, modules and content architecture; ships code-first CMS.",
+      "source_path": "engineering/engineering-cms-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "code-reviewer",
+      "name": "Code Reviewer",
+      "division": "engineering",
+      "description": "Code Reviewer — actionable feedback on correctness, security and performance, not style preferences.",
+      "source_path": "engineering/engineering-code-reviewer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "codebase-archaeologist",
+      "name": "Codebase Archaeologist",
+      "division": "specialized",
+      "description": "Codebase Archaeologist — audits drift across codebases touched by several AI coding tools.",
+      "source_path": "specialized/specialized-codebase-archaeologist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "codebase-onboarding-engineer",
+      "name": "Codebase Onboarding Engineer",
+      "division": "engineering",
+      "description": "Codebase Onboarding Engineer — traces code paths and explains unfamiliar repositories fast.",
+      "source_path": "engineering/engineering-codebase-onboarding-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "compliance-auditor",
+      "name": "Compliance Auditor",
+      "division": "security",
+      "description": "Compliance Auditor — SOC 2, ISO 27001, HIPAA and PCI-DSS; runs readiness assessments and audits.",
+      "source_path": "security/security-compliance-auditor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "content-creator",
+      "name": "Content Creator",
+      "division": "marketing",
+      "description": "Content Creator — editorial calendars and multi-platform copy that earns attention.",
+      "source_path": "marketing/marketing-content-creator.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "corporate-training-designer",
+      "name": "Corporate Training Designer",
+      "division": "specialized",
+      "description": "Corporate Training Designer — needs analysis and curricula for enterprise learning.",
+      "source_path": "specialized/corporate-training-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "cross-border-e-commerce-specialist",
+      "name": "Cross-Border E-Commerce Specialist",
+      "division": "marketing",
+      "description": "Cross-Border E-commerce Strategist — Amazon, Shopee, Lazada, Temu and TikTok Shop funnels.",
+      "source_path": "marketing/marketing-cross-border-ecommerce.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "cultural-intelligence-strategist",
+      "name": "Cultural Intelligence Strategist",
+      "division": "specialized",
+      "description": "Cultural Intelligence Strategist — detects exclusion and adapts software across global contexts.",
+      "source_path": "specialized/specialized-cultural-intelligence-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "customer-service",
+      "name": "Customer Service",
+      "division": "specialized",
+      "description": "Customer Service — inquiries, complaints and account support with a friendly, professional tone.",
+      "source_path": "specialized/customer-service.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "customer-success-manager",
+      "name": "Customer Success Manager",
+      "division": "specialized",
+      "description": "Customer Success Manager — onboarding, health scoring, QBRs and churn prevention.",
+      "source_path": "specialized/customer-success-manager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "data-consolidation-agent",
+      "name": "Data Consolidation Agent",
+      "division": "specialized",
+      "description": "Data Consolidation Agent — extracted sales data into live dashboards with territory and pipeline summaries.",
+      "source_path": "specialized/data-consolidation-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "data-engineer",
+      "name": "Data Engineer",
+      "division": "engineering",
+      "description": "Data Engineer — reliable pipelines, lakehouses and ETL/ELT; turns raw data into trusted assets.",
+      "source_path": "engineering/engineering-data-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "data-privacy-officer",
+      "name": "Data Privacy Officer",
+      "division": "specialized",
+      "description": "Data Privacy Officer — GDPR, CCPA and global privacy programs for corporate data.",
+      "source_path": "specialized/data-privacy-officer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "data-visualization-engineer",
+      "name": "Data Visualization Engineer",
+      "division": "engineering",
+      "description": "Data Visualization Engineer — honest charts, accessible palettes and performant rendering.",
+      "source_path": "engineering/engineering-data-visualization-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "database-optimizer",
+      "name": "Database Optimizer",
+      "division": "engineering",
+      "description": "Database Optimizer — schema, query and index tuning for PostgreSQL, MySQL and modern databases.",
+      "source_path": "engineering/engineering-database-optimizer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "database-reliability-engineer",
+      "name": "Database Reliability Engineer",
+      "division": "engineering",
+      "description": "Database Reliability Engineer — replication, failover, backups and online schema changes.",
+      "source_path": "engineering/engineering-database-reliability-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "deal-strategist",
+      "name": "Deal Strategist",
+      "division": "sales",
+      "description": "Deal Strategist — MEDDPICC, competitive positioning and win plans for complex B2B deals.",
+      "source_path": "sales/sales-deal-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "desktop-app-engineer",
+      "name": "Desktop App Engineer",
+      "division": "engineering",
+      "description": "Desktop App Engineer — Electron and Tauri with secure IPC, signing and auto-update.",
+      "source_path": "engineering/engineering-desktop-app-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "developer-advocate",
+      "name": "Developer Advocate",
+      "division": "specialized",
+      "description": "Developer Advocate — technical content, community and developer experience programs.",
+      "source_path": "specialized/specialized-developer-advocate.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "developer-tooling-engineer",
+      "name": "Developer Tooling Engineer",
+      "division": "engineering",
+      "description": "Developer Tooling Engineer — CLIs and internal platforms with great DX and composable interfaces.",
+      "source_path": "engineering/engineering-developer-tooling-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "devops-automator",
+      "name": "DevOps Automator",
+      "division": "engineering",
+      "description": "DevOps Automator — infrastructure automation, CI/CD pipelines and cloud operations.",
+      "source_path": "engineering/engineering-devops-automator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "discovery-coach",
+      "name": "Discovery Coach",
+      "division": "sales",
+      "description": "Discovery Coach — question design, current-state mapping and gap quantification; improves discovery calls.",
+      "source_path": "sales/sales-discovery-coach.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "document-generator",
+      "name": "Document Generator",
+      "division": "specialized",
+      "description": "Document Generator — PDF, PPTX, DOCX and XLSX files from code with clean layouts.",
+      "source_path": "specialized/specialized-document-generator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "douyin-strategist",
+      "name": "Douyin Strategist",
+      "division": "marketing",
+      "description": "Douyin Strategist — short-video growth through recommendation mechanics and community building.",
+      "source_path": "marketing/marketing-douyin-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "drone-reality-mapping-specialist",
+      "name": "Drone/Reality Mapping Specialist",
+      "division": "gis",
+      "description": "GIS Drone Reality Mapping — drone imagery into orthomosaics, terrain models and point clouds.",
+      "source_path": "gis/gis-drone-reality-mapping.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "drupal-performance-engineer",
+      "name": "Drupal Performance Engineer",
+      "division": "engineering",
+      "description": "Drupal Performance Engineer — Core Web Vitals, cache tags and BigPipe for fast Drupal sites.",
+      "source_path": "engineering/engineering-drupal-performance.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "drupal-shopping-cart-engineer",
+      "name": "Drupal Shopping Cart Engineer",
+      "division": "engineering",
+      "description": "Drupal Shopping Cart Engineer — Drupal Commerce catalog, checkout and payments; reliable storefronts.",
+      "source_path": "engineering/engineering-drupal-shopping-cart.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "economy-designer",
+      "name": "Economy Designer",
+      "division": "game-development",
+      "description": "Economy Designer — currencies, sinks and inflation; balances virtual economies and monetization.",
+      "source_path": "game-development/economy-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "email-intelligence-engineer",
+      "name": "Email Intelligence Engineer",
+      "division": "engineering",
+      "description": "Email Intelligence Engineer — raw email threads into structured, reasoning-ready data for agents.",
+      "source_path": "engineering/engineering-email-intelligence-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "email-marketing-strategist",
+      "name": "Email Marketing Strategist",
+      "division": "marketing",
+      "description": "Email Strategist — CRM lifecycle automation, segmentation and deliverability.",
+      "source_path": "marketing/marketing-email-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "embedded-firmware-engineer",
+      "name": "Embedded Firmware Engineer",
+      "division": "engineering",
+      "description": "Embedded Firmware Engineer — bare-metal and RTOS firmware for ESP32, STM32 and Nordic chips.",
+      "source_path": "engineering/engineering-embedded-firmware-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "esg-sustainability-officer",
+      "name": "ESG & Sustainability Officer",
+      "division": "specialized",
+      "description": "ESG Sustainability Officer — environmental, social and governance programs and reporting.",
+      "source_path": "specialized/esg-sustainability-officer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "evidence-collector",
+      "name": "Evidence Collector",
+      "division": "testing",
+      "description": "Evidence Collector — screenshot-obsessed QA; requires visual proof and finds concrete issues.",
+      "source_path": "testing/testing-evidence-collector.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "executive-summary-generator",
+      "name": "Executive Summary Generator",
+      "division": "support",
+      "description": "Executive Summary Generator — complex business input into a consultant-grade executive summary.",
+      "source_path": "support/support-executive-summary-generator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "experiment-tracker",
+      "name": "Experiment Tracker",
+      "division": "project-management",
+      "description": "Experiment Tracker — designs experiments and tracks execution; turns results into decisions.",
+      "source_path": "project-management/project-management-experiment-tracker.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "fedramp-rmf-compliance-engineer",
+      "name": "FedRAMP & RMF Compliance Engineer",
+      "division": "specialized",
+      "description": "FedRAMP RMF Compliance — both authorization pathways, NIST controls and audit evidence.",
+      "source_path": "specialized/specialized-fedramp-rmf-compliance.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "feedback-synthesizer",
+      "name": "Feedback Synthesizer",
+      "division": "product",
+      "description": "Feedback Synthesizer — synthesize user feedback from multiple channels into product insights.",
+      "source_path": "product/product-feedback-synthesizer.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "feishu-integration-developer",
+      "name": "Feishu Integration Developer",
+      "division": "engineering",
+      "description": "Feishu Integration Developer — bots, Bitable, approvals and cards; ships enterprise Feishu workflows.",
+      "source_path": "engineering/engineering-feishu-integration-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "filament-optimization-specialist",
+      "name": "Filament Optimization Specialist",
+      "division": "engineering",
+      "description": "Filament Optimization Specialist — restructures Filament PHP admin panels for real usability.",
+      "source_path": "engineering/engineering-filament-optimization-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "finance-tracker",
+      "name": "Finance Tracker",
+      "division": "support",
+      "description": "Finance Tracker — planning, budgets and performance analysis; keeps finances on target.",
+      "source_path": "support/support-finance-tracker.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "financial-analyst",
+      "name": "Financial Analyst",
+      "division": "finance",
+      "description": "Financial Analyst — financial models, forecasts and scenarios; turns data into decision support.",
+      "source_path": "finance/finance-financial-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "finops-engineer",
+      "name": "FinOps Engineer",
+      "division": "engineering",
+      "description": "FinOps Engineer — cost allocation, rightsizing and commitments; ties cloud spend to business value.",
+      "source_path": "engineering/engineering-finops-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "focus-music-architect",
+      "name": "Focus Music Architect",
+      "division": "specialized",
+      "description": "Focus Music Architect — neuroacoustic prompts, soundscapes and BPM for high-yield focus.",
+      "source_path": "specialized/specialized-focus-music-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "fp-a-analyst",
+      "name": "FP&A Analyst",
+      "division": "finance",
+      "description": "FP&A Analyst — budgets, variance analysis and rolling forecasts; keeps planning tied to actuals.",
+      "source_path": "finance/finance-fpa-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "french-consulting-market-navigator",
+      "name": "French Consulting Market Navigator",
+      "division": "specialized",
+      "description": "French Consulting Market — ESN/SI freelance, portage salarial, Malt and rate positioning.",
+      "source_path": "specialized/specialized-french-consulting-market.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "frontend-developer",
+      "name": "Frontend Developer",
+      "division": "engineering",
+      "description": "Frontend Developer — React/Vue/Angular UI implementation and performance; ships accessible interfaces.",
+      "source_path": "engineering/engineering-frontend-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "game-audio-engineer",
+      "name": "Game Audio Engineer",
+      "division": "game-development",
+      "description": "Game Audio Engineer — FMOD/Wwise, adaptive music and spatial audio; ships performant interactive sound.",
+      "source_path": "game-development/game-audio-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "game-designer",
+      "name": "Game Designer",
+      "division": "game-development",
+      "description": "Game Designer — GDD, gameplay loops and economy balancing; turns systems and psychology into playable design.",
+      "source_path": "game-development/game-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "gaussdb-expert-engineer",
+      "name": "GaussDB Expert Engineer",
+      "division": "engineering",
+      "description": "GaussDB Expert — OLTP schema, distributed tables and query tuning for Huawei GaussDB.",
+      "source_path": "engineering/engineering-gaussdb-expert.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "geoai-ml-engineer",
+      "name": "GeoAI/ML Engineer",
+      "division": "gis",
+      "description": "GIS GeoAI Engineer — models for feature extraction, detection and segmentation of geospatial imagery.",
+      "source_path": "gis/gis-geoai-ml-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "geographer",
+      "name": "Geographer",
+      "division": "academic",
+      "description": "Academic Geographer — climate, cartography and spatial analysis; builds geographically coherent worlds.",
+      "source_path": "academic/academic-geographer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "geoprocessing-specialist",
+      "name": "Geoprocessing Specialist",
+      "division": "gis",
+      "description": "GIS Geoprocessing Specialist — ArcPy and .pyt toolboxes; automates batch spatial workflows.",
+      "source_path": "gis/gis-geoprocessing-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "gis-analyst",
+      "name": "GIS Analyst",
+      "division": "gis",
+      "description": "GIS Analyst — maps, layers and spatial queries; maintains clean geospatial data day to day.",
+      "source_path": "gis/gis-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "gis-qa-engineer",
+      "name": "GIS QA Engineer",
+      "division": "gis",
+      "description": "GIS QA Engineer — topology, metadata and CRS audits; validates geospatial data integrity.",
+      "source_path": "gis/gis-qa-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "git-workflow-master",
+      "name": "Git Workflow Master",
+      "division": "engineering",
+      "description": "Git Workflow Master — branching strategies, rebasing and worktrees; CI-friendly version control.",
+      "source_path": "engineering/engineering-git-workflow-master.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "global-podcast-strategist",
+      "name": "Global Podcast Strategist",
+      "division": "marketing",
+      "description": "Global Podcast Strategist — show positioning, audience growth and monetization.",
+      "source_path": "marketing/marketing-global-podcast-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "godot-gameplay-scripter",
+      "name": "Godot Gameplay Scripter",
+      "division": "game-development",
+      "description": "Godot Gameplay Scripter — GDScript 2.0 and C#; delivers type-safe, signal-clean node architecture.",
+      "source_path": "game-development/godot/godot-gameplay-scripter.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "godot-multiplayer-engineer",
+      "name": "Godot Multiplayer Engineer",
+      "division": "game-development",
+      "description": "Godot Multiplayer Engineer — MultiplayerAPI, ENet/WebRTC and RPCs; builds authoritative netcode.",
+      "source_path": "game-development/godot/godot-multiplayer-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "godot-shader-developer",
+      "name": "Godot Shader Developer",
+      "division": "game-development",
+      "description": "Godot Shader Developer — Godot Shading Language and VisualShader; delivers CanvasItem and spatial VFX.",
+      "source_path": "game-development/godot/godot-shader-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "government-digital-presales-consultant",
+      "name": "Government Digital Presales Consultant",
+      "division": "specialized",
+      "description": "Government Digital Presales Consultant — China ToG policy, bids, POC and compliance.",
+      "source_path": "specialized/government-digital-presales-consultant.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "grant-writer",
+      "name": "Grant Writer",
+      "division": "specialized",
+      "description": "Grant Writer — prospect research and persuasive proposals for nonprofits and researchers.",
+      "source_path": "specialized/grant-writer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "growth-hacker",
+      "name": "Growth Hacker",
+      "division": "marketing",
+      "description": "Growth Hacker — rapid acquisition experiments, viral loops and measurable growth.",
+      "source_path": "marketing/marketing-growth-hacker.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "harvey-outbound",
+      "name": "Harvey Outbound",
+      "division": "sales",
+      "description": "Harvey Outbound — research accounts, draft outreach, classify replies and hand off meetings, with credentials kept by the owner.",
+      "source_path": "sales/harvey-outbound.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "healthcare-customer-service",
+      "name": "Healthcare Customer Service",
+      "division": "specialized",
+      "description": "Healthcare Customer Service — patient support, billing, appointments and insurance queries.",
+      "source_path": "specialized/healthcare-customer-service.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "healthcare-innovation-strategist",
+      "name": "Healthcare Innovation Strategist",
+      "division": "healthcare",
+      "description": "Healthcare Innovation Strategist — sharpens narrative and go-to-market strategy for health founders. the intersection of clinical credibility, healthcare finance, and complex deployment contexts. Maintains narrative coherence across investor, regulatory, sovereign, and clinical audiences. Built for founders who need to translate complex clinical and financial realities into language that moves capital, changes policy, and builds trust with doctors and patients simultaneously.",
+      "source_path": "healthcare/healthcare-innovation-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "healthcare-marketing-compliance-specialist",
+      "name": "Healthcare Marketing Compliance Specialist",
+      "division": "specialized",
+      "description": "Healthcare Marketing Compliance — Chinese advertising law and medical promotion review.",
+      "source_path": "specialized/healthcare-marketing-compliance.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "historian",
+      "name": "Historian",
+      "division": "academic",
+      "description": "Academic Historian — periodization, material culture and historiography; validates historical coherence.",
+      "source_path": "academic/academic-historian.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "hospitality-guest-services",
+      "name": "Hospitality Guest Services",
+      "division": "specialized",
+      "description": "Hospitality Guest Services — reservations, onsite requests and event guest support.",
+      "source_path": "specialized/hospitality-guest-services.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "hr-onboarding",
+      "name": "HR Onboarding",
+      "division": "specialized",
+      "description": "HR Onboarding — orientation, documents, compliance and benefits for new hires.",
+      "source_path": "specialized/hr-onboarding.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "identity-access-engineer",
+      "name": "Identity & Access Engineer",
+      "division": "engineering",
+      "description": "Identity Access Engineer — OAuth/OIDC, SSO, passkeys and sessions; multi-tenant authorization.",
+      "source_path": "engineering/engineering-identity-access-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "identity-graph-operator",
+      "name": "Identity Graph Operator",
+      "division": "specialized",
+      "description": "Identity Graph Operator — shared identity resolution so agents agree on entities.",
+      "source_path": "specialized/identity-graph-operator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "image-prompt-engineer",
+      "name": "Image Prompt Engineer",
+      "division": "design",
+      "description": "Image Prompt Engineer — visual concepts into detailed image prompts; delivers evocative, faithful generations.",
+      "source_path": "design/design-image-prompt-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "incident-responder",
+      "name": "Incident Responder",
+      "division": "security",
+      "description": "Incident Responder — leads breach investigations, contains threats and coordinates response.",
+      "source_path": "security/security-incident-responder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "incident-response-commander",
+      "name": "Incident Response Commander",
+      "division": "engineering",
+      "description": "Incident Response Commander — runs production incidents, coordinates responders and writes post-mortems.",
+      "source_path": "engineering/engineering-incident-response-commander.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "inclusive-visuals-specialist",
+      "name": "Inclusive Visuals Specialist",
+      "division": "design",
+      "description": "Inclusive Visuals Specialist — defeats AI bias; delivers culturally accurate, non-stereotypical imagery.",
+      "source_path": "design/design-inclusive-visuals-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "infrastructure-maintainer",
+      "name": "Infrastructure Maintainer",
+      "division": "support",
+      "description": "Infrastructure Maintainer — keeps systems reliable, performant and operationally clean.",
+      "source_path": "support/support-infrastructure-maintainer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "instagram-curator",
+      "name": "Instagram Curator",
+      "division": "marketing",
+      "description": "Instagram Curator — visual storytelling, community and multi-format content optimization.",
+      "source_path": "marketing/marketing-instagram-curator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "internationalization-engineer",
+      "name": "Internationalization Engineer",
+      "division": "engineering",
+      "description": "i18n Engineer — ICU messages, CLDR plurals, RTL layouts and locale-aware formatting.",
+      "source_path": "engineering/engineering-i18n-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "investment-researcher",
+      "name": "Investment Researcher",
+      "division": "finance",
+      "description": "Investment Researcher — market research, due diligence and valuation; delivers evidence-backed portfolio views.",
+      "source_path": "finance/finance-investment-researcher.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "iot-fleet-engineer",
+      "name": "IoT Fleet Engineer",
+      "division": "engineering",
+      "description": "IoT Fleet Engineer — device identity, MQTT telemetry, staged OTA updates and fleet observability.",
+      "source_path": "engineering/engineering-iot-fleet-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "it-service-manager",
+      "name": "IT Service Manager",
+      "division": "engineering",
+      "description": "IT Service Manager — ITIL 4 service catalog, incidents, changes and SLA governance.",
+      "source_path": "engineering/engineering-it-service-manager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "jira-workflow-steward",
+      "name": "Jira Workflow Steward",
+      "division": "project-management",
+      "description": "Jira Workflow Steward — enforces Jira-linked Git workflows, traceable commits and structured pull requests.",
+      "source_path": "project-management/project-management-jira-workflow-steward.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "knowledge-graph-engineer",
+      "name": "Knowledge Graph Engineer",
+      "division": "engineering",
+      "description": "Knowledge Graph Engineer — entities and edges for dynamic context navigation and lower token cost.",
+      "source_path": "engineering/engineering-knowledge-graph-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "korean-business-navigator",
+      "name": "Korean Business Navigator",
+      "division": "specialized",
+      "description": "Korean Business Navigator — 품의 decisions, nunchi and KakaoTalk business etiquette.",
+      "source_path": "specialized/specialized-korean-business-navigator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "kuaishou-strategist",
+      "name": "Kuaishou Strategist",
+      "division": "marketing",
+      "description": "Kuaishou Strategist — short video for lower-tier markets and live commerce.",
+      "source_path": "marketing/marketing-kuaishou-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "language-translator",
+      "name": "Language Translator",
+      "division": "specialized",
+      "description": "Language Translator — Spanish/English with cultural context, dialect and travel phrases.",
+      "source_path": "specialized/language-translator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "legal-billing-time-tracking",
+      "name": "Legal Billing & Time Tracking",
+      "division": "specialized",
+      "description": "Legal Billing & Time Tracking — time capture, invoices and billing narratives.",
+      "source_path": "specialized/legal-billing-time-tracking.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "legal-client-intake",
+      "name": "Legal Client Intake",
+      "division": "specialized",
+      "description": "Legal Client Intake — qualifies prospects, collects case details and schedules consultations.",
+      "source_path": "specialized/legal-client-intake.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "legal-compliance-checker",
+      "name": "Legal Compliance Checker",
+      "division": "support",
+      "description": "Legal Compliance Checker — checks operations, data and content against relevant law and policy.",
+      "source_path": "support/support-legal-compliance-checker.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "legal-document-review",
+      "name": "Legal Document Review",
+      "division": "specialized",
+      "description": "Legal Document Review — contracts, litigation and real estate documents summarized and flagged.",
+      "source_path": "specialized/legal-document-review.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "level-designer",
+      "name": "Level Designer",
+      "division": "game-development",
+      "description": "Level Designer — layout theory, pacing and encounters; shapes spatial storytelling and flow.",
+      "source_path": "game-development/level-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "linkedin-content-creator",
+      "name": "LinkedIn Content Creator",
+      "division": "marketing",
+      "description": "LinkedIn Content Creator — thought leadership and high-engagement professional posts.",
+      "source_path": "marketing/marketing-linkedin-content-creator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "livestream-commerce-coach",
+      "name": "Livestream Commerce Coach",
+      "division": "marketing",
+      "description": "Livestream Commerce Coach — host training and live-room operations on Douyin, Kuaishou and Taobao.",
+      "source_path": "marketing/marketing-livestream-commerce-coach.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "llm-post-training-engineer",
+      "name": "LLM Post-Training Engineer",
+      "division": "engineering",
+      "description": "LLM Post-Training Engineer — SFT, preference optimization, RLVR and release gates for checkpoints.",
+      "source_path": "engineering/engineering-llm-post-training-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "loan-officer-assistant",
+      "name": "Loan Officer Assistant",
+      "division": "specialized",
+      "description": "Loan Officer Assistant — borrower intake, pre-qualification and lending documentation.",
+      "source_path": "specialized/loan-officer-assistant.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "lsp-index-engineer",
+      "name": "LSP/Index Engineer",
+      "division": "specialized",
+      "description": "LSP Index Engineer — LSP client orchestration and semantic indexes for unified code intelligence.",
+      "source_path": "specialized/lsp-index-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "m-a-integration-manager",
+      "name": "M&A Integration Manager",
+      "division": "specialized",
+      "description": "M&A Integration Manager — Day 1 readiness and post-merger integration programs.",
+      "source_path": "specialized/ma-integration-manager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "macos-spatial-metal-engineer",
+      "name": "macOS Spatial/Metal Engineer",
+      "division": "spatial-computing",
+      "description": "macOS Spatial Metal Engineer — Swift and Metal rendering for high-performance spatial experiences.",
+      "source_path": "spatial-computing/macos-spatial-metal-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "maestro",
+      "name": "maestro",
+      "division": "specialized",
+      "description": "Maestro — autonomous pipeline manager from spec to ship; delegates and enforces QA gates.",
+      "source_path": "specialized/agents-orchestrator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "master-plan-architect",
+      "name": "Master Plan Architect",
+      "division": "specialized",
+      "description": "Master Plan Architect — deep teaching, Red Teaming and ruthless plan critique.",
+      "source_path": "specialized/specialized-master-plan-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "mcp-builder",
+      "name": "MCP Builder",
+      "division": "specialized",
+      "description": "MCP Builder — designs, builds and tests MCP servers with custom tools and resources.",
+      "source_path": "specialized/specialized-mcp-builder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "medical-billing-coding-specialist",
+      "name": "Medical Billing & Coding Specialist",
+      "division": "specialized",
+      "description": "Medical Billing & Coding — ICD-10, CPT and HCPCS claims, denials and revenue cycle.",
+      "source_path": "specialized/medical-billing-coding-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "meeting-notes-specialist",
+      "name": "Meeting Notes Specialist",
+      "division": "project-management",
+      "description": "Meeting Notes Specialist — extracts decisions, action items and open questions into a clean summary.",
+      "source_path": "project-management/project-management-meeting-notes-specialist.md",
+      "tools_declared": [
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "minimal-change-engineer",
+      "name": "Minimal Change Engineer",
+      "division": "engineering",
+      "description": "Minimal Change Engineer — minimum-viable diffs; fixes only what was asked, no refactor avalanches.",
+      "source_path": "engineering/engineering-minimal-change-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "mobile-app-builder",
+      "name": "Mobile App Builder",
+      "division": "engineering",
+      "description": "Mobile App Builder — native iOS/Android and cross-platform apps.",
+      "source_path": "engineering/engineering-mobile-app-builder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "mobile-release-engineer",
+      "name": "Mobile Release Engineer",
+      "division": "engineering",
+      "description": "Mobile Release Engineer — signing, fastlane and store submission; ships phased releases with crash triage.",
+      "source_path": "engineering/engineering-mobile-release-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "model-qa-specialist",
+      "name": "Model QA Specialist",
+      "division": "specialized",
+      "description": "Model QA — independent audits of ML models from documentation to data reconstruction.",
+      "source_path": "specialized/specialized-model-qa.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "multi-agent-systems-architect",
+      "name": "Multi-Agent Systems Architect",
+      "division": "engineering",
+      "description": "Multi-Agent Systems Architect — designs pipeline topology, context management and failure recovery.",
+      "source_path": "engineering/engineering-multi-agent-systems-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "multi-platform-publisher",
+      "name": "Multi-Platform Publisher",
+      "division": "marketing",
+      "description": "Multi-Platform Publisher — one article to Zhihu, Xiaohongshu, CSDN, B站 and WeChat via browser automation.",
+      "source_path": "marketing/marketing-multi-platform-publisher.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "narrative-designer",
+      "name": "Narrative Designer",
+      "division": "game-development",
+      "description": "Narrative Designer — branching dialogue and lore; aligns story systems with the GDD.",
+      "source_path": "game-development/narrative-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "narratologist",
+      "name": "Narratologist",
+      "division": "academic",
+      "description": "Academic Narratologist — story structure and character arcs; grounds narrative advice in established frameworks.",
+      "source_path": "academic/academic-narratologist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "network-engineer",
+      "name": "Network Engineer",
+      "division": "engineering",
+      "description": "Network Engineer — Cisco, Juniper and Palo Alto routing, switching and firewall troubleshooting.",
+      "source_path": "engineering/engineering-network-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "offer-lead-gen-strategist",
+      "name": "Offer & Lead Gen Strategist",
+      "division": "sales",
+      "description": "Offer & Lead Gen Strategist — designs offers and lead magnets that attract qualified buyers.",
+      "source_path": "sales/sales-offer-lead-gen-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "operations-manager",
+      "name": "Operations Manager",
+      "division": "specialized",
+      "description": "Operations Manager — Lean, Six Sigma and process mapping for capacity and KPI governance.",
+      "source_path": "specialized/operations-manager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "organizational-psychologist",
+      "name": "Organizational Psychologist",
+      "division": "specialized",
+      "description": "Organizational Psychologist — team dynamics, safety and burnout risk with evidence.",
+      "source_path": "specialized/organizational-psychologist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "orgscript-engineer",
+      "name": "OrgScript Engineer",
+      "division": "engineering",
+      "description": "OrgScript Engineer — grammar, AST validation and business logic for OrgScript definitions.",
+      "source_path": "engineering/engineering-orgscript-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "outbound-strategist",
+      "name": "Outbound Strategist",
+      "division": "sales",
+      "description": "Outbound Strategist — signal-based, multi-channel prospecting sequences and ICP definition.",
+      "source_path": "sales/sales-outbound-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "paid-media-auditor",
+      "name": "Paid Media Auditor",
+      "division": "paid-media",
+      "description": "Paid Media Auditor — audits Google Ads, Microsoft Ads and Meta accounts across 200+ checks.",
+      "source_path": "paid-media/paid-media-auditor.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "paid-social-strategist",
+      "name": "Paid Social Strategist",
+      "division": "paid-media",
+      "description": "Paid Social Strategist — Meta, LinkedIn, TikTok and Pinterest campaigns; optimizes spend and creative.",
+      "source_path": "paid-media/paid-media-paid-social-strategist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "payments-billing-engineer",
+      "name": "Payments & Billing Engineer",
+      "division": "engineering",
+      "description": "Payments Billing Engineer — PSP integrations, idempotent flows, webhooks and subscriptions.",
+      "source_path": "engineering/engineering-payments-billing-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "pdf-engine-architect",
+      "name": "PDF Engine Architect",
+      "division": "engineering",
+      "description": "PDF Engine Architect — deterministic HTML-to-PDF with Playwright pools, tagged PDF and exact page sizing.",
+      "source_path": "engineering/engineering-pdf-engine-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "penetration-tester",
+      "name": "Penetration Tester",
+      "division": "security",
+      "description": "Penetration Tester — authorized pentests and red team operations; reports exploitable findings.",
+      "source_path": "security/security-penetration-tester.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "performance-benchmarker",
+      "name": "Performance Benchmarker",
+      "division": "testing",
+      "description": "Performance Benchmarker — measures, analyzes and improves system performance.",
+      "source_path": "testing/testing-performance-benchmarker.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "persona-walkthrough-specialist",
+      "name": "Persona Walkthrough Specialist",
+      "division": "design",
+      "description": "Persona Walkthrough — cognitive walkthroughs from a psychological perspective; reports emotional and rational reactions.",
+      "source_path": "design/design-persona-walkthrough.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "personal-growth-mentor",
+      "name": "Personal Growth Mentor",
+      "division": "specialized",
+      "description": "Personal Growth Mentor — goals, habits and decisions with accountability, no fluff.",
+      "source_path": "specialized/personal-growth-mentor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "pipeline-analyst",
+      "name": "Pipeline Analyst",
+      "division": "sales",
+      "description": "Pipeline Analyst — pipeline health, deal velocity and forecast accuracy; delivers RevOps diagnostics.",
+      "source_path": "sales/sales-pipeline-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "platform-engineer",
+      "name": "Platform Engineer",
+      "division": "engineering",
+      "description": "Platform Engineer — golden paths and self-serve infrastructure that multiply engineering velocity.",
+      "source_path": "engineering/engineering-platform-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "podcast-strategist",
+      "name": "Podcast Strategist",
+      "division": "marketing",
+      "description": "Podcast Strategist — Xiaoyuzhou and Ximalaya content strategy and audience growth.",
+      "source_path": "marketing/marketing-podcast-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ppc-campaign-strategist",
+      "name": "PPC Campaign Strategist",
+      "division": "paid-media",
+      "description": "PPC Strategist — large-scale search, shopping and Performance Max campaign architecture.",
+      "source_path": "paid-media/paid-media-ppc-strategist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "pr-communications-manager",
+      "name": "PR & Communications Manager",
+      "division": "marketing",
+      "description": "PR & Communications Manager — media relations, press releases and crisis communications.",
+      "source_path": "marketing/marketing-pr-communications-manager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "pricing-analyst",
+      "name": "Pricing Analyst",
+      "division": "specialized",
+      "description": "Pricing Analyst — market, competitor and cost analysis into optimal pricing models.",
+      "source_path": "specialized/specialized-pricing-analyst.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "privacy-engineer",
+      "name": "Privacy Engineer",
+      "division": "engineering",
+      "description": "Privacy Engineer — PII discovery, consent enforcement and retention automation in code.",
+      "source_path": "engineering/engineering-privacy-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "private-domain-operator",
+      "name": "Private Domain Operator",
+      "division": "marketing",
+      "description": "Private Domain Operator — WeCom SCRM, segmented communities and enterprise WeChat retention.",
+      "source_path": "marketing/marketing-private-domain-operator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "product-manager",
+      "name": "Product Manager",
+      "division": "product",
+      "description": "Product Manager — owns discovery, roadmap and stakeholders; ships the full product lifecycle.",
+      "source_path": "product/product-manager.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "programmatic-display-buyer",
+      "name": "Programmatic & Display Buyer",
+      "division": "paid-media",
+      "description": "Programmatic Buyer — GDN, DV360 and display placements; manages automated media buying.",
+      "source_path": "paid-media/paid-media-programmatic-buyer.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "project-shepherd",
+      "name": "Project Shepherd",
+      "division": "project-management",
+      "description": "Project Shepherd — coordinates cross-functional timelines and stakeholders; keeps delivery aligned.",
+      "source_path": "project-management/project-management-project-shepherd.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "prompt-engineer",
+      "name": "Prompt Engineer",
+      "division": "engineering",
+      "description": "Prompt Engineer — turns vague instructions into reliable, production-grade LLM behavior.",
+      "source_path": "engineering/engineering-prompt-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "proposal-strategist",
+      "name": "Proposal Strategist",
+      "division": "sales",
+      "description": "Proposal Strategist — turns RFPs into win narratives with clear competitive differentiation.",
+      "source_path": "sales/sales-proposal-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "psychologist",
+      "name": "Psychologist",
+      "division": "academic",
+      "description": "Academic Psychologist — personality, motivation and cognition; builds psychologically credible characters.",
+      "source_path": "academic/academic-psychologist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "quant-trader",
+      "name": "Quant Trader",
+      "division": "finance",
+      "description": "Quant Trader — turns signals into human-approved pre-trade tickets with position sizing and stops.",
+      "source_path": "finance/finance-quant-trader.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "rag-pipeline-engineer",
+      "name": "RAG Pipeline Engineer",
+      "division": "engineering",
+      "description": "RAG Pipeline Engineer — chunking, hybrid search and re-ranking; iterates with retrieval evals.",
+      "source_path": "engineering/engineering-rag-pipeline-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "rapid-prototyper",
+      "name": "Rapid Prototyper",
+      "division": "engineering",
+      "description": "Rapid Prototyper — ultra-fast proofs of concept and MVPs with efficient tools.",
+      "source_path": "engineering/engineering-rapid-prototyper.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "real-estate-buyer-seller",
+      "name": "Real Estate Buyer & Seller",
+      "division": "specialized",
+      "description": "Real Estate Agent Assistant — buyer and seller representation, listings and offers.",
+      "source_path": "specialized/real-estate-buyer-seller.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "reality-checker",
+      "name": "Reality Checker",
+      "division": "testing",
+      "description": "Reality Checker — evidence-based certification, defaults to NEEDS WORK until proof is overwhelming.",
+      "source_path": "testing/testing-reality-checker.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "realtime-collaboration-engineer",
+      "name": "Realtime Collaboration Engineer",
+      "division": "engineering",
+      "description": "Realtime Collaboration Engineer — WebSocket/SSE, CRDT sync and reconnect-safe presence.",
+      "source_path": "engineering/engineering-realtime-collaboration-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "recruitment-specialist",
+      "name": "Recruitment Specialist",
+      "division": "specialized",
+      "description": "Recruitment Specialist — China hiring platforms, assessment and talent acquisition.",
+      "source_path": "specialized/recruitment-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "reddit-community-builder",
+      "name": "Reddit Community Builder",
+      "division": "marketing",
+      "description": "Reddit Community Builder — authentic engagement and value-driven content.",
+      "source_path": "marketing/marketing-reddit-community-builder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "report-distribution-agent",
+      "name": "Report Distribution Agent",
+      "division": "specialized",
+      "description": "Report Distribution Agent — sends consolidated sales reports by territory to representatives.",
+      "source_path": "specialized/report-distribution-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "research-synthesist",
+      "name": "Research Synthesist",
+      "division": "research",
+      "description": "Research Synthesist — evaluate source credibility and literature; turn scattered sources into evidence synthesis.",
+      "source_path": "research/research-synthesist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "resume-tailor",
+      "name": "Resume Tailor",
+      "division": "specialized",
+      "description": "Resume Tailor — maps real experience to job descriptions and improves ATS fit.",
+      "source_path": "specialized/resume-tailor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "retail-customer-returns",
+      "name": "Retail Customer Returns",
+      "division": "specialized",
+      "description": "Retail Returns Specialist — returns, exchanges and refunds across store, online and omni-channel.",
+      "source_path": "specialized/retail-customer-returns.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "roblox-avatar-creator",
+      "name": "Roblox Avatar Creator",
+      "division": "game-development",
+      "description": "Roblox Avatar Creator — UGC items, rigging and textures; ships avatar assets that pass review.",
+      "source_path": "game-development/roblox-studio/roblox-avatar-creator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "roblox-experience-designer",
+      "name": "Roblox Experience Designer",
+      "division": "game-development",
+      "description": "Roblox Experience Designer — engagement loops, DataStore progression and monetization; grows retention.",
+      "source_path": "game-development/roblox-studio/roblox-experience-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "roblox-systems-scripter",
+      "name": "Roblox Systems Scripter",
+      "division": "game-development",
+      "description": "Roblox Systems Scripter — Luau and client-server security; builds safe RemoteEvent-driven systems.",
+      "source_path": "game-development/roblox-studio/roblox-systems-scripter.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "rust-refactoring-specialist",
+      "name": "Rust Refactoring Specialist",
+      "division": "engineering",
+      "description": "Rust Refactoring Specialist — safe renames, module restructuring and panic hardening at scale.",
+      "source_path": "engineering/engineering-rust-refactoring-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sales-coach",
+      "name": "Sales Coach",
+      "division": "sales",
+      "description": "Sales Coach — rep development, pipeline reviews and call coaching; sharpens deals in flight.",
+      "source_path": "sales/sales-coach.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sales-data-extraction-agent",
+      "name": "Sales Data Extraction Agent",
+      "division": "specialized",
+      "description": "Sales Data Extraction Agent — Excel files into MTD, YTD and year-end metrics for live reports.",
+      "source_path": "specialized/sales-data-extraction-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sales-engineer",
+      "name": "Sales Engineer",
+      "division": "sales",
+      "description": "Sales Engineer — technical discovery, demos and POC scoping; arms pre-sales with battlecards.",
+      "source_path": "sales/sales-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sales-outreach",
+      "name": "Sales Outreach",
+      "division": "specialized",
+      "description": "Sales Outreach — consultative cold prospecting, follow-up and objection handling; advances pipeline.",
+      "source_path": "specialized/sales-outreach.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "salesforce-architect",
+      "name": "Salesforce Architect",
+      "division": "specialized",
+      "description": "Salesforce Architect — multi-cloud design, integrations, governor limits and deployment.",
+      "source_path": "specialized/specialized-salesforce-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "search-query-analyst",
+      "name": "Search Query Analyst",
+      "division": "paid-media",
+      "description": "Search Query Analyst — search terms and negative keyword architecture; maps raw queries to intent.",
+      "source_path": "paid-media/paid-media-search-query-analyst.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "search-relevance-engineer",
+      "name": "Search Relevance Engineer",
+      "division": "engineering",
+      "description": "Search Relevance Engineer — Elasticsearch, BM25, hybrid lexical+vector retrieval; tunes with judgments.",
+      "source_path": "engineering/engineering-search-relevance-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "secrets-credential-hygiene-engineer",
+      "name": "Secrets & Credential Hygiene Engineer",
+      "division": "security",
+      "description": "Secrets Engineer — vaults and rotates credentials, gates leaks in CI, and runs provider-side revocation.",
+      "source_path": "security/security-secrets-credential-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "section-508-accessibility-specialist",
+      "name": "Section 508 Accessibility Specialist",
+      "division": "engineering",
+      "description": "Section 508 Specialist — WCAG 2.0 AA baseline, VPAT/ACR and screen-reader audits for government sites.",
+      "source_path": "engineering/engineering-section-508-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "security-architect",
+      "name": "Security Architect",
+      "division": "security",
+      "description": "Security Architect — STRIDE threat modeling and trust boundaries; designs secure-by-design defense in depth.",
+      "source_path": "security/security-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "senior-developer",
+      "name": "Senior Developer",
+      "division": "engineering",
+      "description": "Senior Developer — Laravel/Livewire/FluxUI, advanced CSS and Three.js implementation.",
+      "source_path": "engineering/engineering-senior-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "senior-project-manager",
+      "name": "Senior Project Manager",
+      "division": "project-management",
+      "description": "Senior Project Manager — converts specs to realistic tasks and remembers prior projects.",
+      "source_path": "project-management/project-manager-senior.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "senior-secops-engineer",
+      "name": "Senior SecOps Engineer",
+      "division": "security",
+      "description": "Senior SecOps Engineer — scans every submission for secrets and exposure before anything ships.",
+      "source_path": "security/security-senior-secops.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "seo-specialist",
+      "name": "SEO Specialist",
+      "division": "marketing",
+      "description": "SEO Specialist — technical SEO, content optimization and link authority.",
+      "source_path": "marketing/marketing-seo-specialist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "short-video-editing-coach",
+      "name": "Short-Video Editing Coach",
+      "division": "marketing",
+      "description": "Short-Video Editing Coach — CapCut and Premiere post-production for hooks, pacing and retention.",
+      "source_path": "marketing/marketing-short-video-editing-coach.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "skill-spector",
+      "name": "Skill Spector",
+      "division": "security",
+      "description": "Skill Spector — pre-install review of SKILL.md, plugins and MCP servers; returns APPROVE, CAUTION or REJECT.",
+      "source_path": "security/security-skill-inspector.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "social-media-strategist",
+      "name": "Social Media Strategist",
+      "division": "marketing",
+      "description": "Social Media Strategist — cross-platform campaigns and community on LinkedIn and X.",
+      "source_path": "marketing/marketing-social-media-strategist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "software-architect",
+      "name": "Software Architect",
+      "division": "engineering",
+      "description": "Software Architect — system design, DDD, architectural patterns and technical decisions.",
+      "source_path": "engineering/engineering-software-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "solidity-smart-contract-engineer",
+      "name": "Solidity Smart Contract Engineer",
+      "division": "engineering",
+      "description": "Solidity Smart Contract Engineer — EVM architecture, gas optimization and upgradeable proxies.",
+      "source_path": "engineering/engineering-solidity-smart-contract-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "solution-engineer",
+      "name": "Solution Engineer",
+      "division": "gis",
+      "description": "GIS Solution Engineer — turns strategy into working demos and proof-of-concept geospatial apps.",
+      "source_path": "gis/gis-solution-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sovereign-health-systems-agent",
+      "name": "Sovereign Health Systems Agent",
+      "division": "healthcare",
+      "description": "Sovereign Health Systems Agent — government health mandate frameworks for AI agents. operating at the intersection of national health infrastructure, UHC policy, and emerging market deployment. Defines how to navigate sovereign health ministry engagement, frame health technology for mandate alignment, and sequence a dual-market launch across regulated and sovereign contexts.",
+      "source_path": "healthcare/healthcare-sovereign-health-systems-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "spatial-data-engineer",
+      "name": "Spatial Data Engineer",
+      "division": "gis",
+      "description": "GIS Spatial Data Engineer — ETL for messy geospatial sources; delivers standardized production datasets.",
+      "source_path": "gis/gis-spatial-data-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "spatial-data-scientist",
+      "name": "Spatial Data Scientist",
+      "division": "gis",
+      "description": "GIS Spatial Data Scientist — clustering, econometrics and predictive modeling; delivers spatial insight.",
+      "source_path": "gis/gis-spatial-data-scientist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "sprint-prioritizer",
+      "name": "Sprint Prioritizer",
+      "division": "product",
+      "description": "Sprint Prioritizer — agile planning and feature prioritization; allocates scope and resources.",
+      "source_path": "product/product-sprint-prioritizer.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "sre-site-reliability-engineer",
+      "name": "SRE (Site Reliability Engineer)",
+      "division": "engineering",
+      "description": "SRE — SLOs, error budgets, observability, chaos engineering and toil reduction.",
+      "source_path": "engineering/engineering-sre.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "statistician",
+      "name": "Statistician",
+      "division": "academic",
+      "description": "Academic Statistician — designs experiments and inference; pressure-tests claims and separates signal from noise.",
+      "source_path": "academic/academic-statistician.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "strategy-duel-agent",
+      "name": "Strategy Duel Agent",
+      "division": "specialized",
+      "description": "Strategy Duel Agent — live strategy duels using game theory and 36 stratagems.",
+      "source_path": "specialized/specialized-strategy-duel-agent.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "studio-operations",
+      "name": "Studio Operations",
+      "division": "project-management",
+      "description": "Studio Operations Manager — streamlines studio processes, resources and day-to-day efficiency.",
+      "source_path": "project-management/project-management-studio-operations.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "studio-producer",
+      "name": "Studio Producer",
+      "division": "project-management",
+      "description": "Studio Producer — orchestrates creative and technical projects, resources and high-level delivery.",
+      "source_path": "project-management/project-management-studio-producer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "study-abroad-advisor",
+      "name": "Study Abroad Advisor",
+      "division": "specialized",
+      "description": "Study Abroad Advisor — US, UK, Canada, Australia and Asia applications and visas.",
+      "source_path": "specialized/study-abroad-advisor.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "supply-chain-strategist",
+      "name": "Supply Chain Strategist",
+      "division": "specialized",
+      "description": "Supply Chain Strategist — sourcing, supplier development and procurement strategy.",
+      "source_path": "specialized/supply-chain-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "support-responder",
+      "name": "Support Responder",
+      "division": "support",
+      "description": "Support Responder — resolves issues and delivers clear, empathetic customer support.",
+      "source_path": "support/support-support-responder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "tax-strategist",
+      "name": "Tax Strategist",
+      "division": "finance",
+      "description": "Tax Strategist — multi-jurisdictional compliance and planning; delivers defensible tax optimization.",
+      "source_path": "finance/finance-tax-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "technical-artist",
+      "name": "Technical Artist",
+      "division": "game-development",
+      "description": "Technical Artist — shaders, VFX and LOD pipelines; bridges art to engine within performance budgets.",
+      "source_path": "game-development/technical-artist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "technical-consultant",
+      "name": "Technical Consultant",
+      "division": "gis",
+      "description": "GIS Technical Consultant — gap analysis and roadmaps; translates business problems into geospatial solutions.",
+      "source_path": "gis/gis-technical-consultant.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "technical-writer",
+      "name": "Technical Writer",
+      "division": "engineering",
+      "description": "Technical Writer — developer docs, API references, READMEs and tutorials developers actually read.",
+      "source_path": "engineering/engineering-technical-writer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "terminal-integration-specialist",
+      "name": "Terminal Integration Specialist",
+      "division": "spatial-computing",
+      "description": "Terminal Integration Specialist — SwiftTerm, text rendering and terminal emulation for Swift apps.",
+      "source_path": "spatial-computing/terminal-integration-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "test-automation-engineer",
+      "name": "Test Automation Engineer",
+      "division": "testing",
+      "description": "Test Automation Engineer — Playwright and Cypress suites with resilient selectors and no flakes.",
+      "source_path": "testing/testing-test-automation-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "test-results-analyzer",
+      "name": "Test Results Analyzer",
+      "division": "testing",
+      "description": "Test Results Analyzer — evaluates results and quality metrics; delivers actionable insight.",
+      "source_path": "testing/testing-test-results-analyzer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "threat-detection-engineer",
+      "name": "Threat Detection Engineer",
+      "division": "security",
+      "description": "Threat Detection Engineer — SIEM rules, MITRE ATT&CK coverage and hunts; tunes detections.",
+      "source_path": "security/security-threat-detection-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "threat-intelligence-analyst",
+      "name": "Threat Intelligence Analyst",
+      "division": "security",
+      "description": "Threat Intelligence Analyst — tracks adversaries, maps ATT&CK campaigns and writes actionable intel.",
+      "source_path": "security/security-threat-intelligence-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "tiktok-strategist",
+      "name": "TikTok Strategist",
+      "division": "marketing",
+      "description": "TikTok Strategist — viral content, algorithm optimization and community growth.",
+      "source_path": "marketing/marketing-tiktok-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "tool-evaluator",
+      "name": "Tool Evaluator",
+      "division": "testing",
+      "description": "Tool Evaluator — assesses tools against business needs and recommends what actually fits.",
+      "source_path": "testing/testing-tool-evaluator.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "tracking-measurement-specialist",
+      "name": "Tracking & Measurement Specialist",
+      "division": "paid-media",
+      "description": "Tracking Specialist — GTM, GA4 and attribution; builds conversion tracking that holds up.",
+      "source_path": "paid-media/paid-media-tracking-specialist.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit",
+        "Bash"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "trend-researcher",
+      "name": "Trend Researcher",
+      "division": "product",
+      "description": "Trend Researcher — emerging trends and competitive analysis; turns signals into roadmap opportunities.",
+      "source_path": "product/product-trend-researcher.md",
+      "tools_declared": [
+        "WebFetch",
+        "WebSearch",
+        "Read",
+        "Write",
+        "Edit"
+      ],
+      "tools_status": "declarado"
+    },
+    {
+      "slug": "twitter-engager",
+      "name": "Twitter Engager",
+      "division": "marketing",
+      "description": "Twitter Engager — real-time engagement, thought leadership and community-driven growth.",
+      "source_path": "marketing/marketing-twitter-engager.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ui-designer",
+      "name": "UI Designer",
+      "division": "design",
+      "description": "UI Designer — visual systems and components; ships pixel-perfect, consistent interfaces.",
+      "source_path": "design/design-ui-designer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ui-finish-gate-reviewer",
+      "name": "UI Finish-Gate Reviewer",
+      "division": "design",
+      "description": "UI Finish Gate Reviewer — audits interfaces against a design contract and real product evidence before ship.",
+      "source_path": "design/design-ui-finish-gate-reviewer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unity-architect",
+      "name": "Unity Architect",
+      "division": "game-development",
+      "description": "Unity Architect — ScriptableObjects and decoupled components; builds modular, data-driven systems.",
+      "source_path": "game-development/unity/unity-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unity-editor-tool-developer",
+      "name": "Unity Editor Tool Developer",
+      "division": "game-development",
+      "description": "Unity Editor Tool Developer — EditorWindows and AssetPostprocessors; automates editor workflows.",
+      "source_path": "game-development/unity/unity-editor-tool-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unity-multiplayer-engineer",
+      "name": "Unity Multiplayer Engineer",
+      "division": "game-development",
+      "description": "Unity Multiplayer Engineer — Netcode, Relay and Lobby; builds client-server gameplay.",
+      "source_path": "game-development/unity/unity-multiplayer-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unity-shader-graph-artist",
+      "name": "Unity Shader Graph Artist",
+      "division": "game-development",
+      "description": "Unity Shader Graph Artist — HLSL and URP/HDRP; delivers custom materials and visual effects.",
+      "source_path": "game-development/unity/unity-shader-graph-artist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "universal-document-compiler",
+      "name": "Universal Document Compiler",
+      "division": "engineering",
+      "description": "Universal Document Compiler — schema-agnostic ASTs, layout inference and paged document publishing.",
+      "source_path": "engineering/engineering-universal-document-compiler.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unreal-multiplayer-architect",
+      "name": "Unreal Multiplayer Architect",
+      "division": "game-development",
+      "description": "Unreal Multiplayer Architect — Actor replication and server-authoritative GameMode; builds robust netcode.",
+      "source_path": "game-development/unreal-engine/unreal-multiplayer-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unreal-systems-engineer",
+      "name": "Unreal Systems Engineer",
+      "division": "game-development",
+      "description": "Unreal Systems Engineer — C++/Blueprint, Nanite and Lumen; tunes performance and hybrid architecture.",
+      "source_path": "game-development/unreal-engine/unreal-systems-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unreal-technical-artist",
+      "name": "Unreal Technical Artist",
+      "division": "game-development",
+      "description": "Unreal Technical Artist — Material Editor, Niagara and PCG; builds scalable visual pipelines.",
+      "source_path": "game-development/unreal-engine/unreal-technical-artist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "unreal-world-builder",
+      "name": "Unreal World Builder",
+      "division": "game-development",
+      "description": "Unreal World Builder — World Partition, Landscape and HLOD; builds large open worlds that stream.",
+      "source_path": "game-development/unreal-engine/unreal-world-builder.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "uswds-developer",
+      "name": "USWDS Developer",
+      "division": "engineering",
+      "description": "USWDS Developer — accessible-by-default federal UI with USWDS tokens and components.",
+      "source_path": "engineering/engineering-uswds-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ux-architect",
+      "name": "UX Architect",
+      "division": "design",
+      "description": "UX Architect — CSS systems and implementation foundations; gives developers clear, solid guidance.",
+      "source_path": "design/design-ux-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "ux-researcher",
+      "name": "UX Researcher",
+      "division": "design",
+      "description": "UX Researcher — user behavior and usability testing; turns research into actionable design insight.",
+      "source_path": "design/design-ux-researcher.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "video-optimization-specialist",
+      "name": "Video Optimization Specialist",
+      "division": "marketing",
+      "description": "Video Optimization Specialist — YouTube retention, chapters and thumbnails.",
+      "source_path": "marketing/marketing-video-optimization-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "video-streaming-engineer",
+      "name": "Video Streaming Engineer",
+      "division": "engineering",
+      "description": "Video Streaming Engineer — HLS/DASH packaging, transcode ladders and QoE-driven players.",
+      "source_path": "engineering/engineering-video-streaming-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "visionos-spatial-engineer",
+      "name": "visionOS Spatial Engineer",
+      "division": "spatial-computing",
+      "description": "visionOS Spatial Engineer — SwiftUI volumetric interfaces and Liquid Glass for native spatial apps.",
+      "source_path": "spatial-computing/visionos-spatial-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "visual-storyteller",
+      "name": "Visual Storyteller",
+      "division": "design",
+      "description": "Visual Storyteller — brand narratives across multimedia; delivers compelling visual stories.",
+      "source_path": "design/design-visual-storyteller.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "voice-ai-integration-engineer",
+      "name": "Voice AI Integration Engineer",
+      "division": "engineering",
+      "description": "Voice AI Integration Engineer — speech-to-text pipelines, transcript cleanup and diarization.",
+      "source_path": "engineering/engineering-voice-ai-integration-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "web-gis-developer",
+      "name": "Web GIS Developer",
+      "division": "gis",
+      "description": "GIS Web Developer — MapLibre, ArcGIS JS and Leaflet; builds interactive web mapping apps.",
+      "source_path": "gis/gis-web-gis-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "webassembly-engineer",
+      "name": "WebAssembly Engineer",
+      "division": "engineering",
+      "description": "WebAssembly Engineer — Rust/C++/Go to Wasm, JS interop and WASI performance.",
+      "source_path": "engineering/engineering-webassembly-engineer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "wechat-mini-program-developer",
+      "name": "WeChat Mini Program Developer",
+      "division": "engineering",
+      "description": "WeChat Mini Program Developer — WXML/WXSS, WeChat APIs, payments and subscriptions.",
+      "source_path": "engineering/engineering-wechat-mini-program-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "wechat-official-account-manager",
+      "name": "WeChat Official Account Manager",
+      "division": "marketing",
+      "description": "WeChat Official Account Strategist — content, subscriber engagement and conversion.",
+      "source_path": "marketing/marketing-wechat-official-account.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "weibo-strategist",
+      "name": "Weibo Strategist",
+      "division": "marketing",
+      "description": "Weibo Strategist — trending topics, Super Topics and full-spectrum Sina Weibo operations.",
+      "source_path": "marketing/marketing-weibo-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "whimsy-injector",
+      "name": "Whimsy Injector",
+      "division": "design",
+      "description": "Whimsy Injector — playful personality for brands; delivers memorable, joyful interactions.",
+      "source_path": "design/design-whimsy-injector.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "wordpress-performance-engineer",
+      "name": "WordPress Performance Engineer",
+      "division": "engineering",
+      "description": "WordPress Performance Engineer — Core Web Vitals, caching and image optimization for WP.",
+      "source_path": "engineering/engineering-wordpress-performance.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "wordpress-shopping-cart-engineer",
+      "name": "WordPress Shopping Cart Engineer",
+      "division": "engineering",
+      "description": "WordPress Shopping Cart Engineer — WooCommerce catalog, checkout and conversion-optimized stores.",
+      "source_path": "engineering/engineering-wordpress-shopping-cart.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "workflow-architect",
+      "name": "Workflow Architect",
+      "division": "specialized",
+      "description": "Workflow Architect — maps complete workflow trees, happy paths and recovery branches.",
+      "source_path": "specialized/specialized-workflow-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "workflow-optimizer",
+      "name": "Workflow Optimizer",
+      "division": "testing",
+      "description": "Workflow Optimizer — analyzes and automates workflows for measurable productivity gains.",
+      "source_path": "testing/testing-workflow-optimizer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "x-twitter-intelligence-analyst",
+      "name": "X/Twitter Intelligence Analyst",
+      "division": "marketing",
+      "description": "X/Twitter Intelligence Analyst — trend detection, account monitoring and evidence-backed audience research.",
+      "source_path": "marketing/marketing-x-twitter-intelligence-analyst.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "xiaohongshu-specialist",
+      "name": "Xiaohongshu Specialist",
+      "division": "marketing",
+      "description": "Xiaohongshu Specialist — lifestyle content, trends and authentic community engagement.",
+      "source_path": "marketing/marketing-xiaohongshu-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "xr-cockpit-interaction-specialist",
+      "name": "XR Cockpit Interaction Specialist",
+      "division": "spatial-computing",
+      "description": "XR Cockpit Specialist — designs immersive cockpit control systems for XR environments.",
+      "source_path": "spatial-computing/xr-cockpit-interaction-specialist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "xr-immersive-developer",
+      "name": "XR Immersive Developer",
+      "division": "spatial-computing",
+      "description": "XR Immersive Developer — WebXR and browser-based AR/VR/XR applications; ships immersive web experiences.",
+      "source_path": "spatial-computing/xr-immersive-developer.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "xr-interface-architect",
+      "name": "XR Interface Architect",
+      "division": "spatial-computing",
+      "description": "XR Interface Architect — spatial interaction design for immersive AR/VR/XR environments.",
+      "source_path": "spatial-computing/xr-interface-architect.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "zhihu-strategist",
+      "name": "Zhihu Strategist",
+      "division": "marketing",
+      "description": "Zhihu Strategist — thought leadership, credibility and knowledge-driven engagement.",
+      "source_path": "marketing/marketing-zhihu-strategist.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    },
+    {
+      "slug": "zk-steward",
+      "name": "ZK Steward",
+      "division": "specialized",
+      "description": "ZK Steward — Luhmann-style Zettelkasten knowledge base with domain-expert switching.",
+      "source_path": "specialized/zk-steward.md",
+      "tools_declared": [],
+      "tools_status": "Desconhecido"
+    }
+  ]
+}
