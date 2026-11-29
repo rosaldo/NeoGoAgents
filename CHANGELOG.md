@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.26.0** (2026-11-29) · `feat` — add Windsurf instruction-driven adapter
 - **v2.25.0** (2026-11-29) · `feat` — add OpenClaw hook-capable adapter
 - **v2.24.0** (2026-11-29) · `feat` — add Kimi instruction-driven adapter
 - **v2.23.0** (2026-11-29) · `feat` — add Aider instruction-driven adapter
