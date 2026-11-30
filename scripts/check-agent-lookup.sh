@@ -12,11 +12,12 @@
 #   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
 #     com templates/maestro-agent-lookup.rule.md;
 #   - com o sync fundido em `install_tool()` (T4, único caminho de instalação),
-#     convenção SEM bloco é PENDENTE/NA, não FAIL. O mesmo vale para adapters:
-#     descoberta genérica em hooks/<id>/ e integrations/<id>/; ausentes
-#     (E.1-E.13) são PENDENTE/NA; quando existirem, ponteiros divergentes ou
-#     duplo registro falham, e após a instalação da tool a ausência do registro
-#     no alvo de um adapter existente também falha;
+#     a instalação é por par (tool, escopo), não global: uma convenção/adapter
+#     só é exigido quando há evidência local daquele par (artefatos declarados
+#     em tools.json no escopo correspondente, bloco/entry no próprio alvo ou
+#     companion instalado). Tool não instalada permanece PENDENTE/NA; uma vez
+#     instalada, ausência/divergência do seu próprio bloco/hook/companion/ponteiro
+#     é FAIL. Descoberta continua genérica em hooks/<id>/ e integrations/<id>/;
 #   - os companions declarados em <adapter>/resource são validados: fonte
 #     repo-relativa existente, nome instalado sem caminho e sem segundo path;
 #   - a tabela templates/maestro-adapters.json (E.0) é iterada; os ids canonicos
@@ -64,6 +65,7 @@ import difflib
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -114,6 +116,7 @@ ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 ADAPTER_SCOPES = {"user", "repo"}
 
 setup_errors: list[str] = []
+CONVENTION_TOOL: dict[Path, str] = {}
 
 # Convencoes vem de RULE_TARGETS (dict tool -> caminho relativo ao HOME).
 # Nao capturar IMPORT_LINE ("@AGENTS.md") como arquivo: e uma linha dentro de
@@ -135,7 +138,9 @@ def declared_conventions() -> tuple[tuple[str, Path], ...]:
             setup_errors.append(
                 f"scripts/install.sh: alvo de convencao inseguro para {tool}: {rel!r}")
             continue
-        result.append((f"convencao {tool}: {rel}", HOME_DIR / rel))
+        target = HOME_DIR / rel
+        CONVENTION_TOOL[target] = tool
+        result.append((f"convencao {tool}: {rel}", target))
     return tuple(result)
 
 
@@ -156,6 +161,15 @@ elif _match:
     setup_errors.append(f"scripts/install.sh: IMPORT_TARGET inseguro: {_match.group(1)!r}")
 else:
     setup_errors.append("scripts/install.sh: IMPORT_TARGET ausente; restaure o alvo do import")
+# O import e escrito pelo instalador apenas para uma tool, no mesmo bloco que
+# usa IMPORT_TARGET. Descobrir o dono no proprio instalador (sem id fixo no gate).
+IMPORT_OWNER = ""
+_match = re.search(
+    r'if\s+SCOPE\s*==\s*[\'"]user[\'"]\s+and\s+TOOL\s*==\s*[\'"]([a-z0-9-]+)[\'"]:'
+    r'(?=[^\n]*\n[^\n]*IMPORT_TARGET)',
+    INSTALL_TEXT)
+if _match:
+    IMPORT_OWNER = _match.group(1)
 
 failures: list[str] = []
 pending: list[str] = []
@@ -312,6 +326,56 @@ ADAPTERS = load_adapters()
 HARNESSES = tuple(entry["id"] for entry in ADAPTERS
                   if isinstance(entry, dict) and isinstance(entry.get("id"), str))
 TABLE_IDS = set(HARNESSES)
+
+
+def installed_scopes() -> set[tuple[str, str]]:
+    """Pares (tool, escopo) com evidencia local de instalacao em tools.json.
+
+    Os destinos de `tools.json` sao a unica fonte de verdade: para cada template
+    `dest[scope]`, a raiz e HOME (user) ou o repo (repo). Um diretorio com
+    artefatos instalados, ou um arquivo destino, e evidencia suficiente. Nenhum
+    id de tool e escrito aqui.
+    """
+    raw = read(TOOLS)
+    if raw is None:
+        return set()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return set()
+    tools = data.get("tools") if isinstance(data, dict) else None
+    if not isinstance(tools, dict):
+        return set()
+    found: set[tuple[str, str]] = set()
+    for ident, entry in tools.items():
+        if not isinstance(entry, dict):
+            continue
+        flags = entry.get("scope")
+        dests = entry.get("dest")
+        if not isinstance(flags, dict) or not isinstance(dests, dict):
+            continue
+        for scope in ("user", "repo"):
+            if flags.get(scope) is not True:
+                continue
+            root = HOME_DIR if scope == "user" else ROOT
+            templates = dests.get(scope)
+            if not isinstance(templates, list):
+                continue
+            for template in templates:
+                if not isinstance(template, str):
+                    continue
+                # Parte fixa antes do primeiro placeholder identifica o alvo
+                # independentemente do slug gerado.
+                fixed = template.split("{", 1)[0].rstrip("/")
+                if not fixed or fixed.startswith("/") or ".." in Path(fixed).parts:
+                    continue
+                path = root / fixed
+                if path.is_file() or (path.is_dir() and any(path.rglob("*"))):
+                    found.add((ident, scope))
+    return found
+
+
+INSTALLED_SCOPES = installed_scopes()
 
 
 def check_static_hardcode() -> None:
@@ -684,12 +748,25 @@ def has_rule_block(path: Path) -> bool:
     return len(starts) == len(stops) == 1 and starts[0] < stops[0]
 
 
-sync_done = any(has_rule_block(path) for _, path in CONVENTIONS)
-if not sync_done:
-    na("instalacao por tool/escopo nao executada: convencoes sem bloco de regra sao NA, nao FAIL")
+def convention_installed(tool: str, path: Path) -> bool:
+    """Evidencia local de que o par (tool, user) foi instalado."""
+    if (tool, "user") in INSTALLED_SCOPES or has_rule_block(path):
+        return True
+    # Bloco removido/divergente ainda e evidencia se o marcador sobreviveu.
+    if path.is_file() and RULE_BEGIN in (read(path) or b""):
+        return True
+    return False
+
+
+if not INSTALLED_SCOPES and not any(
+        convention_installed(CONVENTION_TOOL.get(path, ""), path)
+        for _, path in CONVENTIONS):
+    na("instalacao por tool/escopo nao executada: convencoes/adapters sem evidencia local sao NA")
 for name, path in CONVENTIONS:
+    tool = CONVENTION_TOOL.get(path, "")
+    installed = convention_installed(tool, path)
     if not path.is_file():
-        if sync_done:
+        if installed:
             fail(f"convencao {name} ({label(path)}) ausente apos instalacao da tool")
         else:
             na(f"convencao {name}: arquivo ausente; NA ate instalacao da tool")
@@ -697,7 +774,7 @@ for name, path in CONVENTIONS:
     if path in bad_files:
         continue
     if not has_rule_block(path):
-        if sync_done:
+        if installed:
             fail(f"convencao {name}: bloco de regra ausente apos instalacao da tool")
         else:
             na(f"convencao {name}: sem bloco de regra; NA ate instalacao da tool")
@@ -714,9 +791,16 @@ for name, path in CONVENTIONS:
 # A linha de import e semantica: "@AGENTS.md" e conteudo de uma linha no alvo
 # declarado, nao um arquivo ~/@AGENTS.md a ser exigido como convencao.
 if IMPORT_LINE_VALUE and IMPORT_TARGET is not None:
+    import_path = next((p for p, tool in CONVENTION_TOOL.items()
+                        if tool == IMPORT_OWNER), None)
+    import_installed = ((IMPORT_OWNER, "user") in INSTALLED_SCOPES
+                        or (import_path is not None
+                            and convention_installed(IMPORT_OWNER, import_path))
+                        or any(convention_installed(CONVENTION_TOOL.get(p, ""), p)
+                               for p, _ in CONVENTIONS if IMPORT_OWNER == ""))
     raw_import = read(IMPORT_TARGET) if IMPORT_TARGET.is_file() else None
     if raw_import is None:
-        if sync_done:
+        if import_installed:
             fail(f"linha de import {IMPORT_LINE_VALUE} ausente em {label(IMPORT_TARGET)}")
         else:
             na(f"linha de import {IMPORT_LINE_VALUE}: NA ate instalacao da tool")
@@ -730,7 +814,7 @@ if IMPORT_LINE_VALUE and IMPORT_TARGET is not None:
                       ("\n".join(lines[i - 1] for i in hits) + "\n").encode())
         elif len(hits) == 1:
             ok(f"linha de import {IMPORT_LINE_VALUE} presente em {label(IMPORT_TARGET)}")
-        elif sync_done:
+        elif import_installed:
             fail(f"linha de import {IMPORT_LINE_VALUE} ausente em {label(IMPORT_TARGET)}")
             show_diff(f"{label(IMPORT_TARGET)} import",
                       (IMPORT_LINE_VALUE + "\n").encode(), b"<nenhuma>\n")
@@ -833,12 +917,16 @@ if not (ROOT / "hooks").is_dir():
     na("hooks/ nao existe: adapters da tabela pendentes; ponteiros/hooks NA")
 
 
-def declared_companions(directory: Path) -> set[str]:
+RELATIVE_SPECIFIER = re.compile(r'(["\'])((?:\./|\.\./)[^"\'\n]+)\1')
+
+
+def declared_companions(directory: Path) -> tuple[set[str], dict[str, str]]:
     """Nomes instalados declarados em <adapter>/resource (sem segundo caminho)."""
     path = directory / "resource"
     names: set[str] = set()
+    sources: dict[str, str] = {}
     if not path.is_file():
-        return names
+        return names, sources
     for lineno, raw in enumerate(path.read_text(
             encoding="utf-8", errors="replace").splitlines(), 1):
         line = raw.strip()
@@ -860,10 +948,66 @@ def declared_companions(directory: Path) -> set[str]:
                  "um unico caminho por companion")
         else:
             names.add(installed)
+            sources[installed] = source
     if names:
         ok(f"{label(path)}: {len(names)} companions declarados "
            "(fonte repo-relativa, nome local unico)")
-    return names
+    return names, sources
+
+
+def expected_companion(source_rel: str, sources: dict[str, str], dest_dir: Path) -> bytes:
+    """Conteudo esperado do companion: mesma reescrita relativa do instalador."""
+    source = ROOT / source_rel
+    text = source.read_bytes().decode("utf-8")
+    resource_map = {(ROOT / rel).resolve(): name for name, rel in sources.items()}
+
+    def replace(match):
+        quote, spec = match.group(1), match.group(2)
+        resolved = (source.parent / spec).resolve()
+        mapped = resource_map.get(resolved)
+        if mapped is not None:
+            return quote + "./" + mapped + quote
+        if resolved.is_relative_to(ROOT):
+            return match.group(0)
+        relative = os.path.relpath(resolved, dest_dir).replace(os.sep, "/")
+        if not relative.startswith("."):
+            relative = "./" + relative
+        return quote + relative + quote
+
+    return RELATIVE_SPECIFIER.sub(replace, text).encode("utf-8")
+
+
+def verify_companions(harness: str, global_target: Path,
+                      names: set[str], sources: dict[str, str]) -> None:
+    """Companion declarado e parte do contrato do adapter instalado."""
+    for installed_name in sorted(names):
+        source_rel = sources[installed_name]
+        installed = global_target.parent / installed_name
+        if not installed.is_file():
+            fail(f"adapter {harness}: companion {installed_name} ausente em "
+                 f"{label(global_target.parent)} (declarado em resource: {source_rel})")
+            show_diff(f"{label(installed)}", f"copia de {source_rel}\n".encode(), b"<nenhuma>\n")
+            continue
+        expected = expected_companion(source_rel, sources, global_target.parent)
+        actual = installed.read_bytes()
+        if actual != expected:
+            fail(f"adapter {harness}: companion {installed_name} divergente da fonte "
+                 f"{source_rel} (diff anexo)")
+            show_diff(f"{label(installed)}", expected, actual)
+
+
+def own_registration_present(global_target: Path | None, registration: Path) -> bool:
+    """Evidencia de que o alvo recebeu (ou teve removido) o registro deste adapter."""
+    if global_target is None or not global_target.is_file():
+        return False
+    text = global_target.read_text(encoding="utf-8", errors="replace")
+    if "neogo" in text.lower():
+        return True
+    if registration.is_file():
+        lines = registration.read_text(encoding="utf-8", errors="replace").splitlines()
+        if lines and lines[0].strip() and lines[0].strip() in text:
+            return True
+    return False
 
 
 resolved_targets: dict[str, Path] = {}
@@ -882,7 +1026,7 @@ for entry in ADAPTERS:
         continue
     registration = directory / "registration.block"
     target_file = directory / "target"
-    companion_names = declared_companions(directory)
+    companion_names, companion_sources = declared_companions(directory)
     relative_target = ""
     if not registration.is_file() or not target_file.is_file():
         fail(f"adapter {harness}: contrato incompleto (registration.block/target ausente)")
@@ -923,10 +1067,19 @@ for entry in ADAPTERS:
                 continue
             if not allowed:
                 fail(f"adapter {harness}: {label(path)} aponta para outro CLI/arquivo: {token}")
-    if sync_done and registration.is_file() and relative_target:
-        global_target = resolved_targets.get(harness)
-        where = label(global_target) if global_target is not None else repr(relative_target)
-        registered_raw = read(global_target) if global_target and global_target.is_file() else None
+    global_target = resolved_targets.get(harness)
+    adapter_installed = ((ident, entry["escopo"]) in INSTALLED_SCOPES
+                         or own_registration_present(global_target, registration)
+                         or any((global_target.parent / name).is_file()
+                                for name in companion_names if global_target is not None))
+    if not adapter_installed:
+        na(f"adapter {ident} ({entry['modo']}): PENDENTE/NA sem evidencia local "
+           f"de instalacao no escopo {entry['escopo']}")
+    elif registration.is_file() and relative_target and global_target is not None:
+        if companion_names:
+            verify_companions(harness, global_target, companion_names, companion_sources)
+        where = label(global_target)
+        registered_raw = read(global_target) if global_target.is_file() else None
         if registered_raw is None:
             fail(f"adapter {harness}: hook ausente em {where} apos instalacao da tool")
         else:
