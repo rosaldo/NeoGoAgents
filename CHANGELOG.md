@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.31.4** (2026-11-30) · `test` — gate de lookup prova diff zero fora do par tool/escopo e byte-identico
 - **v2.31.3** (2026-11-30) · `fix` — gate de lookup aceita instalacao parcial por tool/escopo sem enfraquecer drift
 - **v2.31.2** (2026-11-30) · `fix` — remove dead maestro lookup installer and migrate live checks
 - **v2.31.1** (2026-11-29) · `fix` — bundle opencode lookup companions without checkout leaks

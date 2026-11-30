@@ -24,6 +24,14 @@
 #     vem de tools.json. Entrada removida, hardcode parcial de ids, alvo/escopo
 #     não resolvido ou adapter divergente da tabela = FAIL com diff;
 #   - blocos parciais/duplicados em qualquer arquivo auditado = FAIL imediato;
+#   - isolamento escopo-agnostico (T6): o proprio codigo Python de maestro_sync()
+#     e extraido do instalador vivo e executado, uma vez por par (tool, escopo)
+#     derivado de tools.json, em HOME/PWD temporarios com sentinelas em TODOS os
+#     alvos declarados. O diff antes/depois deve ser ZERO fora do conjunto
+#     permitido daquele par; escrita em outro par e FAIL. Saida/erro/ausencia do
+#     codigo vivo tambem e FAIL (fail-closed);
+#   - artefatos esperados no sandbox (bloco de regra, linha de import, registro
+#     do adapter e companions) sao comparados byte a byte com suas fontes;
 #   - Python somente via `uvx python`. Sem instalacao de dependencias, processos
 #     em segundo plano, servidor ou rede.
 #
@@ -224,11 +232,13 @@ def read(path: Path) -> bytes | None:
 
 # Mesma gramatica de resolve_target() do instalador (FR-12/E.0):
 # sem prefixo ou ~/ -> HOME; repo: -> raiz do repo; sem '..', barra inicial ou '\'.
-def resolve_target(spec: str) -> Path | None:
-    base = HOME_DIR
+# As raizes sao parametros para que o mesmo parsedor sirva ao sandbox por par.
+def resolve_target(spec: str, home_root: Path = HOME_DIR,
+                   repo_root: Path = ROOT) -> Path | None:
+    base = home_root
     relative = spec
     if spec.startswith("repo:"):
-        base = ROOT
+        base = repo_root
         relative = spec[len("repo:"):]
     elif spec.startswith("~/"):
         relative = spec[len("~/"):]
@@ -920,8 +930,12 @@ if not (ROOT / "hooks").is_dir():
 RELATIVE_SPECIFIER = re.compile(r'(["\'])((?:\./|\.\./)[^"\'\n]+)\1')
 
 
-def declared_companions(directory: Path) -> tuple[set[str], dict[str, str]]:
-    """Nomes instalados declarados em <adapter>/resource (sem segundo caminho)."""
+def declared_companions(directory: Path, report: bool = True) -> tuple[set[str], dict[str, str]]:
+    """Nomes instalados declarados em <adapter>/resource (sem segundo caminho).
+
+    report=False e usado pela auditoria de escopo para reutilizar a mesma
+    declaracao sem duplicar diagnosticos ja emitidos na secao 6.
+    """
     path = directory / "resource"
     names: set[str] = set()
     sources: dict[str, str] = {}
@@ -934,22 +948,26 @@ def declared_companions(directory: Path) -> tuple[set[str], dict[str, str]]:
             continue
         parts = line.split()
         if len(parts) != 2:
-            fail(f"{label(path)} linha {lineno}: esperado 'origem nome-instalado'")
+            if report:
+                fail(f"{label(path)} linha {lineno}: esperado 'origem nome-instalado'")
             continue
         source, installed = parts
         if (source.startswith("/") or "\\" in source
                 or ".." in Path(source).parts or not (ROOT / source).is_file()):
-            fail(f"{label(path)} linha {lineno}: fonte insegura/ausente: {source!r}; "
-                 "use um caminho repo-relativo existente")
+            if report:
+                fail(f"{label(path)} linha {lineno}: fonte insegura/ausente: {source!r}; "
+                     "use um caminho repo-relativo existente")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", installed):
-            fail(f"{label(path)} linha {lineno}: nome instalado invalido: {installed!r}")
+            if report:
+                fail(f"{label(path)} linha {lineno}: nome instalado invalido: {installed!r}")
         elif installed in names:
-            fail(f"{label(path)} linha {lineno}: nome instalado duplicado: {installed!r}; "
-                 "um unico caminho por companion")
+            if report:
+                fail(f"{label(path)} linha {lineno}: nome instalado duplicado: {installed!r}; "
+                     "um unico caminho por companion")
         else:
             names.add(installed)
             sources[installed] = source
-    if names:
+    if names and report:
         ok(f"{label(path)}: {len(names)} companions declarados "
            "(fonte repo-relativa, nome local unico)")
     return names, sources
@@ -1400,6 +1418,303 @@ for _name, path in CONVENTIONS:
 if configs_checked == 0:
     na("nenhum bloco/entry neogo em configs globais; JSON/TOML/hooks sao NA ate instalacao da tool")
 
+
+# --- 9) diff zero fora de (tool, escopo) ----------------------------------
+
+print("== 9. isolamento de escrita por (tool, escopo) ==")
+
+# O sync e uma unica funcao no instalador vivo, com um unico heredoc Python.
+# Nao existe segunda implementacao no gate: extraimos o codigo e o executamos.
+FUSION = re.search(
+    r'^\s*maestro_sync\s+"\$tool"\s+"\$scope"\s+1\s*$', INSTALL_TEXT, re.MULTILINE)
+if FUSION is None:
+    fail("install_tool() nao chama maestro_sync com o par (tool, scope) em modo apply")
+else:
+    ok("sync fundido em install_tool(): unico caminho recebe (tool, scope)")
+
+SYNC_MATCH = re.search(
+    r"maestro_sync\(\)\s*\{.*?uvx python -[^\n]*<<'PY'\n(.*?)\nPY\n",
+    INSTALL_TEXT, re.DOTALL)
+if INSTALL_TEXT.count("maestro_sync() {") != 1 or SYNC_MATCH is None:
+    fail("codigo Python vivo de maestro_sync() ausente/ambiguo no instalador")
+    SYNC_SOURCE = ""
+else:
+    SYNC_SOURCE = SYNC_MATCH.group(1)
+    ok("codigo vivo de maestro_sync() extraido para execucao isolada")
+
+
+def declared_tool_scopes() -> dict[str, set[str]]:
+    """Pares (tool, escopo) vem de tools.json; nenhum par e fixo no gate."""
+    raw = read(TOOLS)
+    if raw is None:
+        return {}
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fail(f"{label(TOOLS)}: JSON invalido ao derivar pares ({exc})")
+        return {}
+    tools = data.get("tools") if isinstance(data, dict) else None
+    if not isinstance(tools, dict) or not tools:
+        fail(f"{label(TOOLS)}: objeto 'tools' ausente/vazio ao derivar pares")
+        return {}
+    pairs: dict[str, set[str]] = {}
+    for ident, entry in tools.items():
+        if not isinstance(ident, str) or not isinstance(entry, dict):
+            fail(f"{label(TOOLS)}: entrada de tool invalida: {ident!r}")
+            continue
+        flags = entry.get("scope")
+        if not isinstance(flags, dict):
+            fail(f"{label(TOOLS)}: tool {ident}: campo 'scope' invalido")
+            continue
+        scopes = {scope for scope in ("user", "project")
+                  if flags.get(scope) is True}
+        if scopes:
+            pairs[ident] = scopes
+    return pairs
+
+
+def rebase(path: Path, home: Path) -> Path | None:
+    try:
+        return home / path.relative_to(HOME_DIR)
+    except ValueError:
+        fail(f"alvo {label(path)} nao pode ser rebasiado para o sandbox")
+        return None
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    result: dict[str, bytes] = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            try:
+                result[path.relative_to(root).as_posix()] = path.read_bytes()
+            except OSError as exc:
+                fail(f"sandbox {label(path)}: nao foi possivel ler ({exc.strerror or exc})")
+    return result
+
+
+def run_sync_code(source: str, home: Path, project: Path,
+                  scope: str, tool: str) -> tuple[int, str, str]:
+    """Executa o heredoc extraido, com argv/HOME isolados; nunca mexe no HOME real."""
+    argv = ["1", str(ROOT), str(home), str(project), scope, tool]
+    saved_argv, saved_home = sys.argv, os.environ.get("HOME")
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    try:
+        sys.argv = ["maestro_sync (sandbox)"] + argv
+        os.environ["HOME"] = str(home)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                exec(compile(source, "scripts/install.sh:maestro_sync", "exec"),
+                     {"__name__": "__neogo_sync_sandbox__"})
+            except SystemExit as exc:
+                code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+    except Exception as exc:  # fail-closed: qualquer erro na execucao e FAIL
+        code = 97
+        err.write(f"{type(exc).__name__}: {exc}\n")
+    finally:
+        sys.argv = saved_argv
+        if saved_home is None:
+            os.environ.pop("HOME", None)
+        else:
+            os.environ["HOME"] = saved_home
+    return code, out.getvalue(), err.getvalue()
+
+
+def seed_canaries(home: Path, project: Path) -> set[Path]:
+    """Sentinelas em TODOS os alvos declarados expoem escrita fora do par."""
+    targets: set[Path] = set()
+    for _, path in CONVENTIONS:
+        target = rebase(path, home)
+        if target is not None:
+            targets.add(target)
+    if IMPORT_TARGET is not None:
+        target = rebase(IMPORT_TARGET, home)
+        if target is not None:
+            targets.add(target)
+    for entry in ADAPTERS:
+        target = resolve_target(entry["alvo"], home, project)
+        if target is None:
+            fail(f"tabela ADAPTERS: alvo nao resolvido no sandbox: {entry['alvo']!r}")
+            continue
+        targets.add(target)
+        directory = MAPPING.get(entry["id"], {}).get("directory")
+        if directory is not None:
+            names, _ = declared_companions(directory, report=False)
+            targets.update(target.parent / name for name in names)
+    for target in sorted(targets):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"{}\n" if target.suffix.lower() == ".json"
+                           else b"sentinela\n")
+    return targets
+
+
+def allowed_for(ident: str, scope: str, home: Path,
+                project: Path) -> tuple[set[Path], list[tuple[dict, Path, set[str], dict[str, str]]]]:
+    allowed: set[Path] = set()
+    selected: list[tuple[dict, Path, set[str], dict[str, str]]] = []
+    adapter_scope = "repo" if scope == "project" else "user"
+    if scope == "user":
+        for _, path in CONVENTIONS:
+            if CONVENTION_TOOL.get(path) == ident:
+                target = rebase(path, home)
+                if target is not None:
+                    allowed.add(target)
+        if ident == IMPORT_OWNER and IMPORT_TARGET is not None:
+            target = rebase(IMPORT_TARGET, home)
+            if target is not None:
+                allowed.add(target)
+    for entry in ADAPTERS:
+        if entry.get("id") != ident or entry.get("escopo") != adapter_scope:
+            continue
+        target = resolve_target(entry["alvo"], home, project)
+        if target is None:
+            fail(f"adapter {ident}: alvo nao resolvido no sandbox: {entry['alvo']!r}")
+            continue
+        allowed.add(target)
+        directory = MAPPING.get(ident, {}).get("directory")
+        if directory is None:
+            continue
+        names, sources = declared_companions(directory, report=False)
+        allowed.update(target.parent / name for name in names)
+        selected.append((entry, directory, target, names, sources))
+    return allowed, selected
+
+
+def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
+                    allowed: set[Path], selected: list[tuple[dict, Path, set[str], dict[str, str]]]) -> int:
+    """Byte-identico onde ha fonte textual; estrutural em JSON/entry de hook."""
+    checked = 0
+    companions: dict[Path, tuple[str, dict[str, str]]] = {}
+    for _, _, target, names, sources in selected:
+        for name in names:
+            companions[target.parent / name] = (sources[name], sources)
+    conventions = {rebase(path, base / "home") for _, path in CONVENTIONS}
+    conventions.discard(None)
+    import_path = rebase(IMPORT_TARGET, base / "home") if IMPORT_TARGET is not None else None
+    rule_block = ""
+    if template_bytes is not None:
+        rule_block = (RULE_BEGIN + "\n" + template_bytes.decode("utf-8")
+                      + RULE_END + "\n")
+    for path in sorted(allowed):
+        rel = path.relative_to(base).as_posix()
+        if rel not in after:
+            continue
+        data = after[rel]
+        if path in companions:
+            source_rel, sources = companions[path]
+            expected = expected_companion(source_rel, sources, path.parent)
+            if data == expected:
+                checked += 1
+                ok(f"({ident}, {scope}) companion {path.name}: byte a byte identico a fonte")
+            else:
+                fail(f"({ident}, {scope}) companion {path.name} divergente da fonte "
+                     f"{source_rel} (diff anexo)")
+                show_diff(f"sandbox {rel} companion", expected, data)
+        elif path in conventions:
+            if rule_block and rule_block.encode("utf-8") in data:
+                checked += 1
+                ok(f"({ident}, {scope}) convencao {path.name}: bloco identico ao template")
+            else:
+                fail(f"({ident}, {scope}) convencao {path.name}: bloco de regra nao e "
+                     "byte a byte identico ao template")
+                show_diff(f"sandbox {rel} regra", (rule_block + "\n").encode(), data)
+        elif path == import_path:
+            lines = data.decode("utf-8", "replace").splitlines()
+            if IMPORT_LINE_VALUE and lines.count(IMPORT_LINE_VALUE) == 1:
+                checked += 1
+                ok(f"({ident}, {scope}) import {path.name}: linha exata presente uma vez")
+            else:
+                fail(f"({ident}, {scope}) import {path.name}: linha ausente/duplicada")
+                show_diff(f"sandbox {rel} import", (IMPORT_LINE_VALUE + "\n").encode(), data)
+        else:
+            item = next(((e, d) for e, d, t, _, _ in selected if t == path), None)
+            if item is None:
+                continue
+            entry, directory = item
+            registration = directory / "registration.block"
+            if not registration.is_file():
+                fail(f"adapter {ident}: registration.block ausente para {path.name}")
+                continue
+            reg_raw = registration.read_bytes()
+            if path.suffix.lower() == ".json":
+                payload = expected_payload(reg_raw)
+                expected_entries = ([e for v in (payload.get("hooks") or {}).values()
+                                     for e in v]
+                                    + [e for key in ("plugin", "plugins")
+                                       for e in (payload.get(key) or [])])
+                try:
+                    actual = json.loads(data.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    fail(f"({ident}, {scope}) alvo {path.name}: JSON invalido ({exc})")
+                    continue
+                if not isinstance(actual, dict):
+                    fail(f"({ident}, {scope}) alvo {path.name}: raiz do JSON nao e objeto")
+                    continue
+                actual_entries = [e for key in ("plugin", "plugins")
+                                  for e in (actual.get(key) or [])]
+                if isinstance(actual.get("hooks"), dict):
+                    actual_entries += [e for v in actual["hooks"].values() for e in v]
+                ok_entries = bool(expected_entries) and len(actual_entries) == len(expected_entries) and all(
+                    any(structurally_matches(e, x) for x in expected_entries)
+                    for e in actual_entries)
+                if ok_entries:
+                    checked += 1
+                    ok(f"({ident}, {scope}) alvo {path.name}: entry de registro identica "
+                       "a registration.block")
+                else:
+                    fail(f"({ident}, {scope}) alvo {path.name}: entry de registro divergente")
+                    show_diff(f"sandbox {rel} registro", dump_json(expected_entries),
+                              dump_json(actual_entries))
+            else:
+                if reg_raw in data:
+                    checked += 1
+                    ok(f"({ident}, {scope}) alvo {path.name}: bloco byte a byte identico "
+                       "a registration.block")
+                else:
+                    fail(f"({ident}, {scope}) alvo {path.name}: bloco divergente da origem")
+                    show_diff(f"sandbox {rel} registro", reg_raw, data)
+    return checked
+
+
+TOOL_SCOPES = declared_tool_scopes()
+pair_count = 0
+artifact_checks = 0
+if SYNC_SOURCE:
+    for ident in sorted(TOOL_SCOPES):
+        for scope in sorted(TOOL_SCOPES[ident]):
+            pair_count += 1
+            base = WORK / "escopo" / f"{ident}-{scope}"
+            home, project = base / "home", base / "project"
+            home.mkdir(parents=True, exist_ok=True)
+            project.mkdir(parents=True, exist_ok=True)
+            seed_canaries(home, project)
+            before = snapshot(base)
+            rc, stdout, stderr = run_sync_code(SYNC_SOURCE, home, project, scope, ident)
+            if rc != 0:
+                fail(f"maestro_sync({ident}, {scope}) falhou com {rc}: "
+                     f"{stderr.strip() or stdout.strip()}")
+                continue
+            after = snapshot(base)
+            changed = {rel for rel in set(before) | set(after)
+                       if before.get(rel) != after.get(rel)}
+            allowed, selected = allowed_for(ident, scope, home, project)
+            allowed_rel = {p.relative_to(base).as_posix() for p in allowed
+                           if p.is_relative_to(base)}
+            outside = sorted(changed - allowed_rel)
+            if outside:
+                fail(f"diff ZERO fora de ({ident}, {scope}) violado: "
+                     f"{', '.join(outside)}")
+                show_diff(f"diff fora de ({ident}, {scope})",
+                          b"<zero alteracoes fora do par>\n",
+                          ("\n".join(outside) + "\n").encode())
+            else:
+                ok(f"({ident}, {scope}): diff zero fora do par "
+                   f"({len(changed)} alvo(s) dentro do par)")
+            artifact_checks += verify_expected(ident, scope, base, after, allowed, selected)
+if pair_count == 0:
+    fail("tools.json nao declarou nenhum par (tool, escopo) para auditar")
+if artifact_checks == 0:
+    fail("nenhum artefato/registro esperado foi verificado byte a byte no sandbox")
 
 print("== RESUMO ==")
 for message in pending:

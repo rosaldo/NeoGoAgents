@@ -1,0 +1,121 @@
+#!/usr/bin/env -S uvx python
+"""T6 — regression tests for the (tool, scope) write-isolation gate.
+
+Runs scripts/check-agent-lookup.sh against an isolated copy of the checkout:
+  1. untouched installer  -> gate PASSes and reports "diff zero fora do par";
+  2. sync mutated to write every adapter -> gate FAILs with an explicit
+     "diff ZERO fora de (tool, escopo)" for the affected pairs;
+  3. sync mutated to change the rule bytes -> gate FAILs on byte identity.
+
+Nothing touches the real HOME or the real checkout. Python is only executed
+through uvx; no network, server, or background process is used.
+
+Run:
+    uvx python NeoGoAgents/scripts/tests/test_t6_scope_diff.py
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+NG = Path(__file__).resolve().parents[2]
+SCOPE_SELECT = 'selected = [item for item in discovered if item["entry"]["id"] == TOOL]'
+FUSION_CALL = '  maestro_sync "$tool" "$scope" 1'
+RULE_BLOCK = (
+    'rule_block = RULE_BEGIN + "\\n" + decode(rule_bytes, str(RULE)) '
+    '+ RULE_END + "\\n"'
+)
+
+
+def expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+    print(f"  ok   {message}")
+
+
+def run_gate(repo: Path, scratch: Path) -> subprocess.CompletedProcess[str]:
+    home = scratch / "view"
+    home.mkdir(exist_ok=True)
+    env = dict(os.environ)
+    env.update(
+        HOME=str(home),
+        NEOGO_CHECK_HOME=str(home),
+        TMPDIR=str(scratch),
+        GOCACHE=str(scratch / "go-cache"),
+        GOMODCACHE=str(scratch / "go-mod"),
+        GOTMPDIR=str(scratch),
+        UV_OFFLINE="1",
+    )
+    return subprocess.run(
+        [str(repo / "scripts" / "check-agent-lookup.sh")],
+        cwd=str(repo), env=env, text=True, capture_output=True,
+        timeout=600, check=False,
+    )
+
+
+def mutate_once(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    count = text.count(old)
+    if count != 1:
+        raise AssertionError(f"expected one occurrence of installer snippet, got {count}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def main() -> None:
+    scratch = Path(tempfile.mkdtemp(prefix="neogo-t6-"))
+    try:
+        repo = scratch / "repo"
+        shutil.copytree(
+            NG, repo,
+            ignore=shutil.ignore_patterns("__pycache__", ".git", "*.pyc"),
+        )
+        installer = repo / "scripts" / "install.sh"
+        original = installer.read_bytes()
+
+        baseline = run_gate(repo, scratch)
+        expect(baseline.returncode == 0, "unmodified installer passes the gate")
+        expect("diff zero fora do par" in baseline.stdout,
+               "correct case reports diff zero outside each pair")
+
+        # Defect shape: one pair installs/syncs every adapter, as the old global
+        # sync did. Canaries in all other declared targets must expose the leak.
+        mutate_once(installer, SCOPE_SELECT, "selected = discovered")
+        leak = run_gate(repo, scratch)
+        expect(leak.returncode == 1, "global adapter sync fails the gate")
+        expect("diff ZERO fora de (opencode, user)" in leak.stdout,
+               "out-of-scope write is attributed to the (tool, scope) pair")
+        expect("home/.claude/settings.json" in leak.stdout,
+               "a foreign tool target is listed as out-of-scope")
+        installer.write_bytes(original)
+
+        # Byte identity: changing the synchronized rule bytes must fail, even
+        # though markers and structure remain valid.
+        mutate_once(
+            installer, RULE_BLOCK,
+            'rule_block = RULE_BEGIN + "\\n" + decode(rule_bytes, str(RULE)) '
+            '+ "deriva\\n" + RULE_END + "\\n"',
+        )
+        drift = run_gate(repo, scratch)
+        expect(drift.returncode == 1, "byte-drifting rule fails the gate")
+        expect("bloco de regra nao e byte a byte identico ao template" in drift.stdout,
+               "byte comparison is exercised, not silently skipped")
+        installer.write_bytes(original)
+
+        # Fail-closed: if install_tool() stops calling the sync with the pair,
+        # the gate must fail instead of reporting a false PASS.
+        mutate_once(installer, FUSION_CALL, '  : # sync removido')
+        closed = run_gate(repo, scratch)
+        expect(closed.returncode == 1, "missing fusion call fails closed")
+        expect("install_tool() nao chama maestro_sync" in closed.stdout,
+               "fail-closed reason is explicit")
+
+        print("T6 PASSED")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
