@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.31.6** (2026-11-30) · `fix` — remove prohibited script tokens from hook adapter READMEs
 - **v2.31.5** (2026-11-30) · `docs` — T7: document user|project install scope model and tool classes
 - **v2.31.4** (2026-11-30) · `test` — gate de lookup prova diff zero fora do par tool/escopo e byte-identico
 - **v2.31.3** (2026-11-30) · `fix` — gate de lookup aceita instalacao parcial por tool/escopo sem enfraquecer drift
