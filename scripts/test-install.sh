@@ -233,7 +233,10 @@ home="$(sandbox default-dest)"
 run_install "$home" --tool claude-code
 assert_eq "$TOTAL_AGENTS" "$(count_md "$home/.claude/agents")" \
   "claude-code installs every agent to \$HOME/.claude/agents"
-assert_eq 0 "$(count_md "$home/.claude")" "claude-code writes nothing into the config root"
+# T4 also syncs the two lookup conventions next to the agents dir.
+assert_eq "AGENTS.md CLAUDE.md" \
+  "$(cd "$home/.claude" && printf '%s\n' *.md | tr '\n' ' ' | sed 's/ $//')" \
+  "claude-code writes only the two lookup conventions into the config root"
 assert_eq 1 "$([[ -x "$home/.claude/statusline.sh" ]] && echo 1 || echo 0)" "claude-code installs the Agency status line"
 assert_eq "$home/.claude/statusline.sh" "$(uvx python -c 'import json,sys;print(json.load(open(sys.argv[1]))["statusLine"]["command"])' "$home/.claude/settings.json")" \
   "claude-code wires the status line into settings.json"
@@ -250,16 +253,16 @@ printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","co
 run_install "$home" --tool claude-code
 run_install "$home" --tool claude-code
 assert_eq 1 "$([[ -x "$home/.claude/hooks/agent-rate-gate.sh" ]] && echo 1 || echo 0)" "claude-code installs the quota gate hook"
-assert_eq "Bash,Agent|SendMessage:$home/.claude/hooks/agent-rate-gate.sh" \
-  "$(uvx python -c 'import json,sys;p=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"];print(",".join(e["matcher"] for e in p)+":"+p[-1]["hooks"][0]["command"])' "$home/.claude/settings.json")" \
-  "claude-code registers the quota gate once and keeps existing hooks"
+assert_eq "Bash,Agent|SendMessage,Agent|Task:$home/.claude/hooks/agent-rate-gate.sh" \
+  "$(uvx python -c 'import json,sys;p=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"];g=[e for e in p if any(h.get("command","").endswith("agent-rate-gate.sh") for h in e.get("hooks",[]))];print(",".join(e["matcher"] for e in p)+":"+g[-1]["hooks"][0]["command"])' "$home/.claude/settings.json")" \
+  "claude-code registers the quota gate once and keeps existing hooks (and the maestro hook)"
 home="$(sandbox rate-gate-upgrade)"
 mkdir -p "$home/.claude"
 printf '{"hooks":{"PreToolUse":[{"matcher":"Agent","hooks":[{"type":"command","command":"~/.claude/hooks/agent-rate-gate.sh","timeout":10}]}]}}' > "$home/.claude/settings.json"
 run_install "$home" --tool claude-code
 assert_eq "Agent|SendMessage:~/.claude/hooks/agent-rate-gate.sh" \
-  "$(uvx python -c 'import json,sys;p=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"];print(",".join(e["matcher"] for e in p)+":"+p[-1]["hooks"][0]["command"])' "$home/.claude/settings.json")" \
-  "claude-code upgrades an Agent-only quota gate block to Agent|SendMessage in place"
+  "$(uvx python -c 'import json,sys;p=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"];g=[e for e in p if any(h.get("command","").endswith("agent-rate-gate.sh") for h in e.get("hooks",[]))];print(",".join(e["matcher"] for e in g)+":"+g[-1]["hooks"][0]["command"])' "$home/.claude/settings.json")" \
+  "claude-code upgrades an Agent-only quota gate block to Agent|SendMessage in place (maestro entry is separate)"
 
 home="$(sandbox path-override)"
 dest="$home/custom-dir"
@@ -290,8 +293,10 @@ run_install_at "$home" "$project" --no-convert --scope project --tool aider,wind
 assert_eq 0 "$RUN_STATUS" "aider/windsurf --path dry-run exits 0"
 assert_eq 2 "$(printf '%s\n' "$RUN_OUT" | grep -cF "      -> $custom")" \
   "--path overrides both aider and windsurf destinations"
-assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$project/CONVENTIONS.md")" \
-  "--path leaves aider's default project file out of the plan"
+# The aider AGENT plan honours --path; the T4 adapter convention is a separate
+# lookup target and is still planned at its declared project location.
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$project/CONVENTIONS.md  (adapter aider")" \
+  "--path leaves aider's default agent destination out, but keeps the maestro adapter plan"
 
 # The exact-operation plan also reflects per-tool env vars, then --path on top.
 home="$(sandbox plan-env)"
@@ -668,6 +673,139 @@ RUN_OUT="$(HOME="$home" PATH="$affected_bin:$PATH" OPENCODE_BIN="$fixed_bin/open
 RUN_STATUS=$?
 $VERBOSE && printf '%s\n' "$RUN_OUT"
 assert_eq 0 "$(warned)" "OPENCODE_BIN probes the chosen binary, not the first one on PATH"
+
+# ---------------------------------------------------------------------------
+# 9. Maestro lookup sync is fused into install_tool (T4)
+# ---------------------------------------------------------------------------
+echo ""
+echo "maestro lookup sync (per tool/scope)"
+
+# snapshot_tree <dir> — sha256 + size + mode + mtime_ns for every regular file.
+# Python is invoked through uvx only; no bare interpreter dependency.
+snapshot_tree() {
+  uvx python - "$1" <<'PY'
+import hashlib, stat, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+if not root.exists():
+    sys.exit(0)
+for path in sorted(root.rglob("*")):
+    if path.is_file() and not path.is_symlink():
+        st = path.stat()
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        print("%s\t%s\t%s\t%s\t%s" % (
+            path.relative_to(root).as_posix(), digest, st.st_size,
+            oct(stat.S_IMODE(st.st_mode)), st.st_mtime_ns))
+PY
+}
+
+# changed_paths <before> <after> — relative paths whose sha256/size/mode/mtime
+# differ, were added, or were removed.
+changed_paths() {
+  uvx python - "$1" "$2" <<'PY'
+import sys
+from pathlib import Path
+def load(name):
+    result = {}
+    path = Path(name)
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            rel, _, rest = line.partition("\t")
+            result[rel] = rest
+    return result
+before, after = load(sys.argv[1]), load(sys.argv[2])
+for rel in sorted(set(before) | set(after)):
+    if before.get(rel) != after.get(rel):
+        print(rel)
+PY
+}
+
+# Case 4: --dry-run prints the exact operation set and writes nothing.
+home="$(sandbox maestro-dry)"
+project="$(sandbox maestro-dry-pwd)"
+snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.before"
+run_install_at "$home" "$project" --no-convert --tool opencode --scope user --dry-run
+assert_eq 0 "$RUN_STATUS" "maestro --dry-run exits 0"
+for expected in \
+  "$home/.config/opencode/AGENTS.md  (regra opencode;" \
+  "$home/.config/opencode/plugin/neogo-maestro-lookup.mjs  (adapter opencode" \
+  "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs  (recurso"
+do
+  case "$RUN_OUT" in
+    *"$expected"*) pass "dry-run plans $expected" ;;
+    *) fail "dry-run plans $expected" "missing plan line" ;;
+  esac
+done
+assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under HOME"
+assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under PWD"
+snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.after"
+assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-dry-repo.before" \
+  "$SANDBOX_ROOT/maestro-dry-repo.after" | wc -l | tr -d ' ')" \
+  "maestro --dry-run leaves the checkout byte/mode/mtime identical"
+
+# Case 2: --tool opencode --scope user writes only the OpenCode pair.
+home="$(sandbox maestro-opencode-user)"
+project="$(sandbox maestro-opencode-user-pwd)"
+snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.before"
+snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.before"
+run_install_at "$home" "$project" --no-convert --tool opencode --scope user
+assert_eq 0 "$RUN_STATUS" "--tool opencode --scope user exits 0"
+snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.after"
+snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.after"
+assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-opencode-repo.before" \
+  "$SANDBOX_ROOT/maestro-opencode-repo.after" | wc -l | tr -d ' ')" \
+  "opencode install leaves the checkout byte/mode/mtime identical"
+changed_paths "$SANDBOX_ROOT/maestro-opencode-home.before" \
+  "$SANDBOX_ROOT/maestro-opencode-home.after" > "$SANDBOX_ROOT/maestro-opencode-home.changed"
+foreign=$(grep -vE '^\.config/opencode/' "$SANDBOX_ROOT/maestro-opencode-home.changed" || true)
+assert_eq "" "$foreign" "opencode install writes no file outside ~/.config/opencode"
+for expected in \
+  ".config/opencode/AGENTS.md" \
+  ".config/opencode/plugin/neogo-maestro-lookup.mjs" \
+  ".config/opencode/plugin/neogo-maestro-lookup-index.mjs"
+do
+  [[ -f "$home/$expected" ]] && pass "opencode install wrote $expected" \
+    || fail "opencode install wrote $expected" "missing"
+done
+assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
+  "opencode user install writes nothing under PWD"
+# The companion must be relocated without a literal absolute checkout path.
+assert_eq "ok" "$(uvx python - "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs" "$REPO_ROOT" <<'PY'
+import re, sys
+from pathlib import Path
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+absolute = [q for q in re.findall(r'["\']((?:file://)?/[^"\'\n]+)["\']', text)
+            if q.startswith("file://") or q.startswith("/")]
+print("FAIL" if absolute else "ok")
+PY
+)" "installed companion has no quoted absolute checkout path"
+
+# Case 3: default scope selects 13 user/12 project tools and the maestro sync
+# follows the same scope. Out-of-scope tools warn and write nothing.
+home="$(sandbox maestro-scope-user)"
+project="$(sandbox maestro-scope-user-pwd)"
+run_install_at "$home" "$project" --no-convert --dry-run
+assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
+  "user scope selects exactly 13 tools (maestro included)"
+assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (')" \
+  "user dry-run plans all 13 maestro sync operations"
+home="$(sandbox maestro-scope-project)"
+project="$(sandbox maestro-scope-project-pwd)"
+run_install_at "$home" "$project" --no-convert --scope project --dry-run
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
+  "project scope selects exactly 12 tools"
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (adapter copilot')" \
+  "project dry-run plans the copilot adapter only"
+# A tool whose adapter lives in the other scope is reported, never written.
+home="$(sandbox maestro-other-scope)"
+project="$(sandbox maestro-other-scope-pwd)"
+run_install_at "$home" "$project" --no-convert --tool opencode --scope project
+assert_eq 0 "$(find "$project" -type f -name 'neogo-maestro-lookup*' | wc -l | tr -d ' ')" \
+  "opencode project scope writes no maestro lookup registration into the project directory"
+case "$RUN_OUT" in
+  *"adapter opencode: alvo no escopo user"*) pass "opencode project scope reports the adapter scope mismatch" ;;
+  *) fail "opencode project scope reports the adapter scope mismatch" "missing PENDENTE line" ;;
+esac
 
 # ---------------------------------------------------------------------------
 echo ""

@@ -1806,9 +1806,585 @@ PY
   fi
 }
 
+# maestro_sync <tool> <scope> <0=plan|1=apply> — rule/adapter/companion sync
+# for exactly one (tool, scope) pair. The Python helper reads tools.json and
+# templates/maestro-adapters.json (single sources of truth), validates EVERY
+# target in memory before writing, and never calls install-maestro-lookup.sh.
+maestro_sync() {
+  local tool="$1" scope="$2" apply="$3" project out kind label target action
+  project="$(pwd -P)"
+  out="$(uvx python - "$apply" "$REPO_ROOT" "$HOME" "$project" "$scope" "$tool" <<'PY'
+import json
+import os
+import re
+import stat
+import sys
+import tempfile
+from pathlib import Path
+
+# argv: <0=plan|1=apply> <repo-root> <home> <project-dir> <scope> <tool>
+SYNC = sys.argv[1] == "1"
+ROOT = Path(sys.argv[2]).resolve()
+HOME = Path(sys.argv[3]).resolve()
+PROJECT = Path(sys.argv[4]).resolve()
+SCOPE = sys.argv[5]
+TOOL = sys.argv[6]
+
+EXIT_USAGE = 2
+EXIT_FAIL_CLOSED = 3
+EXIT_IO = 4
+
+RULE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
+CLI = ROOT / "scripts" / "agent-lookup.py"
+INDEX = ROOT / "catalog" / "agents.index.json"
+TOOLS = ROOT / "tools.json"
+ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
+ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")
+
+RULE_BEGIN = "<!-- BEGIN neogo-agent-lookup-rule -->"
+RULE_END = "<!-- END neogo-agent-lookup-rule -->"
+# Conventions owned by a tool are declared here; the canonical tool ids and
+# every adapter target still come from tools.json / maestro-adapters.json.
+RULE_TARGETS = {
+    "opencode": ".config/opencode/AGENTS.md",
+    "codex": ".codex/AGENTS.md",
+    "claude-code": ".claude/AGENTS.md",
+}
+IMPORT_LINE = "@AGENTS.md"
+IMPORT_TARGET = ".claude/CLAUDE.md"
+
+ADAPTER_FIELDS = {"id", "modo", "alvo", "escopo", "verificação"}
+ADAPTER_MODES = {"hook-capable", "instruction-driven"}
+
+
+class Fail(Exception):
+    def __init__(self, message, fix, code=EXIT_FAIL_CLOSED):
+        super().__init__(message)
+        self.message = message
+        self.fix = fix
+        self.code = code
+
+
+def error(code, message, fix):
+    raise Fail(message, fix, code)
+
+
+def read_bytes(path, label, code=EXIT_IO):
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        error(code, "nao foi possivel ler %s (%s)" % (label, exc.strerror or exc),
+              "verifique se o arquivo existe e e legivel: %s" % path)
+
+
+def decode(data, path):
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        error(EXIT_FAIL_CLOSED, "%s nao e UTF-8 valido (byte %d)" % (path, exc.start),
+              "converta o arquivo para UTF-8 sem BOM: %s" % path)
+
+
+MARKER_TOKEN = re.compile(r"\b(BEGIN|END)\s+(neogo-[A-Za-z0-9_-]+)\b")
+MARKER_LINE = re.compile(
+    r'^\s*,?\s*(?:(?:"(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+"\s*:\s*"")'
+    r'|(?:(?:#|//)\s*)?<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->)\s*,?\s*$')
+RELATIVE_SPECIFIER = re.compile(r'(["\'])((?:\./|\.\./)[^"\'\n]+)\1')
+
+
+def newline_of(text):
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def exact_lines(text, marker):
+    return [i for i, line in enumerate(text.splitlines(keepends=True))
+            if line.rstrip("\r\n") == marker]
+
+
+def block_contract(block_bytes, label):
+    text = decode(block_bytes, label)
+    if not text.endswith("\n"):
+        error(EXIT_FAIL_CLOSED, "%s nao termina com newline" % label,
+              "acrescente o newline final ao bloco: %s" % label)
+    lines = text.splitlines(keepends=True)
+    begin, end = lines[0].rstrip("\r\n"), lines[-1].rstrip("\r\n")
+    begin_m, end_m = MARKER_TOKEN.search(begin), MARKER_TOKEN.search(end)
+    if not begin_m or begin_m.group(1).upper() != "BEGIN":
+        error(EXIT_FAIL_CLOSED, "marcador BEGIN ausente/invalido em %s: %r" % (label, begin),
+              "a primeira linha deve ser um marcador BEGIN neogo-* valido")
+    if not end_m or end_m.group(1).upper() != "END":
+        error(EXIT_FAIL_CLOSED, "marcador END ausente/invalido em %s: %r" % (label, end),
+              "a ultima linha deve ser um marcador END neogo-* correspondente")
+    if begin_m.group(2).lower() != end_m.group(2).lower():
+        error(EXIT_FAIL_CLOSED, "par BEGIN/END divergente em %s (%s != %s)"
+              % (label, begin_m.group(2), end_m.group(2)),
+              "use o mesmo nome neogo-* no BEGIN e no END")
+    if not MARKER_LINE.fullmatch(begin) or not MARKER_LINE.fullmatch(end):
+        error(EXIT_FAIL_CLOSED, "marcador parcial/malformado em %s" % label,
+              "use a forma exata do marcador (HTML/#/ // ou string JSON)")
+    if begin == end or text.count(begin) != 1 or text.count(end) != 1:
+        error(EXIT_FAIL_CLOSED, "marcadores duplicados/parciais em %s" % label,
+              "deixe exatamente um par %s / %s no bloco" % (begin, end))
+    for raw in lines[1:-1]:
+        marker = raw.rstrip("\r\n")
+        if MARKER_TOKEN.search(marker) and text.count(marker) != 1:
+            error(EXIT_FAIL_CLOSED, "marcador interno duplicado em %s: %s" % (label, marker),
+                  "remova a duplicacao de %s antes de sincronizar" % marker)
+    return begin, end, text
+
+
+def splice_text(existing, block_text, begin, end, label, style):
+    if style == "toml" and not begin.lstrip().startswith("#"):
+        error(EXIT_FAIL_CLOSED, "marcador TOML invalido em %s: %s" % (label, begin),
+              "use um comentario TOML, por exemplo # %s" % begin)
+    if style == "js" and not begin.lstrip().startswith("//"):
+        error(EXIT_FAIL_CLOSED, "marcador JS invalido em %s: %s" % (label, begin),
+              "use um comentario JS, por exemplo // %s" % begin)
+    if style == "md" and not begin.lstrip().startswith("<!--"):
+        error(EXIT_FAIL_CLOSED, "marcador Markdown invalido em %s: %s" % (label, begin),
+              "use um comentario HTML, por exemplo %s" % begin)
+    text = decode(existing, label)
+    nl = newline_of(text)
+    b_lines, e_lines = exact_lines(text, begin), exact_lines(text, end)
+    b_sub, e_sub = text.count(begin), text.count(end)
+    if not b_lines and not e_lines:
+        if b_sub or e_sub:
+            error(EXIT_FAIL_CLOSED, "marcador parcial em %s" % label,
+                  "remova o trecho incompleto de %s antes de sincronizar" % label)
+        prefix = text + (nl if text and not text.endswith("\n") else "")
+        return (prefix + block_text).encode("utf-8"), "acrescentar bloco"
+    if len(b_lines) == 1 and len(e_lines) == 1 and b_sub == 1 and e_sub == 1:
+        if b_lines[0] >= e_lines[0]:
+            error(EXIT_FAIL_CLOSED, "bloco fora de ordem em %s" % label,
+                  "coloque %s antes de %s" % (begin, end))
+        lines = text.splitlines(keepends=True)
+        out = "".join(lines[:b_lines[0]]) + block_text + "".join(lines[e_lines[0] + 1:])
+        return out.encode("utf-8"), "substituir somente o bloco"
+    error(EXIT_FAIL_CLOSED,
+          "bloco parcial ou duplicado em %s (BEGIN=%d/%d END=%d/%d)"
+          % (label, len(b_lines), b_sub, len(e_lines), e_sub),
+          "restaure exatamente um par %s / %s em %s" % (begin, end, label))
+
+
+def append_line(existing, line, label):
+    text = decode(existing, label)
+    nl = newline_of(text)
+    found = exact_lines(text, line)
+    if len(found) > 1:
+        error(EXIT_FAIL_CLOSED, "linha %s duplicada em %s" % (line, label),
+              "remova as duplicatas manualmente antes de sincronizar")
+    if len(found) == 1:
+        return existing, "inalterado"
+    prefix = text + (nl if text and not text.endswith("\n") else "")
+    return (prefix + line + nl).encode("utf-8"), "acrescentar linha ausente"
+
+
+def is_neogo(entry):
+    if isinstance(entry, dict):
+        return "neogo" in entry
+    return isinstance(entry, str) and "neogo" in entry
+
+
+def merge_json_array(current, incoming, label):
+    if current is None:
+        current = []
+    if not isinstance(current, list) or not isinstance(incoming, list):
+        error(EXIT_FAIL_CLOSED, "estrutura de hooks/plugins invalida em %s" % label,
+              "corrija o JSON para usar arrays em hooks/plugins")
+    hits = [entry for entry in current if is_neogo(entry)]
+    if len(hits) > 1:
+        error(EXIT_FAIL_CLOSED, "entry neogo duplicada em %s (%d ocorrencias)" % (label, len(hits)),
+              "remova as entradas neogo excedentes antes de sincronizar")
+    return [entry for entry in current if not is_neogo(entry)] + list(incoming)
+
+
+def inject_markers(entries, marker_keys, fragment):
+    for entry in entries:
+        if isinstance(entry, dict) and "neogo" in entry:
+            for marker in marker_keys:
+                entry[marker] = fragment[marker]
+            return True
+    return False
+
+
+def merge_json(existing, block_text, label):
+    text = decode(existing, label)
+    try:
+        base = json.loads(text) if text.strip() else {}
+    except json.JSONDecodeError as exc:
+        error(EXIT_FAIL_CLOSED, "JSON invalido em %s (linha %d coluna %d)"
+              % (label, exc.lineno, exc.colno), "corrija o JSON de %s antes de sincronizar" % label)
+    if not isinstance(base, dict):
+        error(EXIT_FAIL_CLOSED, "raiz de %s nao e objeto JSON" % label,
+              "a raiz de %s deve ser um objeto" % label)
+    try:
+        fragment = json.loads("{\n" + block_text + "\n}")
+    except json.JSONDecodeError as exc:
+        error(EXIT_FAIL_CLOSED, "fragmento JSON invalido em %s (linha %d coluna %d)"
+              % (label, exc.lineno, exc.colno),
+              "o registration.block deve ser um fragmento de objeto JSON valido")
+    marker_keys = [key for key in fragment if key.startswith("BEGIN ") or key.startswith("END ")]
+    if not marker_keys or not any(k.startswith("BEGIN ") for k in marker_keys) \
+            or not any(k.startswith("END ") for k in marker_keys):
+        error(EXIT_FAIL_CLOSED, "par de marcadores incompleto no fragmento de %s" % label,
+              "forneca exatamente um par BEGIN/END em registration.block")
+    for marker in marker_keys:
+        if text.count(marker) > 1:
+            error(EXIT_FAIL_CLOSED, "marcador %s duplicado em %s" % (marker, label),
+                  "remova as ocorrencias excedentes antes de sincronizar")
+    begin_keys = [k for k in marker_keys if k.startswith("BEGIN ")]
+    end_keys = [k for k in marker_keys if k.startswith("END ")]
+    if (text.count(begin_keys[0]) == 0) != (text.count(end_keys[0]) == 0):
+        error(EXIT_FAIL_CLOSED, "marcador parcial em %s (BEGIN=%d END=%d)"
+              % (label, text.count(begin_keys[0]), text.count(end_keys[0])),
+              "restaure o par %s / %s em %s" % (begin_keys[0], end_keys[0], label))
+    for marker in marker_keys:
+        base.pop(marker, None)
+    payload = {k: v for k, v in fragment.items() if k not in marker_keys}
+    if not payload or set(payload) - {"hooks", "plugin", "plugins"}:
+        error(EXIT_FAIL_CLOSED, "chaves nao suportadas no fragmento de %s" % label,
+              "use somente hooks, plugin ou plugins com uma entry neogo objeto")
+    injected = False
+    for key, value in payload.items():
+        if key == "hooks":
+            if not isinstance(value, dict):
+                error(EXIT_FAIL_CLOSED, "hooks invalido no fragmento de %s" % label,
+                      "hooks deve ser um objeto de eventos")
+            target_hooks = base.setdefault("hooks", {})
+            if not isinstance(target_hooks, dict):
+                error(EXIT_FAIL_CLOSED, "hooks invalido em %s" % label, "corrija hooks para objeto JSON")
+            for event, entries in value.items():
+                merged = merge_json_array(target_hooks.get(event), entries,
+                                          "%s:hooks.%s" % (label, event))
+                if not injected:
+                    injected = inject_markers(merged, marker_keys, fragment)
+                target_hooks[event] = merged
+        else:
+            merged = merge_json_array(base.get(key), value, "%s:%s" % (label, key))
+            if not injected:
+                injected = inject_markers(merged, marker_keys, fragment)
+            base[key] = merged
+    if not injected:
+        error(EXIT_FAIL_CLOSED, "nenhuma entry neogo objeto encontrada em %s" % label,
+              "adicione uma entry com a chave neogo e valor objeto ao registration.block")
+    return (json.dumps(base, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), \
+        "merge JSON da entry neogo (com marcadores)"
+
+
+def style_for(path):
+    suffix = path.suffix
+    if suffix == ".json":
+        return "json"
+    if suffix == ".toml":
+        return "toml"
+    if suffix in (".mjs", ".js", ".cjs", ".ts"):
+        return "js"
+    return "md"
+
+
+def spec_parts(spec, adapter):
+    """(scope, relative) — repo: -> project dir, ~/ (or bare) -> HOME."""
+    if spec.startswith("repo:"):
+        scope, relative = "repo", spec[len("repo:"):]
+    elif spec.startswith("~/"):
+        scope, relative = "user", spec[2:]
+    else:
+        scope, relative = "user", spec
+    if (not relative or relative.startswith("/") or ".." in relative or "\\" in relative
+            or not all(c.isascii() and (c.isalnum() or c in "._/-") for c in relative)):
+        error(EXIT_FAIL_CLOSED, "destino inseguro em adapter %s: %s" % (adapter, spec),
+              "use um caminho relativo sem '..', opcionalmente com repo: ou ~/")
+    return scope, relative
+
+
+def resolve_target(spec, adapter):
+    scope, relative = spec_parts(spec, adapter)
+    return (PROJECT if scope == "repo" else HOME) / relative
+
+
+def canonical_ids():
+    try:
+        data = json.loads(decode(read_bytes(TOOLS, "tools.json", EXIT_USAGE), str(TOOLS)))
+    except json.JSONDecodeError as exc:
+        error(EXIT_USAGE, "tools.json invalido (linha %d coluna %d)" % (exc.lineno, exc.colno),
+              "corrija tools.json antes de sincronizar")
+    tools = data.get("tools") if isinstance(data, dict) else None
+    if not isinstance(tools, dict) or not tools:
+        error(EXIT_USAGE, "tools.json sem objeto 'tools' com os ids canonicos",
+              "restaure tools.json com a lista de harnesses suportados")
+    return sorted(tools)
+
+
+def load_adapters():
+    try:
+        table = json.loads(decode(read_bytes(ADAPTERS_TABLE, "tabela ADAPTERS", EXIT_USAGE),
+                                  str(ADAPTERS_TABLE)))
+    except json.JSONDecodeError as exc:
+        error(EXIT_USAGE, "tabela ADAPTERS invalida (linha %d coluna %d)"
+              % (exc.lineno, exc.colno), "corrija templates/maestro-adapters.json")
+    if not isinstance(table, list) or not table:
+        error(EXIT_USAGE, "tabela ADAPTERS nao e uma lista de entradas",
+              "use templates/maestro-adapters.json com um objeto por adapter")
+    canonical = canonical_ids()
+    ids, targets = set(), set()
+    for position, entry in enumerate(table, 1):
+        label = "tabela ADAPTERS entrada %d" % position
+        if not isinstance(entry, dict) or set(entry) != ADAPTER_FIELDS:
+            error(EXIT_USAGE, "%s: campos obrigatorios ausentes ou extras" % label,
+                  "use exatamente id, modo, alvo, escopo e verificacao em cada entrada")
+        ident, mode, alvo, scope, verification = (
+            entry["id"], entry["modo"], entry["alvo"], entry["escopo"], entry["verificação"])
+        if not isinstance(ident, str) or not re.match(r"^[a-z][a-z0-9-]*$", ident):
+            error(EXIT_USAGE, "%s: id invalido: %r" % (label, ident), "use um id kebab-case")
+        if ident in ids:
+            error(EXIT_USAGE, "id duplicado na tabela ADAPTERS: %s" % ident,
+                  "remova a entrada repetida em templates/maestro-adapters.json")
+        ids.add(ident)
+        if mode not in ADAPTER_MODES:
+            error(EXIT_USAGE, "adapter %s: modo invalido: %r" % (ident, mode),
+                  "use hook-capable ou instruction-driven")
+        if not isinstance(verification, str) or not verification.strip():
+            error(EXIT_USAGE, "adapter %s: verificacao ausente" % ident,
+                  "descreva a superficie em 'verificação'")
+        if not isinstance(alvo, str):
+            error(EXIT_USAGE, "adapter %s: alvo invalido" % ident,
+                  "use ~/... para user ou repo:... para projeto")
+        expected = "repo" if alvo.startswith("repo:") else "user"
+        if scope != expected:
+            error(EXIT_USAGE, "adapter %s: escopo %r nao coincide com alvo %r"
+                  % (ident, scope, alvo), "use escopo 'repo' com repo:... ou 'user' com ~/...")
+        parts = spec_parts(alvo, ident)
+        if parts in targets:
+            error(EXIT_USAGE, "alvo duplicado na tabela ADAPTERS: %s" % alvo,
+                  "cada adapter deve possuir um alvo unico")
+        targets.add(parts)
+        entry["_alvo_resolvido"] = str(resolve_target(alvo, ident))
+    if sorted(ids) != canonical:
+        error(EXIT_USAGE, "tabela ADAPTERS divergente de tools.json (faltam=%s extras=%s)"
+              % (sorted(set(canonical) - ids), sorted(ids - set(canonical))),
+              "restaure as entradas faltantes em templates/maestro-adapters.json")
+    return table
+
+
+def discover_adapters(table):
+    if not any(base.is_dir() for base in ADAPTER_ROOTS):
+        return []
+    declared = {entry["id"] for entry in table}
+    by_spec = {}
+    for entry in table:
+        by_spec.setdefault(spec_parts(entry["alvo"], entry["id"]), []).append(entry)
+    found, covered, owners = [], set(), {}
+    for base in ADAPTER_ROOTS:
+        if not base.is_dir():
+            continue
+        for directory in sorted(p for p in base.iterdir() if p.is_dir()):
+            block_path, target_path = directory / "registration.block", directory / "target"
+            if not block_path.is_file() and not target_path.is_file():
+                continue
+            for artifact in (block_path, target_path):
+                if not artifact.is_file():
+                    error(EXIT_FAIL_CLOSED,
+                          "contrato do adapter %s incompleto: %s" % (directory.name, artifact.name),
+                          "forneca registration.block e target em %s" % directory)
+            raw = decode(read_bytes(target_path, str(target_path)), str(target_path))
+            lines = [line.strip() for line in raw.splitlines() if line.strip()]
+            if len(lines) != 1:
+                error(EXIT_FAIL_CLOSED, "destino invalido em adapter %s" % directory.name,
+                      "o arquivo target deve conter exatamente uma linha nao vazia")
+            spec = lines[0]
+            matches = by_spec.get(spec_parts(spec, directory.name), [])
+            if len(matches) != 1:
+                error(EXIT_FAIL_CLOSED,
+                      "adapter %s: alvo %s ausente/ambiguo na tabela ADAPTERS"
+                      % (directory.name, spec),
+                      "ajuste %s para um alvo declarado ou atualize a tabela" % target_path)
+            entry = matches[0]
+            if directory.name in declared and directory.name != entry["id"]:
+                error(EXIT_FAIL_CLOSED, "adapter %s: alvo diverge da entrada %s da tabela"
+                      % (directory.name, directory.name),
+                      "corrija %s ou a tabela ADAPTERS" % target_path)
+            if entry["id"] in covered:
+                error(EXIT_FAIL_CLOSED, "adapter %s registrado em %s e %s (ambiguidade)"
+                      % (entry["id"], owners[entry["id"]], directory),
+                      "use apenas uma raiz por id: remova um dos pares registration.block/target")
+            covered.add(entry["id"])
+            owners[entry["id"]] = directory
+            if not [item for item in directory.iterdir()
+                    if item.is_file() and item.name not in ("registration.block", "target")]:
+                error(EXIT_FAIL_CLOSED, "adapter %s sem artefatos em %s" % (directory.name, directory),
+                      "adicione o codigo do adapter antes de registrar o hook")
+            begin, end, block = block_contract(
+                read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
+            found.append({"entry": entry, "directory": directory,
+                          "destination": resolve_target(spec, directory.name),
+                          "begin": begin, "end": end, "block": block})
+    return found
+
+
+def rewrite_relative_specifiers(text, source_path, dest_dir):
+    def replace(match):
+        quote, spec = match.group(1), match.group(2)
+        resolved = (source_path.parent / spec).resolve()
+        relative = os.path.relpath(resolved, dest_dir).replace(os.sep, "/")
+        if not relative.startswith("."):
+            relative = "./" + relative
+        return quote + relative + quote
+    return RELATIVE_SPECIFIER.sub(replace, text)
+
+
+def companion_ops(directory, destination):
+    manifest = directory / "resource"
+    if not manifest.is_file():
+        return []
+    ops = []
+    lines = decode(read_bytes(manifest, str(manifest)), str(manifest)).splitlines()
+    for number, raw in enumerate(lines, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            error(EXIT_FAIL_CLOSED, "recurso invalido em %s linha %d" % (manifest, number),
+                  "use '<origem-relativa-ao-repo> <nome-do-arquivo-no-alvo>'")
+        src_rel, name = parts
+        if name.startswith(".") or "/" in name or "\\" in name:
+            error(EXIT_FAIL_CLOSED, "nome de recurso invalido em %s: %s" % (manifest, name),
+                  "use um nome de arquivo simples, sem barras ou ponto inicial")
+        source = ROOT / src_rel
+        if not source.is_file() or not source.resolve().is_relative_to(ROOT):
+            error(EXIT_FAIL_CLOSED, "recurso ausente/fora do checkout: %s" % src_rel,
+                  "adicione %s dentro da raiz do repo" % source)
+        rewritten = rewrite_relative_specifiers(decode(read_bytes(source, src_rel), src_rel),
+                                                source, destination.parent)
+        # Um specifier relativo pode conter o nome do checkout depois de ../;
+        # o que e proibido e um specifier ABSOLUTO (entre aspas) apontando
+        # para ele. Qualquer caminho absoluto do checkout falha fechado.
+        for quoted in re.findall(r'["\']((?:file://)?/[^"\']+)["\']', rewritten):
+            quoted = quoted[len("file://"):] if quoted.startswith("file://") else quoted
+            if str(ROOT) in quoted:
+                error(EXIT_FAIL_CLOSED, "recurso %s contem caminho absoluto do checkout" % src_rel,
+                      "remova o caminho absoluto da fonte antes de sincronizar")
+        ops.append(("recurso %s" % name, destination.parent / name,
+                    rewritten.encode("utf-8"), "copiar/reescrever"))
+    return ops
+
+
+def mode_of(path):
+    return stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
+
+
+try:
+    if SCOPE not in ("user", "project"):
+        error(EXIT_USAGE, "escopo invalido: %s" % SCOPE, "use --scope user ou --scope project")
+    canonical = canonical_ids()
+    if TOOL not in canonical:
+        error(EXIT_USAGE, "tool desconhecido: %s" % TOOL, "use um id de tools.json: %s"
+              % " ".join(canonical))
+    for path, label in ((RULE, "regra"), (CLI, "CLI"), (INDEX, "indice")):
+        if not path.is_file():
+            error(EXIT_USAGE, "artefato do repo ausente: %s" % path.relative_to(ROOT),
+                  "execute convert.sh e as tasks A.1/A.2/B.2 antes desta instalacao")
+    rule_bytes = read_bytes(RULE, "regra", EXIT_USAGE)
+    if not rule_bytes.endswith(b"\n"):
+        error(EXIT_USAGE, "a regra nao termina com newline",
+              "acrescente o newline final ao template: %s" % RULE)
+    rule_block = RULE_BEGIN + "\n" + decode(rule_bytes, str(RULE)) + RULE_END + "\n"
+
+    table = load_adapters()
+    discovered = discover_adapters(table)
+    ops = []
+
+    # Regra e import: somente a convencao pertencente ao par (tool, escopo).
+    if SCOPE == "user" and TOOL in RULE_TARGETS:
+        target = HOME / RULE_TARGETS[TOOL]
+        data, action = splice_text(target.read_bytes() if target.exists() else b"",
+                                   rule_block, RULE_BEGIN, RULE_END, str(target), "md")
+        ops.append(("regra %s" % TOOL, target, data, action))
+    if SCOPE == "user" and TOOL == "claude-code":
+        target = HOME / IMPORT_TARGET
+        data, action = append_line(target.read_bytes() if target.exists() else b"",
+                                   IMPORT_LINE, str(target))
+        if action != "inalterado":
+            ops.append(("import Claude", target, data, action))
+
+    adapter_scope = "repo" if SCOPE == "project" else "user"
+    selected = [item for item in discovered if item["entry"]["id"] == TOOL]
+    if not selected and not any(entry["id"] == TOOL and entry["escopo"] == adapter_scope
+                                for entry in table):
+        print("PENDENTE\tadapter %s sem registro local; artefato nao criado neste checkout" % TOOL)
+    for item in selected:
+        entry, directory = item["entry"], item["directory"]
+        destination, begin, end = item["destination"], item["begin"], item["end"]
+        if entry["escopo"] != adapter_scope:
+            print("PENDENTE\tadapter %s: alvo no escopo %s; nada escrito no escopo %s"
+                  % (TOOL, entry["escopo"], SCOPE))
+            continue
+        existing = destination.read_bytes() if destination.exists() else b""
+        style = style_for(destination)
+        if style == "json":
+            data, action = merge_json(existing, item["block"], str(destination))
+        else:
+            data, action = splice_text(existing, item["block"], begin, end,
+                                       str(destination), style)
+        ops.append(("adapter %s (%s via %s)" % (TOOL, entry["modo"],
+                    directory.relative_to(ROOT).as_posix()), destination, data, action))
+        ops.extend(companion_ops(directory, destination))
+
+    changed = [op for op in ops
+               if not (op[1].exists() and op[1].read_bytes() == op[2])]
+    for label, target, data, action in changed:
+        print("PLAN\t%s\t%s\t%s" % (label, target, action))
+    if not SYNC:
+        print("RESUMO\t%d operacoes planejadas, 0 escritas" % len(changed))
+        sys.exit(0)
+
+    print("RESUMO\taplicando %d operacoes" % len(changed))
+    for label, target, data, action in changed:
+        tmp = None
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".neogo-lookup.", dir=str(target.parent))
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
+            os.chmod(tmp, mode_of(target))
+            os.replace(tmp, target)
+        except OSError as exc:
+            if tmp and os.path.exists(tmp):
+                os.unlink(tmp)
+            error(EXIT_IO, "nao foi possivel gravar %s (%s)" % (target, exc.strerror or exc),
+                  "verifique permissao de escrita em %s" % target.parent)
+        print("APPLY\t%s\t%s\t%s" % (label, target, action))
+except Fail as exc:
+    print("ERRO [%d]: %s" % (exc.code, exc.message), file=sys.stderr)
+    print("  Correcao: %s" % exc.fix, file=sys.stderr)
+    sys.exit(exc.code)
+except OSError as exc:
+    print("ERRO [%d]: falha de E/S (%s)" % (EXIT_IO, exc), file=sys.stderr)
+    print("  Correcao: verifique permissoes e caminhos envolvidos.", file=sys.stderr)
+    sys.exit(EXIT_IO)
+PY
+)" || return 1
+  while IFS=$'\t' read -r kind label target action; do
+    case "$kind" in
+      PLAN)
+        if [[ "$apply" == 0 ]]; then
+          printf '      -> %s  (%s; %s)\n' "$target" "$label" "$action"
+        fi
+        ;;
+      APPLY)   ok "Maestro: $label -> $target ($action)" ;;
+      PENDENTE) dim "  $label" ;;
+      RESUMO)  dim "  $label" ;;
+    esac
+  done <<< "$out"
+}
+
 install_tool() {
-  ensure_converted "$1"
-  case "$1" in
+  local tool="$1" scope="${2:-$SCOPE}"
+  # installers below read $SCOPE through tool_targets(); keep it aligned with
+  # the resolved pair passed by the caller (workers pass it explicitly too).
+  SCOPE="$scope"
+  ensure_converted "$tool"
+  case "$tool" in
     claude-code) install_claude_code ;;
     copilot)     install_copilot     ;;
     antigravity) install_antigravity ;;
@@ -1826,6 +2402,9 @@ install_tool() {
     hermes)      install_hermes      ;;
     vibe)        install_vibe        ;;
   esac
+  # The rule/adapter/companion sync is part of THIS tool install — no second
+  # installer, no new flags. (tool, scope) are already resolved by the caller.
+  maestro_sync "$tool" "$scope" 1
 }
 
 # ---------------------------------------------------------------------------
@@ -1995,6 +2574,7 @@ main() {
     for _t in "${SELECTED_TOOLS[@]}"; do
       printf '    - %s\n' "$_t"
       tool_plan_operations "$_t" "$SCOPE"
+      maestro_sync "$_t" "$SCOPE" 0 || exit 1
       _cap="$(tool_cap "$_t")"
       [[ "$_cap" -gt 0 && "$agents" -gt "$_cap" ]] && \
         warn "$_t before $OPENCODE_QUIET_CAP_VERSION can silently skip ~$(( agents - _cap )) of $agents (anomalyco/opencode#27988)"
@@ -2007,7 +2587,7 @@ main() {
   if [[ -n "${AGENCY_INSTALL_WORKER:-}" ]]; then
     local t
     for t in "${SELECTED_TOOLS[@]}"; do
-      install_tool "$t"
+      install_tool "$t" "$SCOPE"
     done
     return 0
   fi
@@ -2047,7 +2627,7 @@ main() {
       progress_bar "$i" "$n_selected"
       printf "\n"
       printf "  ${C_DIM}[%s/%s]${C_RESET} %s\n" "$i" "$n_selected" "$t"
-      install_tool "$t"
+      install_tool "$t" "$SCOPE"
       (( installed++ )) || true
     done
   fi
