@@ -763,7 +763,7 @@ def convention_installed(tool: str, path: Path) -> bool:
     if (tool, "user") in INSTALLED_SCOPES or has_rule_block(path):
         return True
     # Bloco removido/divergente ainda e evidencia se o marcador sobreviveu.
-    if path.is_file() and RULE_BEGIN in (read(path) or b""):
+    if path.is_file() and RULE_BEGIN in (read(path) or b"").decode("utf-8", "replace"):
         return True
     return False
 
