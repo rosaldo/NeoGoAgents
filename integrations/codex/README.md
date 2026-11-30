@@ -16,11 +16,14 @@ fields: `name`, `description`, and `developer_instructions`.
 # Generate integration files (required on fresh clone)
 ./scripts/convert.sh --tool codex
 
-# Install agents
-./scripts/install.sh --tool codex
+# Install agents (Codex supports both user and project scopes)
+./scripts/install.sh --tool codex --scope user
+# Project copy: ./scripts/install.sh --tool codex --scope project
 ```
 
-This copies generated agent files to `~/.codex/agents/`.
+With the default `user` scope this copies generated agent files to
+`~/.codex/agents/`; `--scope project` writes to `.codex/agents/` in the current
+project.
 
 ## Generated Format
 
@@ -56,7 +59,7 @@ After modifying source agents:
 
 ```bash
 ./scripts/convert.sh --tool codex
-./scripts/install.sh --tool codex
+./scripts/install.sh --tool codex --scope user
 ```
 
 ## Troubleshooting

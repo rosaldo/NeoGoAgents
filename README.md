@@ -53,8 +53,8 @@ Prefer the command line? The script-based options below install the same agents.
 **Prerequisites:** a checkout of this repo (`git clone https://github.com/rosaldo/NeoGoAgents.git && cd NeoGoAgents`), Bash 3.2+ (Git Bash/WSL on Windows), and the target tool installed. For the optional Go engine, Go 1.25+ (`quant-engine/go.mod`).
 
 ```bash
-# Install all agents to your Claude Code directory
-./scripts/install.sh --tool claude-code
+# Install all agents to your Claude Code directory (default user scope)
+./scripts/install.sh --tool claude-code --scope user
 
 # Or manually copy a category if you only want one division
 cp engineering/*.md ~/.claude/agents/
@@ -89,36 +89,50 @@ Browse the agents below and copy/adapt the ones you need!
 # Step 1 -- generate integration files for all supported tools
 ./scripts/convert.sh
 
-# Step 2 -- install interactively (auto-detects what you have installed)
+# Step 2 -- install interactively (default user scope; 13 tools)
 ./scripts/install.sh
 
-# Or target a specific tool directly
-./scripts/install.sh --tool antigravity
-./scripts/install.sh --tool gemini-cli
-./scripts/install.sh --tool opencode
-./scripts/install.sh --tool copilot
-./scripts/install.sh --tool openclaw
-./scripts/install.sh --tool cursor
-./scripts/install.sh --tool aider
-./scripts/install.sh --tool windsurf
-./scripts/install.sh --tool kimi
-./scripts/install.sh --tool codex
-./scripts/install.sh --tool osaurus
-./scripts/install.sh --tool hermes
-./scripts/install.sh --tool vibe
+# Or target a specific tool directly, with an explicit scope
+./scripts/install.sh --tool antigravity --scope user
+./scripts/install.sh --tool gemini-cli --scope user
+./scripts/install.sh --tool opencode --scope project
+./scripts/install.sh --tool copilot --scope user
+./scripts/install.sh --tool openclaw --scope user
+./scripts/install.sh --tool cursor --scope project
+./scripts/install.sh --tool aider --scope project
+./scripts/install.sh --tool windsurf --scope project
+./scripts/install.sh --tool kimi --scope user
+./scripts/install.sh --tool codex --scope user
+./scripts/install.sh --tool osaurus --scope user
+./scripts/install.sh --tool hermes --scope user
+./scripts/install.sh --tool vibe --scope user
 ```
+
+**Scopes and tool classes:** `tools.json` is the source of truth. Only `user`
+and `project` are supported; the default is `user`. There are 9 `user+project`
+tools (`claude-code`, `codex`, `gemini-cli`, `copilot`, `qwen`, `opencode`,
+`antigravity`, `vibe`, `zcode`), 3 `project-only` tools (`cursor`, `aider`,
+`windsurf`), and 4 `user-only` tools (`osaurus`, `kimi`, `openclaw`, `hermes`).
+A bare `./scripts/install.sh` installs the 13 user-scope tools and skips the 3
+project-only tools. `./scripts/install.sh --scope project` installs the 12
+project-scope tools and skips the 4 user-only tools. `--tool <id>` installs only
+that tool; combine it with `--scope` to choose its destination. Tools outside
+the chosen scope are warned and skipped, not silently redirected. The Maestro
+lookup registration is part of the selected tool's install; use `--dry-run` to
+inspect the exact plan before any write.
 
 **Install only the teams you need** (not everyone wants every division):
 
 ```bash
 ./scripts/install.sh                                    # interactive wizard: pick tools + teams
-./scripts/install.sh --tool claude-code --division engineering,security
-./scripts/install.sh --tool cursor --agent frontend-developer,ui-designer
+./scripts/install.sh --scope project                    # 12 project-scope tools
+./scripts/install.sh --tool claude-code --scope user --division engineering,security
+./scripts/install.sh --tool cursor --scope project --agent frontend-developer,ui-designer
 ./scripts/install.sh --list teams                       # see every team + agent count
-./scripts/install.sh --tool opencode --division engineering --dry-run
+./scripts/install.sh --tool opencode --scope project --division engineering --dry-run
 ```
 
-> **OpenCode note:** Older OpenCode versions (before v2.2.7) could silently stop scanning agent files after a bad frontmatter file and leave the rest unregistered ([upstream bug](https://github.com/anomalyco/opencode/issues/27988), reported on v1.15.3); the famous "~119 agents" was that abort, not a hard cap. v2.2.7 began logging skipped files, v2.4.0 fixed frontmatter repair that skipped agents, and a direct check of v2.3.2 registered all 283 agents of this roster. The installer reads `opencode --version` and warns only for affected versions; if the version cannot be read, it keeps the warning as a conservative default. If an old V1 binary shadows V2 in your `PATH`, point it at the one you actually use, e.g. `OPENCODE_BIN=/usr/bin/opencode ./scripts/install.sh --tool opencode`. You can still narrow a selection with `--division`.
+> **OpenCode note:** Older OpenCode versions (before v2.2.7) could silently stop scanning agent files after a bad frontmatter file and leave the rest unregistered ([upstream bug](https://github.com/anomalyco/opencode/issues/27988), reported on v1.15.3); the famous "~119 agents" was that abort, not a hard cap. v2.2.7 began logging skipped files, v2.4.0 fixed frontmatter repair that skipped agents, and a direct check of v2.3.2 registered all 283 agents of this roster. The installer reads `opencode --version` and warns only for affected versions; if the version cannot be read, it keeps the warning as a conservative default. If an old V1 binary shadows V2 in your `PATH`, point it at the one you actually use, e.g. `OPENCODE_BIN=/usr/bin/opencode ./scripts/install.sh --tool opencode --scope user`. You can still narrow a selection with `--division`.
 
 See the [Multi-Tool Integrations](#-multi-tool-integrations) section below for full details.
 
@@ -783,13 +797,16 @@ For the v2 runtime story, see the [integrations guide](integrations/README.md): 
 # Faster (parallel, output order may vary): ./scripts/convert.sh --parallel
 ```
 
-**Step 2 -- Install (interactive, auto-detects your tools):**
+**Step 2 -- Install (interactive by default in a terminal):**
 ```bash
 ./scripts/install.sh
 # Faster (parallel, output order may vary): ./scripts/install.sh --no-interactive --parallel
 ```
 
-The installer scans your system for installed tools, shows a checkbox UI, and lets you pick exactly what to install:
+With no flags the installer uses `tools.json` and the default `user` scope (13
+tools). Use `--scope project` for the 12 project-scope tools, or `--tool <id>
+--scope <user|project>` for one tool. Detection is a wizard convenience, not a
+gate. The wizard shows a checkbox UI and lets you pick exactly what to install:
 
 ```
   +------------------------------------------------+
@@ -820,20 +837,21 @@ The installer scans your system for installed tools, shows a checkbox UI, and le
 
 **Or install a specific tool directly:**
 ```bash
-./scripts/install.sh --tool cursor
-./scripts/install.sh --tool opencode
-./scripts/install.sh --tool openclaw
-./scripts/install.sh --tool antigravity
-./scripts/install.sh --tool codex
-./scripts/install.sh --tool osaurus
-./scripts/install.sh --tool hermes
-./scripts/install.sh --tool vibe
-./scripts/install.sh --tool zcode
+./scripts/install.sh --tool cursor --scope project
+./scripts/install.sh --tool opencode --scope project
+./scripts/install.sh --tool openclaw --scope user
+./scripts/install.sh --tool antigravity --scope user
+./scripts/install.sh --tool codex --scope user
+./scripts/install.sh --tool osaurus --scope user
+./scripts/install.sh --tool hermes --scope user
+./scripts/install.sh --tool vibe --scope user
+./scripts/install.sh --tool zcode --scope user
 ```
 
 **Non-interactive (CI/scripts):**
 ```bash
-./scripts/install.sh --no-interactive --tool all
+./scripts/install.sh --no-interactive --tool all             # default user scope
+./scripts/install.sh --no-interactive --tool all --scope project
 ```
 
 **Faster runs (parallel)** — On multi-core machines, use `--parallel` so each tool is processed in parallel. Output order across tools is non-deterministic. Works with both interactive and non-interactive install: e.g. `./scripts/install.sh --interactive --parallel` (pick tools, then install in parallel) or `./scripts/install.sh --no-interactive --parallel`. Job count defaults to `nproc` (Linux), `sysctl -n hw.ncpu` (macOS), or 4; override with `--jobs N`.
@@ -841,7 +859,7 @@ The installer scans your system for installed tools, shows a checkbox UI, and le
 ```bash
 ./scripts/convert.sh --parallel                    # convert all tools in parallel
 ./scripts/convert.sh --parallel --jobs 8           # cap parallel jobs
-./scripts/install.sh --no-interactive --parallel   # install all detected tools in parallel
+./scripts/install.sh --no-interactive --parallel   # all user-scope tools, in parallel
 ./scripts/install.sh --interactive --parallel      # pick tools, then install in parallel
 ./scripts/install.sh --no-interactive --parallel --jobs 4
 ```
@@ -853,10 +871,10 @@ The installer scans your system for installed tools, shows a checkbox UI, and le
 <details>
 <summary><strong>Claude Code</strong></summary>
 
-Agents are copied directly from the repo into `~/.claude/agents/` -- no conversion needed.
+Agents are copied directly from the repo into `~/.claude/agents/` -- no conversion needed. This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool claude-code
+./scripts/install.sh --tool claude-code --scope user
 ```
 
 Then activate in Claude Code:
@@ -870,10 +888,10 @@ See [integrations/claude-code/README.md](integrations/claude-code/README.md) for
 <details>
 <summary><strong>GitHub Copilot</strong></summary>
 
-Agents are copied directly from the repo into `~/.github/agents/` and `~/.copilot/agents/` -- no conversion needed.
+Agents are copied directly from the repo into `~/.github/agents/` and `~/.copilot/agents/` -- no conversion needed. This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool copilot
+./scripts/install.sh --tool copilot --scope user
 ```
 
 Then activate in GitHub Copilot:
@@ -887,10 +905,10 @@ See [integrations/github-copilot/README.md](integrations/github-copilot/README.m
 <details>
 <summary><strong>Antigravity (Gemini)</strong></summary>
 
-Each agent becomes a skill in `~/.gemini/config/skills/agency-<slug>/`.
+Each agent becomes a skill in `~/.gemini/config/skills/agency-<slug>/` in the default `user` scope. This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool antigravity
+./scripts/install.sh --tool antigravity --scope user
 ```
 
 Activate in Gemini with Antigravity:
@@ -909,7 +927,7 @@ On a fresh clone, generate the Gemini agent files before running the installer.
 
 ```bash
 ./scripts/convert.sh --tool gemini-cli
-./scripts/install.sh --tool gemini-cli
+./scripts/install.sh --tool gemini-cli --scope user
 ```
 
 See [integrations/gemini-cli/README.md](integrations/gemini-cli/README.md) for details.
@@ -918,17 +936,18 @@ See [integrations/gemini-cli/README.md](integrations/gemini-cli/README.md) for d
 <details>
 <summary><strong>OpenCode</strong></summary>
 
-Agents are placed in `.opencode/agents/` in your project root (project-scoped).
+OpenCode supports both scopes: `--scope project` writes to `.opencode/agents/`
+in your project root; the default `--scope user` writes to
+`~/.config/opencode/agents/`.
 
 ```bash
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool opencode
+/path/to/agency-agents/scripts/install.sh --tool opencode --scope project
 ```
 
-Or install globally:
+Or install for your user:
 ```bash
-mkdir -p ~/.config/opencode/agents
-cp integrations/opencode/agents/*.md ~/.config/opencode/agents/
+/path/to/agency-agents/scripts/install.sh --tool opencode --scope user
 ```
 
 Activate in OpenCode:
@@ -946,7 +965,7 @@ Each agent becomes a `.mdc` rule file in `.cursor/rules/` of your project.
 
 ```bash
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool cursor
+/path/to/agency-agents/scripts/install.sh --tool cursor --scope project
 ```
 
 Rules are auto-applied when Cursor detects them in the project. Reference them explicitly:
@@ -964,7 +983,7 @@ All agents are compiled into a single `CONVENTIONS.md` file that Aider reads aut
 
 ```bash
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool aider
+/path/to/agency-agents/scripts/install.sh --tool aider --scope project
 ```
 
 Then reference agents in your Aider session:
@@ -982,7 +1001,7 @@ All agents are compiled into `.windsurfrules` in your project root.
 
 ```bash
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool windsurf
+/path/to/agency-agents/scripts/install.sh --tool windsurf --scope project
 ```
 
 Reference agents in Windsurf's Cascade:
@@ -1000,7 +1019,7 @@ Each agent becomes a workspace with `SOUL.md`, `AGENTS.md`, and `IDENTITY.md` in
 
 ```bash
 ./scripts/convert.sh --tool openclaw
-./scripts/install.sh --tool openclaw
+./scripts/install.sh --tool openclaw --scope user
 ```
 
 If the `openclaw` CLI is available, the installer registers each workspace automatically.
@@ -1013,13 +1032,16 @@ See [integrations/openclaw/README.md](integrations/openclaw/README.md) for detai
 <details>
 <summary><strong>Qwen Code</strong></summary>
 
-SubAgents are installed to `.qwen/agents/` in your project root (project-scoped).
+Qwen Code supports both scopes: `--scope project` writes to `.qwen/agents/` in
+your project root; the default `--scope user` writes to `~/.qwen/agents/`.
 
 ```bash
-# Convert and install (run from your project root)
-cd /your/project
+# Convert (required on a fresh clone)
 ./scripts/convert.sh --tool qwen
-./scripts/install.sh --tool qwen
+
+# Install in the chosen scope
+./scripts/install.sh --tool qwen --scope user
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scope project
 ```
 
 **Usage in Qwen Code:**
@@ -1037,9 +1059,9 @@ cd /your/project
 Agents are converted to Kimi Code CLI format (YAML + system prompt) and installed to `~/.config/kimi/agents/`.
 
 ```bash
-# Convert and install
+# Convert and install (user-only tool)
 ./scripts/convert.sh --tool kimi
-./scripts/install.sh --tool kimi
+./scripts/install.sh --tool kimi --scope user
 ```
 
 **Usage with Kimi Code:**
@@ -1064,7 +1086,7 @@ Each agent is converted into a Codex custom agent TOML file and installed to `~/
 
 ```bash
 ./scripts/convert.sh --tool codex
-./scripts/install.sh --tool codex
+./scripts/install.sh --tool codex --scope user
 ```
 
 Then reference the custom agent by name in Codex:

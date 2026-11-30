@@ -19,7 +19,7 @@ ignorado porque nenhuma escolha é aceita antes do lookup. Nenhum slug, nome,
 descrição, ferramenta de agente ou lista é duplicado aqui: tudo vem do CLI e do
 índice `catalog/agents.index.json`. A regra portátil em
 `templates/maestro-agent-lookup.rule.md` continua sendo a única fonte de
-comportamento; ela é sincronizada pelo instalador B.3, não reescrita neste adapter.
+comportamento; ela é sincronizada pelo `install.sh`, não reescrita neste adapter.
 
 ## Fail closed
 
@@ -41,8 +41,8 @@ máquina-legível; detalhes de erro não vazam stack trace.
 | `intercept.mjs` | Orquestração injetável + leitura/escrita de streams (stdin/stdout) |
 | `decide.mjs` | Funções puras: decisão, extração da consulta, argv, validação, allow/deny |
 | `decide.test.mjs` | Testes com streams falsos, runner falso e uma execução real do CLI |
-| `registration.test.mjs` | Contrato de registro do instalador B.3, sem instalar |
-| `registration.block` | Fragmento JSON marcado que B.3 registra no alvo |
+| `registration.test.mjs` | Contrato de registro do `install.sh`, sem instalar |
+| `registration.block` | Fragmento JSON marcado que o `install.sh` registra no alvo |
 | `target` | Caminho do alvo relativo a `$HOME` |
 
 ## Registro (metadados apenas; instalação NÃO executada)
@@ -52,9 +52,9 @@ máquina-legível; detalhes de erro não vazam stack trace.
 `registration.block`: marcadores `"BEGIN neogo-claude-maestro-lookup": ""` e
 `,"END neogo-claude-maestro-lookup": ""` envolvendo a chave `hooks` com o
 `PreToolUse`. O código permanece no repo; o bloco contém somente config.
-O bloco é um **fragmento** de membro de objeto JSON. O instalador B.3 faz
+O bloco é um **fragmento** de membro de objeto JSON. O `install.sh` faz
 **merge estrutural** em JSON válido, preservando `BEGIN`/`END` como strings na
-entry `neogo` (1/1 por alvo, órfãos removidos, pela rotina de merge do instalador B.3).
+entry `neogo` (1/1 por alvo, órfãos removidos, pela rotina de merge do instalador).
 Isso foi validado no QA da 4ª tentativa de C.2, sem tocar globais reais nessa validação.
 
 **Honestidade sobre os matchers:** os nomes `Agent` e `Task` vêm da superfície
@@ -74,5 +74,5 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"
 ```
 
 O gate B.4 (executado separadamente) reconhece o adapter quando imprime
-`adapter claude: artefatos presentes, ponteiros conferidos`. O instalador B.3
+`adapter claude: artefatos presentes, ponteiros conferidos`. O `install.sh`
 foi executado apenas em DRY-RUN; nenhum arquivo em `$HOME` foi escrito.

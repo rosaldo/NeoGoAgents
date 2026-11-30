@@ -27,7 +27,7 @@ modelo, nem sugestão inventada. `matches: []` é tratado como "zero delegação
 | `intercept.mjs` | Orquestração do `execute.before` com runner injetado |
 | `decide.mjs` | Funções puras: detecção de intenção, extração da consulta, argv, validação do resultado, composição do prompt, injeção da regra |
 | `decide.test.mjs` | Testes com runner falso, sem carregar o plugin no OpenCode |
-| `registration.block` | Bloco marcado que o instalador B.3 copia para o alvo |
+| `registration.block` | Bloco marcado que o `install.sh` registra no alvo da tool/escopo selecionada |
 | `target` | Caminho do alvo relativo a `$HOME` |
 
 Nenhuma lista de agentes, slug, descrição ou ferramenta é duplicada neste
@@ -50,7 +50,7 @@ sem depender do diretório de trabalho.
 ```bash
 cd NeoGoAgents
 node --test hooks/opencode/decide.test.mjs hooks/opencode/registration.test.mjs
-# instalador B.3 em modo DRY-RUN: nenhuma escrita
+# install.sh em modo DRY-RUN: nenhuma escrita
 ```
 
 O plugin não foi carregado em OpenCode real nesta task; o teste cobre decisão

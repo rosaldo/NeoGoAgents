@@ -10,7 +10,8 @@
 > **✅ Do this instead:**
 >
 > ```bash
-> /path/to/agency-agents/scripts/install.sh --tool opencode
+> # Project scope (or use --scope user for ~/.config/opencode/agents/)
+> /path/to/agency-agents/scripts/install.sh --tool opencode --scope project
 > ```
 >
 > The source files use named colors and a `tools` field that OpenCode rejects.
@@ -25,13 +26,20 @@ picker, while the others are invoked on-demand via `@agent-name`.
 
 ## Install
 
+`opencode` is a `user+project` tool in `tools.json`. Choose the destination
+explicitly with `--scope`; the default is `user`.
+
 ```bash
-# Run from your project root
+# Project scope: run from your project root
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool opencode
+/path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+
+# User scope: ~/.config/opencode/agents/
+/path/to/agency-agents/scripts/install.sh --tool opencode --scope user
 ```
 
-This creates `.opencode/agents/<slug>.md` files in your project directory.
+With `--scope project` this creates `.opencode/agents/<slug>.md` files in your
+project directory.
 
 ## Activate an Agent
 
@@ -66,16 +74,19 @@ Maestro's generated file uses `name: maestro` with `mode: primary` instead of th
 - **mode: primary** — Maestro only (from `opencode_mode: primary` in `specialized/agents-orchestrator.md`), shown in the primary agent picker
 - **color** — hex code (named colors from source files are converted automatically)
 
-## Project vs Global
+## Project vs User
 
-Agents in `.opencode/agents/` are **project-scoped**. To make them available
-globally across all projects, first generate the agent files, then install
-with `--path`:
+Agents in `.opencode/agents/` are project-scoped; agents in
+`~/.config/opencode/agents/` are user-wide.
 
 ```bash
 ./scripts/convert.sh --tool opencode
-./scripts/install.sh --tool opencode --path ~/.config/opencode/agents
+./scripts/install.sh --tool opencode --scope project
+./scripts/install.sh --tool opencode --scope user
 ```
+
+`--path` remains available as a shared-destination override that wins over
+scope defaults and per-tool env vars.
 
 ## Regenerate
 

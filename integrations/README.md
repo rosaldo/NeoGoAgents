@@ -24,10 +24,11 @@ supported agentic coding tools.
 
 ## Default Locations per Harness
 
-Paths are relative to the user's home (user scope) or the project root (project
-scope). `install.sh --tool <id>` writes to these locations; none of them is
-mandatory, and each harness reads its own standard location. `tools.json` is the
-source of truth for the ids and formats below.
+Paths are relative to the user's home (`--scope user`) or the current project
+root (`--scope project`). `install.sh --tool <id> --scope <user|project>` writes
+to these locations; none of them is mandatory, and each harness reads its own
+standard location. `tools.json` is the source of truth for the ids, formats and
+scope eligibility below. Only `user` and `project` are supported in this release.
 
 | tools.json id | Format | User scope | Project scope |
 |---|---|---|---|
@@ -47,6 +48,32 @@ source of truth for the ids and formats below.
 | `hermes` | `hermes-router-plugin` | `.hermes/plugins/agency-agents-router` | — |
 | `vibe` | `vibe-toml` | `.vibe/agents/{slug}.toml`, `.vibe/prompts/{slug}.md` | `.vibe/agents/{slug}.toml`, `.vibe/prompts/{slug}.md` |
 | `zcode` | `zcode-md` | `.zcode/agents/{slug}.md` | `.zcode/agents/{slug}.md` |
+
+### Tool classes and scope
+
+`tools.json` declares `scope.user` and `scope.project` for each id. That yields
+three classes; the installer uses the catalog, not tool detection, to pick what
+to install.
+
+| Class | Count | IDs | Default `user` | `--scope project` |
+|---|---:|---|---|---|
+| `user+project` | 9 | `claude-code`, `codex`, `gemini-cli`, `copilot`, `qwen`, `opencode`, `antigravity`, `vibe`, `zcode` | installed to the user paths above | installed to the project paths above |
+| `project-only` | 3 | `cursor`, `aider`, `windsurf` | skipped with a warning | installed |
+| `user-only` | 4 | `osaurus`, `kimi`, `openclaw`, `hermes` | installed | skipped with a warning |
+
+- A bare `./scripts/install.sh` means `--scope user`: 13 tools (9 `user+project`
+  plus 4 `user-only`); the 3 `project-only` tools are not installed.
+- `./scripts/install.sh --scope project` installs 12 tools (9 `user+project`
+  plus 3 `project-only`); the 4 `user-only` tools are not installed.
+- `--tool <id>` installs only that tool. Combine it with `--scope` to choose the
+  destination: `--tool opencode --scope user` and `--tool opencode --scope project`
+  write to different paths. A tool that cannot write in the chosen scope is
+  warned and skipped, never silently redirected.
+- `--dry-run` prints the exact destinations and Maestro registration plan before
+  any write; `--path` overrides the shared destination and wins over per-tool env vars.
+- In adapter contracts, a `repo:` target is a project-scope destination and a
+  `~/...` target is a user-scope destination. The installer and the read-only
+  gate (`scripts/check-agent-lookup.sh`) validate the same target table.
 
 ### OpenCode: three different roles
 
@@ -76,37 +103,37 @@ them as per-agent files. They are registered separately so the stack has one own
 ## Quick Install
 
 ```bash
-# Install for all detected tools automatically
+# Default: all 13 user-scope tools (9 user+project + 4 user-only)
 ./scripts/install.sh
+./scripts/install.sh --scope user --dry-run   # exact destinations, no writes
 
-# Install a specific home-scoped tool
-./scripts/install.sh --tool antigravity
-./scripts/install.sh --tool copilot
-./scripts/install.sh --tool openclaw
-./scripts/install.sh --tool claude-code
-./scripts/install.sh --tool codex
-./scripts/install.sh --tool osaurus
-./scripts/install.sh --tool hermes
+# Project scope: all 12 project-scope tools (9 user+project + 3 project-only)
+cd /your/project
+./scripts/install.sh --scope project
+
+# One tool at a time, with an explicit scope
+./path/to/agency-agents/scripts/install.sh --tool claude-code --scope user
+./path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+./scripts/install.sh --tool cursor --scope project
 
 # Gemini CLI needs generated integration files on a fresh clone
 ./scripts/convert.sh --tool gemini-cli
-./scripts/install.sh --tool gemini-cli
+./scripts/install.sh --tool gemini-cli --scope user
 
 # Qwen Code also needs generated SubAgent files on a fresh clone
 ./scripts/convert.sh --tool qwen
-./scripts/install.sh --tool qwen
+./scripts/install.sh --tool qwen --scope project
 ```
+
+For `project-only` tools (`cursor`, `aider`, `windsurf`) run the installer from
+the target project root with `--scope project`. For `user-only` tools
+(`osaurus`, `kimi`, `openclaw`, `hermes`) use the default `user` scope.
 
 If you install OpenClaw and the gateway is already running, restart it after installation:
 
 ```bash
 openclaw gateway restart
 ```
-
-For project-scoped tools such as OpenCode, Cursor, Aider, Windsurf, and Qwen
-Code, run
-the installer from your target project root as shown in the tool-specific
-sections below.
 
 ## Regenerating Integration Files
 
@@ -118,75 +145,53 @@ If you add or modify agents, regenerate all integration files:
 
 ---
 
-## Maestro lookup: sincronização explícita (B.3)
+## Maestro lookup: registered by the selected tool
 
-Comando executado a partir da raiz de `NeoGoAgents/`:
+`scripts/install.sh` owns both agent files and the Maestro lookup registration.
+For each selected `(tool, scope)` it renders the rule, adapter and companion
+operations for that tool only; `--dry-run` prints the exact plan before any
+write. There is no second installer and no separate global sync step: a
+`--tool` install writes only inside the chosen scope (user destinations under
+`$HOME`, project destinations under the current project directory).
 
-```bash
-./scripts/install-maestro-lookup.sh                 # DRY-RUN: valida e imprime o plano, sem escrever
-./scripts/install-maestro-lookup.sh --sync-globals  # única ação de mutação; altera arquivos em $HOME e/ou alvos repo: declarados
-```
+Adapter discovery accepts `hooks/<id>/` and `integrations/<id>/` containing
+`target` + `registration.block`. Ambiguous ids or targets absent from the
+adapter table fail closed. The read-only gate (`scripts/check-agent-lookup.sh`)
+checks the same table and detects drift outside the selected `(tool, scope)`.
+Python, when needed, runs through `uvx python`.
 
-Sem `--sync-globals` o script é **read-only**: valida fontes, marcadores e adapters, imprime o plano e não cria nem modifica arquivo algum. `--sync-globals` é **explícito** e muta globais fora do repo e/ou alvos `repo:` declarados na tabela/adapters; não há auto-instalação, rede, servidor, processos em segundo plano ou instalação de dependências. Execução requer `uvx` (Python é invocado pelo instalador como `uvx python -`).
-
-### Contrato de segurança de escrita
-
-- **Sandbox obrigatória para escrita neste pipeline:** `--sync-globals` só escreve quando `HOME=<fake>` e `NEOGO_SANDBOX_HOME=<fake>` são passados **inline na mesma linha do comando**, com valores iguais. Divergência, ausência de `NEOGO_SANDBOX_HOME` em modo sandbox, ou `HOME` resolvendo para o HOME real do usuário sem flag explícita = **exit 3, zero escritas, stderr explícito** (fail closed). O guard cobre somente `$HOME`: alvos `repo:` resolvem dentro do checkout e **não são protegidos pelo guard de HOME** — em QA exigem cópia isolada do repo antes de qualquer sync de teste.
-- **Baseline:** hash SHA-256 + tamanho + modo + mtime (com precisão de nanosegundos) dos 7 globais e de `NeoGoAgents/.github/` são capturados **antes e depois** de cada rodada; o diff precisa ser zero, inclusive quando os bytes voltam ao original.
-- **Globais reais:** `NEOGO_ALLOW_REAL_HOME=1` é a única exceção técnica ao guard, com autorização explícita. **`NEOGO_ALLOW_REAL_HOME=1` nunca foi usado neste pipeline.** `--sync-globals` **nunca foi executado em globais reais neste pipeline**.
-- **`--check`/dry-run:** continuam podendo ler o estado real (somente leitura). O gate reporta FAIL se detectar marcador `neogo-agent-lookup-rule` em arquivo que o baseline não prevê.
-
-### O que `--sync-globals` toca
-
-- `~/.config/opencode/AGENTS.md`, `~/.codex/AGENTS.md` e `~/.claude/AGENTS.md`: insere ou substitui **somente** o conteúdo entre `<!-- BEGIN neogo-agent-lookup-rule -->` e `<!-- END neogo-agent-lookup-rule -->` com os bytes exatos de `templates/maestro-agent-lookup.rule.md`. Cria o arquivo se não existir; nunca apaga arquivos; preserva byte a byte todo conteúdo fora do bloco e as permissões do arquivo existente.
-- `~/.claude/CLAUDE.md`: acrescenta a linha exata `@AGENTS.md` apenas se ela estiver ausente; nada mais é alterado.
-- Arquivos declarados pelos adapters: cada `registration.block` de `hooks/<id>/` **ou** `integrations/<id>/` é mesclado entre os marcadores que ele mesmo define, no destino declarado (`~/...` ou `repo:...`). O código do adapter **não é copiado**: permanece no repo e é referenciado por caminho resolvido a partir do script (uma única fonte).
-
-A operação é idempotente (reexecutar não reescreve arquivos já idênticos) e reversível: remover os blocos marcados restaura o conteúdo anterior. Marcadores parciais ou duplicados, destino inseguro ou fonte ausente geram **fail closed** antes de qualquer escrita (código 3).
-
-**Limitações mantidas — não corrigidas (D.2):**
-
-- o gate **isolado** não detecta `END` de `registration.block` trocado se o alvo instalado não mudou; o **instalador** barra essa escrita;
-- com `HOME` real a varredura do gate consome ~1,5 GB de RSS e pode lançar `MemoryError` sob `ulimit -v 2097152`;
-- marcadores em `.yaml` são textuais, **sem validação semântica**;
-- matchers reais do Claude e honramento de `deny` em sessão real **não foram observados** (C.4 cobriu stdin/stdout simulado);
-- paridade de núcleo/regra existe; **paridade de enforcement não foi comprovada**.
-
-**Descoberta de adapters:** o instalador e o gate aceitam `hooks/<id>/` **e** `integrations/<id>/` contendo `target` + `registration.block`. Ambiguidade (mesmo `id` em mais de uma raiz, ou alvo duplicado/ausente na tabela `ADAPTERS`) é **fail closed**, sem escrita (`scripts/install-maestro-lookup.sh:525-526`, `scripts/check-agent-lookup.sh:320-334`).
-
-### Status final dos 16 adapters (E.14)
-
-A.1–C.4 e E.0–E.14 estão `[x]`; D.1/D.2 permanecem `[ ]` no QA. Os 16 adapters foram validados localmente em fixture, **sem `--sync-globals` em globais reais**.
+### Adapter coverage (16 ids)
 
 | Modo | IDs | Superfície evidenciada |
 |---|---|---|
 | `hook-capable` (8) | `claude-code`, `opencode`, `codex`, `hermes`, `openclaw`, `qwen`, `zcode`, `antigravity` | registro evidenciado; pre-tool comprovado apenas em `claude-code`/`opencode`; os demais não têm interceptação de escolha provada; `codex` cobre **apenas `SessionStart`** |
 | `instruction-driven` (8) | `copilot`, `gemini-cli`, `cursor`, `osaurus`, `aider`, `kimi`, `windsurf`, `vibe` | convenção fail-closed por regra, sem enforcement determinístico de runtime comprovado |
 
-`hook-capable` **não** significa paridade de enforcement. E.0 é a infraestrutura da tabela `ADAPTERS`; E.14 consolidou a evidência (gate PASS com 16 e FAIL nas 16 remoções).
+`hook-capable` **não** significa paridade de enforcement. Os 16 adapters foram
+validados em fixture; esta tabela descreve evidência de registro, não uma
+garantia de interceptação em runtime.
 
-### Pré-condição: C.1–C.3 (núcleo)
+### Known limitations (QA)
 
-A sincronização real **só é válida após as tasks C.1 (OpenCode), C.2 (Claude) e C.3 (Codex)**. Cada diretório `hooks/opencode/`, `hooks/claude/` e `hooks/codex/` deve conter ao menos um artefato e:
-
-- `registration.block` — primeira e última linhas são um par de marcadores único; todo o resto é o conteúdo a registrar;
-- `target` — exatamente uma linha com caminho relativo a `$HOME` (por exemplo `.claude/settings.json`) ou prefixo `repo:`; sem `..`.
-
-Até que existam, o script falha fechado com mensagem explícita, inclusive no dry-run. A pré-condição C.1–C.3 vale para o **núcleo**; E.1/E.2 e os demais adapters vivem em `integrations/<id>/`. Entradas ainda não implementadas são reportadas como `PENDENTE/NA` no gate; na tabela final as 16 estão presentes. A limitação do Codex permanece declarada: superfície confirmada `[[hooks.SessionStart]]`, sem paridade de `PreToolUse` comprovada (FR-7).
-
-**Estado final:** `--sync-globals` **nunca foi executado em globais reais neste pipeline** e `NEOGO_ALLOW_REAL_HOME=1` não foi usado. Duas violações de escopo de QA ficam registradas como incidências: globais reais gravados por re-sync indevido (conteúdo restaurado, **5 mtimes perderam a precisão sub-segundo**) e `NeoGoAgents/.github/agents/maestro-lookup.md` gravado no repo real e removido. Também houve estouro de ~22 GB no harness de E.6, encerrado e reescrito com limite de memória (ver ledger em `project-docs/neogoagents-maestro-discovery-pipeline.md`).
-
-Códigos de saída: `0` sucesso/dry-run, `2` uso inválido ou fonte ausente, `3` falha fechada, `4` erro de E/S.
+- Marcadores em `.yaml` são textuais, **sem validação semântica**; marcadores
+  parciais/duplicados falham fechado antes de qualquer escrita.
+- Matchers reais do Claude e honramento de `deny` em sessão real **não foram
+  observados** (C.4 cobriu stdin/stdout simulado).
+- Existe paridade de núcleo/regra; **paridade de enforcement não foi comprovada**.
+- Incidências históricas de QA (incluindo gravações indevidas já restauradas)
+  ficam registradas no ledger em
+  `project-docs/neogoagents-maestro-discovery-pipeline.md`.
 
 ---
 
 ## Claude Code
 
 The Agency was originally designed for Claude Code. Agents work natively
-without conversion.
+without conversion. This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool claude-code
+./scripts/install.sh --tool claude-code --scope user
+# Project copy: ./scripts/install.sh --tool claude-code --scope project
 ```
 
 Optional manual copy (not required): `cp -r <category>/*.md ~/.claude/agents/`.
@@ -199,9 +204,11 @@ See [claude-code/README.md](claude-code/README.md) for details.
 
 The Agency also works natively with GitHub Copilot. Agents can be copied
 directly into `~/.github/agents/` and `~/.copilot/agents/` without conversion.
+This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool copilot
+./scripts/install.sh --tool copilot --scope user
+# Project copy: ./scripts/install.sh --tool copilot --scope project
 ```
 
 See [github-copilot/README.md](github-copilot/README.md) for details.
@@ -210,11 +217,13 @@ See [github-copilot/README.md](github-copilot/README.md) for details.
 
 ## Antigravity
 
-Skills are installed to `~/.gemini/config/skills/`. Each agent becomes
-a separate skill prefixed with `agency-` to avoid naming conflicts.
+Skills are installed to `~/.gemini/config/skills/` in the default `user` scope.
+Each agent becomes a separate skill prefixed with `agency-` to avoid naming
+conflicts. This tool supports both scopes (`user+project`).
 
 ```bash
-./scripts/install.sh --tool antigravity
+./scripts/install.sh --tool antigravity --scope user
+# Project copy: ./scripts/install.sh --tool antigravity --scope project
 ```
 
 See [antigravity/README.md](antigravity/README.md) for details.
@@ -230,7 +239,8 @@ Because the agent files are generated artifacts, run
 
 ```bash
 ./scripts/convert.sh --tool gemini-cli
-./scripts/install.sh --tool gemini-cli
+./scripts/install.sh --tool gemini-cli --scope user
+# Project copy: ./scripts/install.sh --tool gemini-cli --scope project
 ```
 
 See [gemini-cli/README.md](gemini-cli/README.md) for details.
@@ -239,10 +249,13 @@ See [gemini-cli/README.md](gemini-cli/README.md) for details.
 
 ## OpenCode
 
-Each agent becomes a project-scoped `.md` file in `.opencode/agents/`.
+Each agent becomes a `.md` file. `user` scope writes to
+`~/.config/opencode/agents/`; `project` scope writes to `.opencode/agents/` in
+the current project. This tool supports both scopes (`user+project`).
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool opencode
+./scripts/install.sh --tool opencode --scope user
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool opencode --scope project
 ```
 
 See [opencode/README.md](opencode/README.md) for details.
@@ -263,8 +276,10 @@ Before installing, generate the OpenClaw workspaces:
 Then install them:
 
 ```bash
-./scripts/install.sh --tool openclaw
+./scripts/install.sh --tool openclaw --scope user
 ```
+
+OpenClaw is `user-only`; `--scope project` warns and skips it.
 
 See [openclaw/README.md](openclaw/README.md) for details.
 
@@ -276,8 +291,10 @@ Each agent becomes a `.mdc` rule file. Rules are project-scoped — run the
 installer from your project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool cursor
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool cursor --scope project
 ```
+
+Cursor is `project-only`; it is skipped by the default `user` scope.
 
 See [cursor/README.md](cursor/README.md) for details.
 
@@ -289,8 +306,10 @@ All agents are consolidated into a single `CONVENTIONS.md` file that Aider
 reads automatically when present in your project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool aider
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool aider --scope project
 ```
+
+Aider is `project-only`; it is skipped by the default `user` scope.
 
 See [aider/README.md](aider/README.md) for details.
 
@@ -302,8 +321,10 @@ All agents are consolidated into a single `.windsurfrules` file for your
 project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool windsurf
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool windsurf --scope project
 ```
+
+Windsurf is `project-only`; it is skipped by the default `user` scope.
 
 See [windsurf/README.md](windsurf/README.md) for details.
 
@@ -319,8 +340,10 @@ Because the Kimi agent files are generated from the source Markdown, run
 
 ```bash
 ./scripts/convert.sh --tool kimi
-./scripts/install.sh --tool kimi
+./scripts/install.sh --tool kimi --scope user
 ```
+
+Kimi is `user-only`; `--scope project` warns and skips it.
 
 ### Usage
 
@@ -344,7 +367,9 @@ See [kimi/README.md](kimi/README.md) for details.
 
 ## Qwen Code
 
-Each agent becomes a project-scoped `.md` SubAgent file in `.qwen/agents/`.
+Each agent becomes a `.md` SubAgent file: `user` scope writes to
+`~/.qwen/agents/`, `project` scope writes to `.qwen/agents/` in the current
+project. This tool supports both scopes (`user+project`).
 
 From a fresh clone, generate the Qwen files first:
 
@@ -352,10 +377,11 @@ From a fresh clone, generate the Qwen files first:
 ./scripts/convert.sh --tool qwen
 ```
 
-Then install them from your project root:
+Then install them in the chosen scope:
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen
+./scripts/install.sh --tool qwen --scope user
+cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scope project
 ```
 
 See [qwen/README.md](qwen/README.md) for details.
@@ -372,7 +398,8 @@ directly, run the converter before installing from a fresh clone:
 
 ```bash
 ./scripts/convert.sh --tool codex
-./scripts/install.sh --tool codex
+./scripts/install.sh --tool codex --scope user
+# Project copy: ./scripts/install.sh --tool codex --scope project
 ```
 
 See [codex/README.md](codex/README.md) for details.

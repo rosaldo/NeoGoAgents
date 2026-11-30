@@ -6,8 +6,9 @@ agents use the existing `.md` + YAML frontmatter format.
 ## Install
 
 ```bash
-# Copy all agents to your GitHub Copilot agents directories
-./scripts/install.sh --tool copilot
+# Copy all agents to your GitHub Copilot agents directories (default user scope)
+./scripts/install.sh --tool copilot --scope user
+# Project copy: ./scripts/install.sh --tool copilot --scope project
 
 # Or manually copy a category
 cp engineering/*.md ~/.github/agents/

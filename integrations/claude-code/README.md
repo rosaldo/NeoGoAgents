@@ -6,8 +6,9 @@ natively with the existing `.md` + YAML frontmatter format.
 ## Install
 
 ```bash
-# Copy all agents to your Claude Code agents directory
-./scripts/install.sh --tool claude-code
+# Copy all agents to your Claude Code agents directory (default user scope)
+./scripts/install.sh --tool claude-code --scope user
+# Project copy: ./scripts/install.sh --tool claude-code --scope project
 
 # Or manually copy a category
 cp engineering/*.md ~/.claude/agents/
@@ -15,7 +16,7 @@ cp engineering/*.md ~/.claude/agents/
 
 ## Status Line
 
-`install.sh --tool claude-code` also drops `statusline.sh` into `~/.claude/` and
+`install.sh --tool claude-code --scope user` also drops `statusline.sh` into `~/.claude/` and
 wires it into `settings.json` (only if no `statusLine` is set yet). It shows:
 
 ```

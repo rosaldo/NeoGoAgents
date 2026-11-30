@@ -37,8 +37,9 @@ seus quatro bullets são copiados literalmente do template B.2.
 Os marcadores únicos de primeira/última linha delimitam o bloco. O instalador
 genérico descobre `hooks/codex/`, valida `registration.block` + `target`, trata
 o sujeito `.toml` como texto com marcadores e substitui somente o bloco entre
-marcadores. Marcador parcial/duplicado = fail-closed. `--sync-globals` não foi
-executado contra o HOME real nesta task; `~/.codex` permanece intacto.
+marcadores. Marcador parcial/duplicado = fail-closed. O registro é feito pelo
+`scripts/install.sh --tool codex --scope user` (ou `--scope project`); a
+validação foi feita em fixture, sem gravar o HOME real.
 
 ## Validação sem harness real
 
@@ -51,8 +52,9 @@ data = tomllib.loads(Path("hooks/codex/config.example.toml").read_text(encoding=
 assert len(data["hooks"]["SessionStart"]) == 1
 print("TOML OK")
 PY
-# gate B.4 e instalador B.3: verificar scripts/check-agent-lookup e
-# scripts/install-maestro-lookup com HOME/NEOGO_CHECK_HOME falsos em /tmp/opencode/
+# gate e instalador atuais, com HOME falso em /tmp/opencode/:
+# scripts/check-agent-lookup.sh
+# scripts/install.sh --tool codex --scope user --dry-run
 ```
 
 O teste de idempotência usa `HOME` falso em `/tmp/opencode/`; nenhum arquivo

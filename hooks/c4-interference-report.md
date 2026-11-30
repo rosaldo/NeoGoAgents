@@ -68,5 +68,5 @@ Instrumentação: shim `uvx` em `/tmp/opencode/maestro-hook-dev/c4-shim/uvx` reg
 
 - Matchers reais do Claude e o honramento de `permissionDecision: deny` não foram observados em sessão real; `Agent|Task` segue como declaração de spec.
 - Codex: ausência de hook pre-tool é lacuna a manter em D.2; nenhuma paridade deve ser reivindicada.
-- `--sync-globals` não foi executado; nenhum ambiente de usuário foi sincronizado nesta etapa.
+- Nenhum ambiente de usuário foi sincronizado nesta etapa; o registro passou a ser feito pelo `install.sh` com `--scope user|project`, limitado à tool selecionada.
 - Checkbox C.4 marcado `[x]` no QA; veredito consolidado no ledger.

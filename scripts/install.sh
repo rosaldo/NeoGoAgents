@@ -10,11 +10,12 @@
 # Usage:
 #   ./scripts/install.sh [scope] [selection] [mode] [behavior]
 #   Bare invocation installs all tools available in the selected scope
-#   (interactive when a TTY). Default scope: user; there is no 'system' scope.
+#   (interactive when a TTY). Supported scopes: user (default) and project.
 #
 # Scope (tools.json owns scope.user/scope.project and dest[scope]):
 #   --scope user          Install where the tool reads user-wide config (default)
 #   --scope project       Install into the current project directory
+#                         No other scope is supported in this release.
 #
 # Tools (destination shown for the default user scope):
 #   claude-code  -- ~/.claude/agents/          (or .claude/agents/ in project scope)
@@ -2474,7 +2475,7 @@ main() {
         SCOPE="${2:?'--scope requires a value'}"
         case "$SCOPE" in
           user|project) ;;
-          *) err "Invalid scope '$SCOPE'. Valid: user, project (default: user). There is no 'system' scope in this release."
+          *) err "Invalid scope '$SCOPE'. Valid: user, project (default: user)."
              exit 1 ;;
         esac
         shift 2 ;;
