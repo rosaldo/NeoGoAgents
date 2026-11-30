@@ -736,6 +736,18 @@ do
     *) fail "dry-run plans $expected" "missing plan line" ;;
   esac
 done
+for planned in \
+  "recurso neogo-maestro-lookup-intercept.mjs" \
+  "recurso neogo-maestro-lookup-decide.mjs" \
+  "recurso neogo-maestro-lookup-agent-lookup.py" \
+  "recurso neogo-maestro-lookup.rule.md" \
+  "recurso neogo-maestro-lookup-agents.index.json"
+do
+  case "$RUN_OUT" in
+    *"$planned"*) pass "dry-run plans $planned" ;;
+    *) fail "dry-run plans $planned" "missing companion plan line" ;;
+  esac
+done
 assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under HOME"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under PWD"
 snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.after"
@@ -762,23 +774,97 @@ assert_eq "" "$foreign" "opencode install writes no file outside ~/.config/openc
 for expected in \
   ".config/opencode/AGENTS.md" \
   ".config/opencode/plugin/neogo-maestro-lookup.mjs" \
-  ".config/opencode/plugin/neogo-maestro-lookup-index.mjs"
+  ".config/opencode/plugin/neogo-maestro-lookup-index.mjs" \
+  ".config/opencode/plugin/neogo-maestro-lookup-intercept.mjs" \
+  ".config/opencode/plugin/neogo-maestro-lookup-decide.mjs" \
+  ".config/opencode/plugin/neogo-maestro-lookup-agent-lookup.py" \
+  ".config/opencode/plugin/neogo-maestro-lookup-agents.index.json" \
+  ".config/opencode/plugin/neogo-maestro-lookup.rule.md"
 do
   [[ -f "$home/$expected" ]] && pass "opencode install wrote $expected" \
     || fail "opencode install wrote $expected" "missing"
 done
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
   "opencode user install writes nothing under PWD"
-# The companion must be relocated without a literal absolute checkout path.
-assert_eq "ok" "$(uvx python - "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs" "$REPO_ROOT" <<'PY'
+# Companion instalados devem ser autocontidos: nem caminho do checkout, nem
+# /home/rosaldo (leak relativo reportado pelo QA), nem specifier absoluto.
+assert_eq "ok" "$(uvx python - "$home/.config/opencode/plugin" "$REPO_ROOT" <<'PY'
 import re, sys
 from pathlib import Path
-text = Path(sys.argv[1]).read_text(encoding="utf-8")
-absolute = [q for q in re.findall(r'["\']((?:file://)?/[^"\'\n]+)["\']', text)
-            if q.startswith("file://") or q.startswith("/")]
-print("FAIL" if absolute else "ok")
+plugin, root = Path(sys.argv[1]), Path(sys.argv[2]).resolve()
+bad = []
+patterns = [str(root), root.as_posix(), str(Path.home()), Path.home().as_posix()]
+for p in sorted(plugin.glob("neogo-maestro-lookup*")):
+    text = p.read_text(encoding="utf-8", errors="replace")
+    for pat in patterns:
+        if pat and pat in text:
+            bad.append(f"{p.name}:contains:{pat}")
+    for quoted in re.findall(r'["\']((?:file://)?/[^"\'\n]+)["\']', text):
+        raw = quoted[len("file://"):] if quoted.startswith("file://") else quoted
+        if raw.startswith("/"):
+            bad.append(f"{p.name}:abs:{quoted}")
+print("ok" if not bad else "FAIL\n" + "\n".join(bad))
 PY
-)" "installed companion has no quoted absolute checkout path"
+)" "installed companions have no checkout/home leak or absolute specifier"
+
+# Import do plugin instalado com cwd fora do checkout.
+import_out="$SANDBOX_ROOT/maestro-opencode-import.txt"
+if (cd /tmp && node --input-type=module -e \
+  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  > "$import_out" 2>&1); then
+  assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$import_out")" \
+    "installed plugin imports from cwd outside checkout"
+else
+  fail "installed plugin imports from cwd outside checkout" "$(tail -n5 "$import_out")"
+fi
+
+# Checkout movido/reinstalado: instala a partir de uma copia em outro caminho
+# e verifica que o plugin instalado continua importavel e sem leak do caminho.
+moved_repo="$SANDBOX_ROOT/moved-repo"
+cp -a "$REPO_ROOT" "$moved_repo"
+home2="$(sandbox maestro-moved-reinstall-home)"
+project2="$(sandbox maestro-moved-reinstall-pwd)"
+mkdir -p "$project2"
+RUN_OUT="$(cd "$project2" && HOME="$home2" "$moved_repo/scripts/install.sh" --no-interactive --no-convert --tool opencode --scope user 2>&1)"
+RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+assert_eq 0 "$RUN_STATUS" "reinstall from moved checkout exits 0"
+assert_eq "ok" "$(uvx python - "$home2/.config/opencode/plugin" "$moved_repo" <<'PY'
+import re, sys
+from pathlib import Path
+plugin, root = Path(sys.argv[1]), Path(sys.argv[2]).resolve()
+patterns = [str(root), root.as_posix(), str(Path.home()), Path.home().as_posix()]
+for p in sorted(plugin.glob("neogo-maestro-lookup*")):
+    text = p.read_text(encoding="utf-8", errors="replace")
+    if any(pat and pat in text for pat in patterns):
+        print('FAIL')
+        raise SystemExit
+    if any(q.startswith('/') or q.startswith('file:///') for q in re.findall(r'["\']((?:file://)?/[^"\'\n]+)["\']', text)):
+        print('FAIL')
+        raise SystemExit
+print('ok')
+PY
+)" "moved-checkout reinstall has no checkout/home leak"
+moved_import="$SANDBOX_ROOT/maestro-opencode-moved-import.txt"
+if (cd /tmp && node --input-type=module -e \
+  "const m = await import('file://$home2/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  > "$moved_import" 2>&1); then
+  assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$moved_import")" \
+    "moved-checkout reinstall imports from cwd outside checkout"
+else
+  fail "moved-checkout reinstall imports from cwd outside checkout" "$(tail -n5 "$moved_import")"
+fi
+# O plugin instalado originalmente (do checkout atual) tambem deve continuar
+# importavel apos existir outra instalacao — prova independencia do checkout.
+orig_import_after="$SANDBOX_ROOT/maestro-opencode-orig-after-moved.txt"
+if (cd /tmp && node --input-type=module -e \
+  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  > "$orig_import_after" 2>&1); then
+  assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$orig_import_after")" \
+    "original installed plugin still imports after moved reinstall"
+else
+  fail "original installed plugin still imports after moved reinstall" "$(tail -n5 "$orig_import_after")"
+fi
 
 # Case 3: default scope selects 13 user/12 project tools and the maestro sync
 # follows the same scope. Out-of-scope tools warn and write nothing.
@@ -787,8 +873,8 @@ project="$(sandbox maestro-scope-user-pwd)"
 run_install_at "$home" "$project" --no-convert --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
-assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (')" \
-  "user dry-run plans all 13 maestro sync operations"
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((regra |import |adapter )')" \
+  "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
 home="$(sandbox maestro-scope-project)"
 project="$(sandbox maestro-scope-project-pwd)"
 run_install_at "$home" "$project" --no-convert --scope project --dry-run

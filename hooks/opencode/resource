@@ -1,2 +1,10 @@
 # recurso acompanhante do registro global do plugin (origem relativa ao repo -> nome no alvo)
+# Os companions devem ser autocontidos no diretorio do plugin: sem caminhos
+# absolutos ou relativos para o checkout. A reescrita mapeia specifiers
+# relativos entre estes recursos para os nomes instalados no mesmo diretorio.
 hooks/opencode/index.mjs neogo-maestro-lookup-index.mjs
+hooks/opencode/intercept.mjs neogo-maestro-lookup-intercept.mjs
+hooks/opencode/decide.mjs neogo-maestro-lookup-decide.mjs
+scripts/agent-lookup.py neogo-maestro-lookup-agent-lookup.py
+catalog/agents.index.json neogo-maestro-lookup-agents.index.json
+templates/maestro-agent-lookup.rule.md neogo-maestro-lookup.rule.md

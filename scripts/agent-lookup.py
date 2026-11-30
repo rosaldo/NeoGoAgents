@@ -16,7 +16,10 @@ import re
 import sys
 from pathlib import Path
 
-INDEX = Path(__file__).resolve().parent.parent / "catalog" / "agents.index.json"
+_HERE = Path(__file__).resolve().parent
+_LOCAL_INDEX = _HERE / "neogo-maestro-lookup-agents.index.json"
+_REPO_INDEX = _HERE.parent / "catalog" / "agents.index.json"
+INDEX = _LOCAL_INDEX if _LOCAL_INDEX.is_file() else _REPO_INDEX
 AGENT_FIELDS = (
     "slug",
     "name",

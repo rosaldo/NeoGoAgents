@@ -2221,10 +2221,18 @@ def discover_adapters(table):
     return found
 
 
-def rewrite_relative_specifiers(text, source_path, dest_dir):
+def rewrite_relative_specifiers(text, source_path, dest_dir, resource_map):
     def replace(match):
         quote, spec = match.group(1), match.group(2)
         resolved = (source_path.parent / spec).resolve()
+        mapped = resource_map.get(resolved)
+        if mapped is not None:
+            return quote + "./" + mapped + quote
+        if resolved.is_relative_to(ROOT):
+            error(EXIT_FAIL_CLOSED,
+                  "specifier relativo %s em %s aponta para o checkout sem companion declarado"
+                  % (spec, source_path.relative_to(ROOT)),
+                  "declare o arquivo em hooks/*/resource ou remova a dependencia do checkout")
         relative = os.path.relpath(resolved, dest_dir).replace(os.sep, "/")
         if not relative.startswith("."):
             relative = "./" + relative
@@ -2232,11 +2240,39 @@ def rewrite_relative_specifiers(text, source_path, dest_dir):
     return RELATIVE_SPECIFIER.sub(replace, text)
 
 
+def _checkout_leak_patterns():
+    patterns = [str(ROOT), ROOT.as_posix()]
+    try:
+        patterns.append(str(ROOT.resolve()))
+        patterns.append(ROOT.resolve().as_posix())
+    except OSError:
+        pass
+    # O leak reportado atravessava /home/rosaldo por ../; bloqueie qualquer
+    # residuo do caminho absoluto do checkout em forma relevante.
+    home = Path.home()
+    patterns.extend([str(home), home.as_posix()])
+    return [p for p in dict.fromkeys(patterns) if p]
+
+
+def assert_no_checkout_leak(text, label):
+    for pattern in _checkout_leak_patterns():
+        if pattern and pattern in text:
+            error(EXIT_FAIL_CLOSED,
+                  "recurso %s contem caminho do checkout/ambiente no conteudo instalado" % label,
+                  "remova '%s' do artefato; companions instalados devem ser autocontidos" % pattern)
+    for quoted in re.findall(r'["\']((?:file://)?/[^"\']+)["\']', text):
+        raw = quoted[len("file://"):] if quoted.startswith("file://") else quoted
+        if str(ROOT) in raw or Path.home().as_posix() in raw:
+            error(EXIT_FAIL_CLOSED,
+                  "recurso %s contem specifier absoluto proibido: %s" % (label, quoted),
+                  "reescreva para companion local ./<arquivo>")
+
+
 def companion_ops(directory, destination):
     manifest = directory / "resource"
     if not manifest.is_file():
         return []
-    ops = []
+    entries = []
     lines = decode(read_bytes(manifest, str(manifest)), str(manifest)).splitlines()
     for number, raw in enumerate(lines, 1):
         line = raw.strip()
@@ -2250,20 +2286,26 @@ def companion_ops(directory, destination):
         if name.startswith(".") or "/" in name or "\\" in name:
             error(EXIT_FAIL_CLOSED, "nome de recurso invalido em %s: %s" % (manifest, name),
                   "use um nome de arquivo simples, sem barras ou ponto inicial")
-        source = ROOT / src_rel
-        if not source.is_file() or not source.resolve().is_relative_to(ROOT):
+        source = (ROOT / src_rel).resolve()
+        if not source.is_file() or not source.is_relative_to(ROOT):
             error(EXIT_FAIL_CLOSED, "recurso ausente/fora do checkout: %s" % src_rel,
                   "adicione %s dentro da raiz do repo" % source)
-        rewritten = rewrite_relative_specifiers(decode(read_bytes(source, src_rel), src_rel),
-                                                source, destination.parent)
-        # Um specifier relativo pode conter o nome do checkout depois de ../;
-        # o que e proibido e um specifier ABSOLUTO (entre aspas) apontando
-        # para ele. Qualquer caminho absoluto do checkout falha fechado.
-        for quoted in re.findall(r'["\']((?:file://)?/[^"\']+)["\']', rewritten):
-            quoted = quoted[len("file://"):] if quoted.startswith("file://") else quoted
-            if str(ROOT) in quoted:
-                error(EXIT_FAIL_CLOSED, "recurso %s contem caminho absoluto do checkout" % src_rel,
-                      "remova o caminho absoluto da fonte antes de sincronizar")
+        entries.append((number, src_rel, name, source))
+
+    resource_map = {}
+    for _, src_rel, name, source in entries:
+        previous = resource_map.get(source)
+        if previous and previous != name:
+            error(EXIT_FAIL_CLOSED, "recurso %s mapeado para nomes diferentes (%s, %s)"
+                  % (src_rel, previous, name),
+                  "use um unico nome de destino por arquivo fonte")
+        resource_map[source] = name
+
+    ops = []
+    for _, src_rel, name, source in entries:
+        rewritten = rewrite_relative_specifiers(
+            decode(read_bytes(source, src_rel), src_rel), source, destination.parent, resource_map)
+        assert_no_checkout_leak(rewritten, src_rel)
         ops.append(("recurso %s" % name, destination.parent / name,
                     rewritten.encode("utf-8"), "copiar/reescrever"))
     return ops
