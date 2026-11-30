@@ -1809,7 +1809,7 @@ PY
 # maestro_sync <tool> <scope> <0=plan|1=apply> — rule/adapter/companion sync
 # for exactly one (tool, scope) pair. The Python helper reads tools.json and
 # templates/maestro-adapters.json (single sources of truth), validates EVERY
-# target in memory before writing, and never calls install-maestro-lookup.sh.
+# target in memory before writing, and is the only installation path.
 maestro_sync() {
   local tool="$1" scope="$2" apply="$3" project out kind label target action
   project="$(pwd -P)"

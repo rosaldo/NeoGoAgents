@@ -65,8 +65,7 @@ def bad_pointers(text: str) -> list[str]:
         if low.endswith((".py", ".sh")):
             allowed = (low == "scripts/agent-lookup.py"
                        or low.endswith("/scripts/agent-lookup.py")
-                       or low == "integrations/osaurus/verify.py"
-                       or low == "integrations/osaurus/verify-sandbox.py")
+                       or low == "integrations/osaurus/verify.py")
         elif low.endswith((".json", ".jsonl")) and (
                 "agent" in low or "index" in low or "catalog" in low):
             allowed = (low == "catalog/" + INDEX_TOKEN

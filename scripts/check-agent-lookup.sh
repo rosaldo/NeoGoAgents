@@ -11,13 +11,14 @@
 #     byte a byte com catalog/agents.index.json; divergência imprime diff e FAIL;
 #   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
 #     com templates/maestro-agent-lookup.rule.md;
-#   - antes de `scripts/install-maestro-lookup.sh --sync-globals` (B.3, não
-#     executado por esta task), convenção SEM bloco é PENDENTE/NA, não FAIL.
-#     O mesmo vale para adapters: descoberta genérica em hooks/<id>/ e
-#     integrations/<id>/; ausentes (E.1-E.13) são PENDENTE/NA; quando
-#     existirem, ponteiros divergentes ou duplo registro falham, e após
-#     --sync-globals a ausência do registro no alvo de um adapter existente
-#     também falha;
+#   - com o sync fundido em `install_tool()` (T4, único caminho de instalação),
+#     convenção SEM bloco é PENDENTE/NA, não FAIL. O mesmo vale para adapters:
+#     descoberta genérica em hooks/<id>/ e integrations/<id>/; ausentes
+#     (E.1-E.13) são PENDENTE/NA; quando existirem, ponteiros divergentes ou
+#     duplo registro falham, e após a instalação da tool a ausência do registro
+#     no alvo de um adapter existente também falha;
+#   - os companions declarados em <adapter>/resource são validados: fonte
+#     repo-relativa existente, nome instalado sem caminho e sem segundo path;
 #   - a tabela templates/maestro-adapters.json (E.0) é iterada; os ids canonicos
 #     vem de tools.json. Entrada removida, hardcode parcial de ids, alvo/escopo
 #     não resolvido ou adapter divergente da tabela = FAIL com diff;
@@ -98,9 +99,13 @@ SKILL = ROOT / "skills" / "maestro" / "SKILL.md"
 CORE_REL = "specialized/agents-orchestrator.md"
 GENERATOR = ROOT / "scripts" / "build-agent-index.py"
 
-INSTALLER = ROOT / "scripts" / "install-maestro-lookup.sh"
+# Unico caminho de instalacao vivo: install_tool() em scripts/install.sh.
+# O gate nao duplica a declaracao das convencoes: le RULE_TARGETS/IMPORT_LINE/
+# IMPORT_TARGET dali, para que nao exista segunda fonte de verdade.
+LIVE_INSTALLER = ROOT / "scripts" / "install.sh"
 CHECKER = ROOT / "scripts" / "check-agent-lookup.sh"
-INSTALL_TEXT = INSTALLER.read_text(encoding="utf-8", errors="replace") if INSTALLER.is_file() else ""
+INSTALL_TEXT = (LIVE_INSTALLER.read_text(encoding="utf-8", errors="replace")
+                if LIVE_INSTALLER.is_file() else "")
 CHECK_TEXT = CHECKER.read_text(encoding="utf-8", errors="replace") if CHECKER.is_file() else ""
 ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
 TOOLS = ROOT / "tools.json"
@@ -108,34 +113,53 @@ ADAPTER_FIELDS = {"id", "modo", "alvo", "escopo", "verificação"}
 ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 ADAPTER_SCOPES = {"user", "repo"}
 
-# Convencoes vem de RULE_TARGETS. Nao capturar IMPORT_LINE ("@AGENTS.md") como
-# arquivo: a linha de import e semantica, avaliada separadamente abaixo.
+setup_errors: list[str] = []
+
+# Convencoes vem de RULE_TARGETS (dict tool -> caminho relativo ao HOME).
+# Nao capturar IMPORT_LINE ("@AGENTS.md") como arquivo: e uma linha dentro de
+# um arquivo, avaliada separadamente abaixo.
 def declared_conventions() -> tuple[tuple[str, Path], ...]:
-    match = re.search(r"^\s*RULE_TARGETS\s*=\s*\((.*?)^\s*\)", INSTALL_TEXT,
+    match = re.search(r"^\s*RULE_TARGETS\s*=\s*\{(.*?)^\s*\}", INSTALL_TEXT,
                       re.MULTILINE | re.DOTALL)
-    pairs = re.findall(r'\(\s*"([^"]+)"\s*,\s*"[^"]*"\s*\)', match.group(1)) if match else []
-    return tuple((f"convencao {i + 1}: {rel}", HOME_DIR / rel)
-                 for i, rel in enumerate(pairs))
+    pairs = re.findall(
+        r'[\'"]([a-z0-9-]+)[\'"]\s*:\s*[\'"]([^"\']+)[\'"]',
+        match.group(1)) if match else []
+    if not pairs:
+        setup_errors.append(
+            "scripts/install.sh: RULE_TARGETS ausente/vazio; restaure a "
+            "declaracao das convencoes no instalador vivo")
+        return ()
+    result: list[tuple[str, Path]] = []
+    for tool, rel in pairs:
+        if rel.startswith("/") or ".." in Path(rel).parts or "\\" in rel:
+            setup_errors.append(
+                f"scripts/install.sh: alvo de convencao inseguro para {tool}: {rel!r}")
+            continue
+        result.append((f"convencao {tool}: {rel}", HOME_DIR / rel))
+    return tuple(result)
 
 
 CONVENTIONS = declared_conventions()
 
-# Linha de import declarada pelo instalador: e uma linha dentro de um arquivo,
-# nao um caminho de convencao a ser exigido no HOME.
 IMPORT_LINE_VALUE = ""
 _match = re.search(r'^\s*IMPORT_LINE\s*=\s*[\'"]([^\'"]+)[\'"]', INSTALL_TEXT, re.MULTILINE)
 if _match:
     IMPORT_LINE_VALUE = _match.group(1)
+else:
+    setup_errors.append("scripts/install.sh: IMPORT_LINE ausente; restaure a linha de import")
 IMPORT_TARGET = None
-for _line in INSTALL_TEXT.splitlines():
-    if re.match(r'\s*target\s*=\s*HOME\s*/', _line) and '"' in _line:
-        _segments = re.findall(r'"([^"]+)"', _line)
-        if _segments:
-            IMPORT_TARGET = HOME_DIR.joinpath(*_segments)
-        break
+_match = re.search(r'^\s*IMPORT_TARGET\s*=\s*[\'"]([^\'"]+)[\'"]', INSTALL_TEXT, re.MULTILINE)
+if _match and not (_match.group(1).startswith("/")
+                   or ".." in Path(_match.group(1)).parts):
+    IMPORT_TARGET = HOME_DIR / _match.group(1)
+elif _match:
+    setup_errors.append(f"scripts/install.sh: IMPORT_TARGET inseguro: {_match.group(1)!r}")
+else:
+    setup_errors.append("scripts/install.sh: IMPORT_TARGET ausente; restaure o alvo do import")
 
 failures: list[str] = []
 pending: list[str] = []
+failures.extend(setup_errors)
 
 
 def label(path: Path) -> str:
@@ -291,13 +315,13 @@ TABLE_IDS = set(HARNESSES)
 
 
 def check_static_hardcode() -> None:
-    """Falha se instalador/gate trazerem lista literal parcial de ids."""
+    """Falha se o gate trouxer lista literal parcial de ids canonicos."""
     if not CANONICAL:
         return
     canonical = set(CANONICAL)
     assignment = re.compile(
         r"\b(?:ADAPTERS|HARNESSES|HARNESSES_IDS|IDS)\s*=\s*[\[(]([^\])]*)[\])]")
-    for text, where in ((INSTALL_TEXT, "instalador"), (CHECK_TEXT, "gate")):
+    for text, where in ((CHECK_TEXT, "gate"),):
         for lineno, line in enumerate(text.splitlines(), 1):
             quoted = re.findall(r"['\"]([A-Za-z0-9][A-Za-z0-9._-]*)['\"]", line)
             hits = sorted(set(token for token in quoted if token in canonical))
@@ -440,7 +464,7 @@ check_static_hardcode()
 if ADAPTERS and len(ADAPTERS) == len(CANONICAL) and not any(
         "tabela ADAPTERS" in message for message in failures):
     ok(f"tabela ADAPTERS: {len(ADAPTERS)} entradas, ids/escopos/alvos validados "
-       "contra tools.json; nenhum id fixo no instalador/gate")
+       "contra tools.json; nenhum id fixo no gate")
 MAPPING = discover_from_table()
 # Alvos de configuracao sao nomeados pelo diretorio do adapter (ex.: hooks/claude),
 # que pode divergir do id canonico (claude-code): indice tambem por nome de diretorio.
@@ -662,21 +686,21 @@ def has_rule_block(path: Path) -> bool:
 
 sync_done = any(has_rule_block(path) for _, path in CONVENTIONS)
 if not sync_done:
-    na("--sync-globals nao executado: convencoes sem bloco de regra sao NA, nao FAIL")
+    na("instalacao por tool/escopo nao executada: convencoes sem bloco de regra sao NA, nao FAIL")
 for name, path in CONVENTIONS:
     if not path.is_file():
         if sync_done:
-            fail(f"convencao {name} ({label(path)}) ausente apos --sync-globals")
+            fail(f"convencao {name} ({label(path)}) ausente apos instalacao da tool")
         else:
-            na(f"convencao {name}: arquivo ausente; NA ate --sync-globals")
+            na(f"convencao {name}: arquivo ausente; NA ate instalacao da tool")
         continue
     if path in bad_files:
         continue
     if not has_rule_block(path):
         if sync_done:
-            fail(f"convencao {name}: bloco de regra ausente apos --sync-globals")
+            fail(f"convencao {name}: bloco de regra ausente apos instalacao da tool")
         else:
-            na(f"convencao {name}: sem bloco de regra; NA ate --sync-globals")
+            na(f"convencao {name}: sem bloco de regra; NA ate instalacao da tool")
         continue
     raw = read(path)
     content = block_bytes(raw or b"", RULE_BEGIN, RULE_END, label(path)) if raw is not None else None
@@ -695,7 +719,7 @@ if IMPORT_LINE_VALUE and IMPORT_TARGET is not None:
         if sync_done:
             fail(f"linha de import {IMPORT_LINE_VALUE} ausente em {label(IMPORT_TARGET)}")
         else:
-            na(f"linha de import {IMPORT_LINE_VALUE}: NA ate --sync-globals")
+            na(f"linha de import {IMPORT_LINE_VALUE}: NA ate instalacao da tool")
     else:
         lines = raw_import.decode("utf-8", "replace").splitlines()
         hits = [i + 1 for i, line in enumerate(lines) if line.strip() == IMPORT_LINE_VALUE]
@@ -807,6 +831,41 @@ else:
 print("== 6. adapters declarados (ponteiros e hooks) ==")
 if not (ROOT / "hooks").is_dir():
     na("hooks/ nao existe: adapters da tabela pendentes; ponteiros/hooks NA")
+
+
+def declared_companions(directory: Path) -> set[str]:
+    """Nomes instalados declarados em <adapter>/resource (sem segundo caminho)."""
+    path = directory / "resource"
+    names: set[str] = set()
+    if not path.is_file():
+        return names
+    for lineno, raw in enumerate(path.read_text(
+            encoding="utf-8", errors="replace").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            fail(f"{label(path)} linha {lineno}: esperado 'origem nome-instalado'")
+            continue
+        source, installed = parts
+        if (source.startswith("/") or "\\" in source
+                or ".." in Path(source).parts or not (ROOT / source).is_file()):
+            fail(f"{label(path)} linha {lineno}: fonte insegura/ausente: {source!r}; "
+                 "use um caminho repo-relativo existente")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", installed):
+            fail(f"{label(path)} linha {lineno}: nome instalado invalido: {installed!r}")
+        elif installed in names:
+            fail(f"{label(path)} linha {lineno}: nome instalado duplicado: {installed!r}; "
+                 "um unico caminho por companion")
+        else:
+            names.add(installed)
+    if names:
+        ok(f"{label(path)}: {len(names)} companions declarados "
+           "(fonte repo-relativa, nome local unico)")
+    return names
+
+
 resolved_targets: dict[str, Path] = {}
 for entry in ADAPTERS:
     ident = entry["id"]
@@ -823,6 +882,7 @@ for entry in ADAPTERS:
         continue
     registration = directory / "registration.block"
     target_file = directory / "target"
+    companion_names = declared_companions(directory)
     relative_target = ""
     if not registration.is_file() or not target_file.is_file():
         fail(f"adapter {harness}: contrato incompleto (registration.block/target ausente)")
@@ -848,6 +908,11 @@ for entry in ADAPTERS:
             candidate = (ROOT / token).resolve()
             if candidate.is_file() and candidate.is_relative_to(directory.resolve()):
                 continue
+            # Companion instalado no mesmo diretorio do plugin: nome local
+            # declarado em resource, nao um segundo caminho para o repo.
+            if (not low.startswith("/")
+                    and low.rsplit("/", 1)[-1] in companion_names):
+                continue
             if low.endswith((".py", ".sh")):
                 allowed = low == "scripts/agent-lookup.py" or low.endswith("/scripts/agent-lookup.py")
             elif low.endswith((".json", ".jsonl")) and (
@@ -863,7 +928,7 @@ for entry in ADAPTERS:
         where = label(global_target) if global_target is not None else repr(relative_target)
         registered_raw = read(global_target) if global_target and global_target.is_file() else None
         if registered_raw is None:
-            fail(f"adapter {harness}: hook ausente em {where} apos --sync-globals")
+            fail(f"adapter {harness}: hook ausente em {where} apos instalacao da tool")
         else:
             expected = expected_payload(registration.read_bytes())
             text = registered_raw.decode("utf-8", "replace")
@@ -919,7 +984,7 @@ for entry in ADAPTERS:
                     ok(f"adapter {harness}: bloco de registro presente em {where}")
                 elif global_target.suffix.lower() != ".json":
                     fail(f"adapter {harness}: bloco de registro ausente em {where} "
-                         "apos --sync-globals")
+                         "apos instalacao da tool")
                     show_diff(f"{where} bloco", ("\n".join(reg_lines) + "\n").encode(),
                               text.encode("utf-8"))
     ok(f"adapter {ident} via {label(directory)} ({entry['modo']}): "
@@ -982,8 +1047,7 @@ def check_hook_command(command: str, harness: str, path: Path) -> None:
     show_diff(f"{label(path)} command", expected, command.encode())
 
 
-# Alvos de configuracao = declarados pelos adapters + caminhos HOME declarados
-# no instalador (ex.: settings.json, opencode.json, config.toml). Nada fixo.
+# Alvos de configuracao = declarados pelos adapters. Nada fixo por id.
 config_targets: dict[Path, str] = {}
 target_owner: dict[Path, str] = {}
 for directory in adapter_dirs():
@@ -997,14 +1061,10 @@ for directory in adapter_dirs():
     if target is not None:
         target_owner[target] = harness
         config_targets.setdefault(target, harness)
-for rel in re.findall(r'"([^"\n]*\.(?:json|toml))"', INSTALL_TEXT):
-    if rel.startswith("/") or ".." in rel or not rel.split("/")[0].startswith("."):
-        continue  # exclui catalog/agents.index.json, tools.json etc.
-    target = HOME_DIR / rel
-    config_targets.setdefault(target, target_owner.get(target, "declarado"))
 
-# Superficies de configuracao do contrato: avaliadas apenas se existirem e
-# contiverem bloco/entry neogo. O dono vem do adapter declarado mais proximo.
+# Superficies de configuracao do contrato (nomeadas, nao por id de ferramenta):
+# avaliadas apenas se existirem e contiverem bloco/entry neogo. O dono vem do
+# adapter declarado mais proximo.
 for rel in (".claude/settings.json", ".config/opencode/opencode.json", ".codex/config.toml"):
     target = HOME_DIR / rel
     owner = next((h for p, h in target_owner.items()
@@ -1185,7 +1245,7 @@ for _name, path in CONVENTIONS:
         ok(f"{label(path)}: convencao instrucional (nao e hook; sem paridade reivindicada)")
 
 if configs_checked == 0:
-    na("nenhum bloco/entry neogo em configs globais; JSON/TOML/hooks sao NA ate --sync-globals")
+    na("nenhum bloco/entry neogo em configs globais; JSON/TOML/hooks sao NA ate instalacao da tool")
 
 
 print("== RESUMO ==")

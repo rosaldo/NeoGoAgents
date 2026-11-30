@@ -159,8 +159,8 @@ if not errors:
           and "paridade" in readme.lower() and "por REGRA" in readme,
           "README com limites do hook e fail-closed explicitos",
           "documente ausencia de hook de escolha comprovado, sem paridade e bloqueio por regra")
-    check("install-maestro-lookup" not in readme and not bad_pointers(readme),
-          "README sem ponteiro para instalador/CLI divergente",
+    check(not bad_pointers(readme),
+          "README sem ponteiros de CLI/indice divergentes",
           "cite apenas scripts/agent-lookup.py como CLI; remova outros caminhos de script")
 
     target_line = (HERE / "target").read_text(encoding="utf-8").strip()

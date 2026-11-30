@@ -132,8 +132,8 @@ if not errors:
     check("pre-tool comprovado" in readme.lower() and "paridade" in readme.lower(),
           "README com limites do hook explicitos",
           "documente ausencia de pre-tool comprovado e sem paridade no README")
-    check("install-maestro-lookup" not in readme and not bad_pointers(readme),
-          "README sem ponteiro para instalador/CLI divergente",
+    check(not bad_pointers(readme),
+          "README sem ponteiros de CLI/indice divergentes",
           "cite apenas scripts/agent-lookup.py como CLI; remova outros caminhos de script")
 
     target_line = (HERE / "target").read_text(encoding="utf-8").strip()

@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.31.2** (2026-11-30) · `fix` — remove dead maestro lookup installer and migrate live checks
 - **v2.31.1** (2026-11-29) · `fix` — bundle opencode lookup companions without checkout leaks
 - **v2.31.0** (2026-11-29) · `feat` — fuse maestro lookup sync into install_tool per tool and scope
 - **v2.30.2** (2026-11-29) · `fix` — resolve opencode plugin from installed companion

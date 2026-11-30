@@ -9,5 +9,3 @@
 - **Estado:** somente modelo local. O alvo real em `$HOME/.hermes/config.yaml` não foi escrito; nenhuma sincronização de globais foi executada no repositório real.
 
 Verificação local somente leitura: `ulimit -v 2097152; uvx python integrations/hermes/verify.py` (sem argumentos). Falha com exit 3 e correção explícita em caso de drift; nenhuma escrita.
-
-Cenários em cópia: `ulimit -v 2097152; HOME=<fake> NEOGO_SANDBOX_HOME=<fake> TMPDIR=/tmp/opencode uvx python -u integrations/hermes/verify-sandbox.py` (sem argumentos). Copia o repo uma vez, usa HOME falso, hash em chunks, manifests em disco e valida sync/re-sync byte-idêntico, gate em sandbox e os casos fail-closed com zero escrita. Nunca usar `NEOGO_ALLOW_REAL_HOME=1`.

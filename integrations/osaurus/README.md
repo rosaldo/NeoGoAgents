@@ -9,5 +9,3 @@
 - **Estado:** somente modelo local. O alvo real em `$HOME` não foi escrito; nenhuma sincronização de globais foi executada no repositório real.
 
 Validação local somente leitura: `uvx python integrations/osaurus/verify.py` (sem argumentos). Compara os bytes do bloco com o template, confere alvo/modo/tabela, duplicação interna e externa de marcadores e ponteiros; exit 3 com correção explícita em caso de drift, nenhuma escrita.
-
-Cenários em cópia temporária: `HOME=<fake> NEOGO_SANDBOX_HOME=<fake> TMPDIR=/tmp/opencode uvx python integrations/osaurus/verify-sandbox.py` (sem argumentos). Copia o repo, usa HOME falso e valida sync/re-sync byte-idêntico, gate em sandbox e os casos fail-closed com zero escrita; nada é escrito no HOME real.
