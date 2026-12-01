@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.12** (2026-12-01) · `fix` — installing no longer dirties the repo: the Hermes converter writes its README inside the generated plugin, and the generated router data is no longer tracked
 - **v2.37.11** (2026-12-01) · `fix` — track the openclaw adapter's install-dir and resource (they were hidden by .gitignore, so a clean checkout aborted the user-scope install)
 - **v2.37.10** (2026-12-01) · `fix` — check-agent-lookup audits the self-contained installs: companions in install-dir, rendered registration blocks, installed index without source_path, hook command on the installed copy; converter output and session transcripts are not contract
 - **v2.37.9** (2026-12-01) · `fix` — fail closed when node fails in the Claude and Codex lookup hooks: the registered command turns any node failure into exit 2, the documented PreToolUse block

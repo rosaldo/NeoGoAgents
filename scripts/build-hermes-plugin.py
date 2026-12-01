@@ -585,7 +585,9 @@ def build(repo_root: Path, out_dir: Path) -> int:
         json.dumps(agents, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    (out_dir / "README.md").write_text(readme(len(agents)), encoding="utf-8")
+    # O README gerado mora dentro do plugin (saida gerada); out_dir/README.md e o
+    # README versionado do adapter e nunca e sobrescrito pela instalacao.
+    (plugin_dir / "README.md").write_text(readme(len(agents)), encoding="utf-8")
     return len(agents)
 
 

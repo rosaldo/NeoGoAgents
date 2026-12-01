@@ -1081,6 +1081,11 @@ assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc 
 all_repo="$(sandbox all-lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
 mkdir -p "$all_repo"
 tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$all_repo" -xf -
+# A copia e um repo git com os MESMOS arquivos versionados do checkout: a
+# instalacao nao pode suja-lo (git status --porcelain vazio depois).
+git -C "$all_repo" init -q
+git -C "$REPO_ROOT" ls-files -z | (cd "$all_repo" && xargs -0 git add -f --)
+git -C "$all_repo" -c user.name=test -c user.email=test@invalid -c commit.gpgsign=false commit -qm snapshot --no-verify
 home="$(sandbox all-lookup-home)"
 project="$(sandbox all-lookup-pwd)"
 for all_scope in user project; do
@@ -1091,6 +1096,8 @@ done
 all_refs="$(grep -rnF -e "$all_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
   -e "scripts/agent-lookup.py" -e "catalog/agents.index.json" "$home" "$project" 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq 0 "$all_refs" "global lookup: grep finds 0 repo references in everything installed (HOME and project)"
+assert_eq "" "$(git -C "$all_repo" status --porcelain)" \
+  "global lookup: installing every tool leaves the repo clean (git status --porcelain empty)"
 all_snapshot() { (cd "$1" && find . -type f -exec sha256sum {} + | sort); }
 all_before="$(all_snapshot "$home"; all_snapshot "$project")"
 mv "$all_repo" "${all_repo}-moved"
