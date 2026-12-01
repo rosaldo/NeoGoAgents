@@ -1100,6 +1100,45 @@ refreshing the checked-out `integrations/` tree without installing anything.
 
 ---
 
+### Artifact lifecycle policy
+
+Scripts never scatter generated files into arbitrary temporary directories.
+Everything they create lives under one managed root:
+
+```
+NEOGO_ARTIFACT_ROOT   default: ${XDG_STATE_HOME:-$HOME/.local/state}/neogo-artifacts
+├── cache/            shared tool caches (reused across one pipeline)
+├── scratch/          short-lived work, removed by the reaper
+├── sandbox/          isolated test/install sandboxes (never the real HOME)
+├── evidence/         promoted, protected results
+├── registry.tsv      id, kind, owner, purpose, path, created_at, ttl_seconds,
+│                     protected, status, size_bytes
+└── artifacts.log     one line per begin/end/protect/promote/reap
+```
+
+Every directory handed to a script is registered with an owner, purpose, TTL and
+status; writes are serialised with `flock` (mkdir fallback). Use the helper to
+inspect, reclaim and gate long runs:
+
+```bash
+./scripts/artifacts.sh status                       # what exists, and its state
+./scripts/artifacts.sh reap --older-than 3600       # reclaim ended/expired entries
+./scripts/artifacts.sh preflight --min-free 2G      # fail early when disk is low
+./scripts/artifacts.sh audit --check-orphans        # detect unregistered paths
+eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in the root
+```
+
+`reap` only removes entries whose registered path is inside the root; it refuses
+to run at all on an invalid path, respects `protect` until its TTL expires, and
+logs every removal. `preflight` checks both free bytes and registry size (5 MiB
+ceiling by default) and exits non-zero with a clear message below the limit —
+run it before long gate/commit jobs. `env` gives a pipeline one reusable
+`GOCACHE`, `GOMODCACHE`, `GOTMPDIR` and `UV_CACHE_DIR` under `cache/` instead of
+one cache per run; those shared entries expire after 7 days. Tests always set
+`NEOGO_ARTIFACT_ROOT` to a sandbox and do not touch the real HOME.
+
+---
+
 ## 🗺️ Roadmap
 
 - [ ] Interactive agent selector web tool

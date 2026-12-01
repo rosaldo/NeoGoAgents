@@ -5,8 +5,16 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-OUTPUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agency-convert-frontmatter.XXXXXX")"
-trap 'rm -rf "$OUTPUT_DIR"' EXIT
+ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label test-convert-frontmatter --purpose "converted frontmatter output")"
+IFS=$'\t' read -r ART_ID OUTPUT_DIR ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 
 for tool in gemini-cli opencode qwen; do
   AGENCY_CONVERT_OUT="$OUTPUT_DIR" "$SCRIPT_DIR/install.sh" --tool "$tool" --convert-only >/dev/null

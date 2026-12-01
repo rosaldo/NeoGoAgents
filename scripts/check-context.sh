@@ -49,8 +49,16 @@ is_excluded() {
   return 1
 }
 
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+ARTIFACTS="$PWD/scripts/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label check-context --purpose "context budget scratch")"
+IFS=$'\t' read -r ART_ID tmp ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 : > "$tmp/source"
 : > "$tmp/catalog"
 

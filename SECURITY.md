@@ -28,3 +28,21 @@ This repository contains Markdown-based agent definitions and shell scripts for 
 - Never add executable code inside agent Markdown files
 - Shell scripts must be reviewed before merging
 - Report suspicious agent definitions that attempt prompt injection
+
+### Generated artifacts
+
+Scripts keep all generated state under the single managed root
+`NEOGO_ARTIFACT_ROOT` (default `${XDG_STATE_HOME:-$HOME/.local/state}/neogo-artifacts`),
+never in arbitrary temporary directories. The `registry.tsv` records each
+entry's owner, purpose, path, TTL, protection, status and size; registry writes
+are locked (`flock` when available). `scripts/artifacts.sh reap` deletes only
+registered, expired or ended entries whose path is validated to be inside the
+root, logs every removal, and fails closed on an invalid path — so a corrupted
+or forged registry entry cannot turn into a deletion outside the root.
+
+Before disk-heavy jobs use `scripts/artifacts.sh preflight --min-free <size>`;
+it fails with a clear message below the threshold and above the registry size
+ceiling. Use `scripts/artifacts.sh status` to review live entries,
+`audit --check-orphans` to detect unregistered paths, and `env` to reuse one
+Go/uv cache set per pipeline inside the managed root. Test runs must set
+`NEOGO_ARTIFACT_ROOT` to a sandbox and never write to the real HOME.

@@ -11,8 +11,16 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label test-push --purpose "push regression sandbox")"
+IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 failed=0
 check() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; failed=1; fi; }
 

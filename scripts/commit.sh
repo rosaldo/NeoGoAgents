@@ -60,6 +60,7 @@ gate() {
   run_check check-divisions.sh
   run_check check-context.sh --strict-core
   run_check test-install.sh
+  run_check test-artifacts.sh
   run_check test-identity-reference.py
   run_check test-convert-frontmatter.sh
   run_check test-convert-outputs.sh

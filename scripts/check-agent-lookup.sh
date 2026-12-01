@@ -36,7 +36,8 @@
 #     em segundo plano, servidor ou rede.
 #
 # NEOGO_CHECK_HOME é um override de LEITURA para testes em cópia temporária;
-# nunca altera os globais reais. Cache do uv e arquivos gerados ficam no temp.
+# nunca altera os globais reais. Cache do uv e arquivos gerados ficam no root
+# gerenciado por artifacts.sh (NEOGO_ARTIFACT_ROOT), nunca em /tmp ad hoc.
 # Códigos: 0 = PASS (com PENDENTE/NA honestos), 1 = FAIL.
 
 set -euo pipefail
@@ -54,15 +55,24 @@ if ! command -v uvx >/dev/null 2>&1; then
   exit 1
 fi
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/neogo-check-agent-lookup.XXXXXX")" || {
-  echo "FAIL: nao foi possivel criar area temporaria" >&2
+ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label check-agent-lookup --purpose "lookup drift sandbox" 2>/dev/null)" || {
+  echo "FAIL: nao foi possivel criar area de artefatos" >&2
   exit 1
 }
-cleanup() { rm -rf -- "$WORK"; }
+IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+# One shared cache set per pipeline: env points TMPDIR/UV_CACHE_DIR/etc. inside
+# the managed root instead of creating ad-hoc caches per run.
+eval "$("$ARTIFACTS" env)"
+cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
 trap cleanup EXIT
 
 export UV_OFFLINE=1
-export UV_CACHE_DIR="$WORK/uv-cache"
 export PYTHONDONTWRITEBYTECODE=1
 
 uvx python - "$ROOT" "$HOME_DIR" "$WORK" <<'PY'

@@ -33,8 +33,18 @@ VERBOSE=false
 passed=0
 failed=0
 xfailed=0
-SANDBOX_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/agency-install-tests.XXXXXX")"
-trap 'rm -rf "$SANDBOX_ROOT"' EXIT
+# All generated state is registered under the managed artifact root. Tests
+# never use an arbitrary temp path, and never write to the real HOME.
+ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label test-install --purpose "installer regression sandbox")"
+IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 
 pass() { printf '  ok   %s\n' "$1"; passed=$((passed + 1)); }
 fail() {

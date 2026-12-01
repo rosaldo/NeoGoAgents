@@ -74,8 +74,16 @@ uvx --with pyyaml python -c 'import yaml, tomllib' 2>/dev/null \
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
 
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/agency-convert-outputs.XXXXXX")"
-trap 'rm -rf "$TMP"' EXIT
+ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label test-convert-outputs --purpose "generated product scratch")"
+IFS=$'\t' read -r ART_ID TMP ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 
 # --- roster: every agent file under a registered division --------------------
 divisions_from_json() {

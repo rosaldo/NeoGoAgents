@@ -5,8 +5,17 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$SCRIPT_DIR/install.sh"
-AGENTS_FILE="$(mktemp "${TMPDIR:-/tmp}/agency-agent-selection.XXXXXX")"
-trap 'rm -f "$AGENTS_FILE"' EXIT
+ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
+info="$("$ARTIFACTS" sandbox --label test-agent-selection --purpose "agents-file fixture")"
+IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED <<< "$info"
+export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+AGENTS_FILE="$SANDBOX_ROOT/agents.txt"
+artifacts_cleanup() {
+  "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
+  "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
+  if [[ "$ART_OWNED" == 1 ]]; then rm -rf -- "$ART_ROOT"; fi
+}
+trap artifacts_cleanup EXIT
 
 set +e
 output="$($INSTALLER --tool claude-code --agent definitely-not-an-agent --dry-run 2>&1)"
