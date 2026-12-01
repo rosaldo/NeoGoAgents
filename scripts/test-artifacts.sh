@@ -111,8 +111,23 @@ assert 'promote moves the entry to <tool>/<plan>/evidence/' "$([[ "$ev_path" == 
 assert 'logs-only keeps logs' "$([[ -f "$ev_path/run.log" && -f "$ev_path/logs/detail.log" ]] && echo 1 || echo 0)"
 assert 'logs-only drops other files' "$([[ ! -e "$ev_path/data.txt" ]] && echo 1 || echo 0)"
 assert 'promoted entry is protected evidence' "$("$A" status | awk -F '\t' -v i="$pr_id" '$1 == i && $2 == "evidence" && $8 == 1 && $9 == "promoted" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+out="$("$A" promote "$pr_id" --to evidence 2>&1)"; rc=$?
+assert 'promote refuses an entry that is already evidence' "$([[ $rc -ne 0 && "$out" == *'already evidence'* && -f "$ev_path/run.log" ]] && echo 1 || echo 0)"
 "$A" protect "$pr_id" --ttl 0 > /dev/null
 "$A" reap --older-than 0 --id "$pr_id" > /dev/null
+
+# promote never overwrites an existing destination --------------------------
+line="$("$A" begin --kind scratch --owner test-artifacts --purpose 'promote dest exists' --ttl 3600)"
+pd_id="${line%%$'\t'*}"; pd_path="${line#*$'\t'}"
+printf 'src\n' > "$pd_path/data.txt"
+pd_dest="${pd_path%/scratch/*}/evidence/$pd_id"
+mkdir -p "$pd_dest"; printf 'dest\n' > "$pd_dest/marker.txt"
+out="$("$A" promote "$pd_id" --to evidence --keep all 2>&1)"; rc=$?
+assert 'promote fails when the evidence destination already exists' "$([[ $rc -ne 0 && "$out" == *'already exists'* ]] && echo 1 || echo 0)"
+assert 'failed promote leaves source and destination unchanged' "$([[ -f "$pd_path/data.txt" && -f "$pd_dest/marker.txt" && ! -e "$pd_dest/data.txt" && ! -e "$pd_dest/$pd_id" ]] && echo 1 || echo 0)"
+rm -rf -- "$pd_dest"
+"$A" end "$pd_id" > /dev/null
+"$A" reap --older-than 0 --id "$pd_id" > /dev/null
 
 # promote --keep all: no evidence/<id>/<id> nesting, stays inside the layout --
 line="$("$A" begin --kind scratch --owner test-artifacts --purpose 'promote all case' --ttl 3600)"
@@ -166,6 +181,55 @@ escaped="$(find "$TRAV" -mindepth 1 ! -path "$TRAV/a" ! -path "$TRAV/a/b" \
   ! -path "$TRAV_ROOT" ! -path "$TRAV_ROOT/*" -print)"
 assert 'begin creates nothing outside the root on traversal' "$([[ -z "$escaped" ]] && echo 1 || echo 0)"
 rm -rf -- "$TRAV"
+
+# session / agent scratch: one TMPDIR per session and per subagent -----------
+s_line="$(with_timeout 5 "$A" session-begin --session s1 --harness-pid $$ 2>&1)"; s_rc=$?
+a_line="$(with_timeout 5 "$A" agent-begin --session s1 --agent agA 2>&1)"; a_rc=$?
+b_line="$(with_timeout 5 "$A" agent-begin --session s1 --agent agB 2>&1)"; b_rc=$?
+S_TMP="${s_line#*$'\t'}"; A_TMP="${a_line#*$'\t'}"; B_TMP="${b_line#*$'\t'}"
+assert 'session-begin and agent-begin A/B succeed' "$([[ $s_rc -eq 0 && $a_rc -eq 0 && $b_rc -eq 0 ]] && echo 1 || echo 0)"
+assert 'session, agent A and agent B get distinct sibling TMPDIRs' "$([[ -d "$S_TMP" && -d "$A_TMP" && -d "$B_TMP" \
+  && "$S_TMP" != "$A_TMP" && "$A_TMP" != "$B_TMP" && "$S_TMP" != "$B_TMP" \
+  && "$B_TMP" != "$A_TMP/"* && "$B_TMP" != "$S_TMP/"* && "$A_TMP" != "$S_TMP/"* ]] && echo 1 || echo 0)"
+if [[ $a_rc -eq 0 && $b_rc -eq 0 && -d "$A_TMP" && -d "$B_TMP" && "$A_TMP" == "$ROOT_PATH/"* ]]; then
+  printf 'a\n' > "$A_TMP/a.txt"; printf 'b\n' > "$B_TMP/b.txt"
+  rm -rf "$A_TMP"/*
+  assert 'rm of agent A scratch does not reach agent B' "$([[ ! -e "$A_TMP/a.txt" && -f "$B_TMP/b.txt" ]] && echo 1 || echo 0)"
+else
+  fail 'rm of agent A scratch does not reach agent B'
+fi
+a_id="${a_line%%$'\t'*}"
+assert 'agent row records session, agent and harness_pid columns' "$("$A" status | awk -F '\t' -v i="$a_id" '$1 == i && $11 == "s1" && $12 == "agA" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+assert 'session row records harness_pid' "$("$A" status | awk -F '\t' -v p="$$" '$11 == "s1" && $12 == "" && $13 == p { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+again="$("$A" agent-begin --session s1 --agent agA 2>&1)"
+assert 'agent-begin is idempotent for a live agent' "$([[ $a_rc -eq 0 && "$again" == "$a_line" ]] && echo 1 || echo 0)"
+"$A" agent-end --session s1 --agent agA > /dev/null 2>&1
+assert 'agent-end ends only that agent' "$("$A" status | awk -F '\t' '$11 == "s1" && (($12 == "agA" && $9 == "ended") || ($12 != "agA" && $9 == "active")) { n++ } END { print (n == 3) }')"
+"$A" session-end --session s1 > /dev/null 2>&1
+assert 'session-end ends every entry of the session' "$("$A" status | awk -F '\t' '$11 == "s1" && $9 != "ended" { bad = 1 } $11 == "s1" { n++ } END { print (n == 3 && !bad) }')"
+"$A" reap --older-than 0 > /dev/null 2>&1
+assert 'reap reclaims ended session/agent scratch' "$([[ $s_rc -eq 0 && ! -e "$S_TMP" && ! -e "$A_TMP" && ! -e "$B_TMP" ]] && echo 1 || echo 0)"
+out="$("$A" agent-begin --session '../x' --agent a 2>&1)"; rc=$?
+assert 'agent-begin rejects an unsafe session id' "$([[ $rc -ne 0 ]] && echo 1 || echo 0)"
+
+# compatibility: a registry written by 61313ef (10 columns) stays readable --
+OLD="$(tmp_dir)"
+OLD_ROOT="$OLD/root"
+mkdir -p "$OLD_ROOT/sandbox/temp/scratch/old1" "$OLD_ROOT/sandbox/temp/scratch/old2"
+now="$(date +%s)"
+{
+  printf '# id\tkind\towner\tpurpose\tpath\tcreated_at\tttl_seconds\tprotected\tstatus\tsize_bytes\n'
+  printf 'old1\tscratch\tlegacy\texpired\t%s\t%s\t%s\t0\tactive\t0\n' "$OLD_ROOT/sandbox/temp/scratch/old1" "$now" "$now"
+  printf 'old2\tscratch\tlegacy\tlive\t%s\t%s\t%s\t0\tactive\t0\n' "$OLD_ROOT/sandbox/temp/scratch/old2" "$now" "$(( now + 3600 ))"
+} > "$OLD_ROOT/registry.tsv"
+out="$(NEOGO_ARTIFACT_ROOT="$OLD_ROOT" with_timeout 5 "$A" reap 2>&1)"; rc=$?
+assert 'reap reads a 10-column registry without aborting' "$([[ $rc -eq 0 && "$out" == 'reaped 1' && ! -e "$OLD_ROOT/sandbox/temp/scratch/old1" && -d "$OLD_ROOT/sandbox/temp/scratch/old2" ]] && echo 1 || echo 0)"
+NEOGO_ARTIFACT_ROOT="$OLD_ROOT" with_timeout 5 "$A" session-begin --session s2 > /dev/null 2>&1; rc=$?
+NEOGO_ARTIFACT_ROOT="$OLD_ROOT" "$A" end old2 > /dev/null 2>&1 || rc=1
+assert 'old and new rows coexist (session-begin, end of a legacy row)' "$([[ $rc -eq 0 ]] && NEOGO_ARTIFACT_ROOT="$OLD_ROOT" "$A" status | awk -F '\t' '($1 == "old2" && $9 == "ended") || $11 == "s2" { n++ } END { exit !(n == 2) }' && echo 1 || echo 0)"
+out="$(NEOGO_ARTIFACT_ROOT="$OLD_ROOT" "$A" audit --check-orphans 2>&1)"; rc=$?
+assert 'audit stays clean on a mixed-format registry' "$([[ $rc -eq 0 ]] && echo 1 || echo 0)"
+rm -rf -- "$OLD"
 
 # env -----------------------------------------------------------------------
 env_out="$(NEOGO_ARTIFACT_ROOT="$ROOT_PATH" "$A" env)"

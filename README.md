@@ -1112,7 +1112,7 @@ NEOGO_ARTIFACT_ROOT   default: ${XDG_STATE_HOME:-$HOME/.local/state}/neogo-artif
 ├── sandbox/          isolated test/install sandboxes (never the real HOME)
 ├── evidence/         promoted, protected results
 ├── registry.tsv      id, kind, owner, purpose, path, created_at, ttl_seconds,
-│                     protected, status, size_bytes
+│                     protected, status, size_bytes, session, agent, harness_pid
 └── artifacts.log     one line per begin/end/protect/promote/reap
 ```
 
@@ -1126,6 +1126,8 @@ inspect, reclaim and gate long runs:
 ./scripts/artifacts.sh preflight --min-free 2G      # fail early when disk is low
 ./scripts/artifacts.sh audit --check-orphans        # detect unregistered paths
 eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in the root
+./scripts/artifacts.sh agent-begin --session S --agent A   # own scratch per subagent (prints id, path)
+./scripts/artifacts.sh session-end --session S         # end every entry of a session
 ```
 
 `reap` only removes entries whose registered path is inside the root; it refuses

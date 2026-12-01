@@ -30,6 +30,13 @@
 #   env                               print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/
 #   audit --check-orphans             fail if unregistered or missing paths exist
+#   session-begin --session S [--harness-pid PID]   scratch (TMPDIR) for a harness session
+#   agent-begin --session S --agent A               scratch (TMPDIR) for one subagent
+#   session-end --session S | agent-end --session S --agent A   mark those entries ended
+#                                     (tool/plan via --tool/--plan or NEOGO_TOOL/NEOGO_PLAN)
+#
+# Registry columns 11-13 (session, agent, harness_pid) are empty on rows written
+# before they existed; readers address columns by index, so old rows stay valid.
 #
 # ttl_seconds is an absolute expiry time (Unix epoch seconds): protection and
 # promotion move it forward. `flock` serialises registry writes when available;
@@ -100,7 +107,7 @@ else
 fi
 
 _KINDS='cache scratch sandbox evidence'
-_HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes'
+_HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes	session	agent	harness_pid'
 
 # _clean <text> — registry fields are TSV: no tabs, CR or LF.
 _clean() { printf '%s' "$1" | tr '\n\r\t' '   '; }
@@ -207,7 +214,7 @@ _row_field() { printf '%s\n' "$1" | awk -F '\t' -v n="$2" '{ print $n }'; }
 
 _row_set_field() {
   local row="$1" n="$2" value="$3" out='' i f
-  for (( i = 1; i <= 10; i++ )); do
+  for (( i = 1; i <= 13; i++ )); do
     if [[ "$i" == "$n" ]]; then f="$value"; else f="$(_row_field "$row" "$i")"; fi
     if [[ -n "$out" ]]; then out="$out	$f"; else out="$f"; fi
   done
@@ -244,7 +251,7 @@ _plan_dir() {
 
 _cmd_begin() {
   local kind='' owner='' purpose='' ttl="${NEOGO_ARTIFACT_TTL:-86400}" id path created expiry row
-  local tool="${NEOGO_TOOL:-}" plan="${NEOGO_PLAN:-}"
+  local tool="${NEOGO_TOOL:-}" plan="${NEOGO_PLAN:-}" session='' agent='' hpid=''
   while (( $# )); do
     case "$1" in
       --tool) tool="${2:-}"; shift 2 ;;
@@ -253,6 +260,9 @@ _cmd_begin() {
       --owner) owner="${2:-}"; shift 2 ;;
       --purpose) purpose="${2:-}"; shift 2 ;;
       --ttl) ttl="${2:-}"; shift 2 ;;
+      --session) session="${2:-}"; shift 2 ;;
+      --agent) agent="${2:-}"; shift 2 ;;
+      --harness-pid) hpid="${2:-}"; shift 2 ;;
       *) _die "unknown begin option '$1'" ;;
     esac
   done
@@ -267,26 +277,37 @@ _cmd_begin() {
   esac
   [[ -n "$owner" && -n "$purpose" ]] || _die 'begin requires --owner and --purpose'
   [[ "$ttl" =~ ^[0-9]+$ ]] || _die "invalid --ttl '$ttl'"
+  [[ -z "$session" ]] || _valid_id "$session" || _die "invalid --session '$session' (use letters, digits, . _ -)"
+  [[ -z "$agent" ]] || _valid_id "$agent" || _die "invalid --agent '$agent' (use letters, digits, . _ -)"
+  [[ -z "$agent" || -n "$session" ]] || _die '--agent requires --session'
+  [[ -z "$hpid" || "$hpid" =~ ^[0-9]+$ ]] || _die "invalid --harness-pid '$hpid' (must be a PID)"
   _init_tree
   _lock_acquire
   trap _lock_release EXIT
+  if [[ -n "$session" ]]; then
+    # One live scratch per session/agent: a repeated begin returns the existing one.
+    row="$(awk -F '\t' -v s="$session" -v a="$agent" -v k="$kind" \
+      '$0 !~ /^#/ && $11 == s && $12 == a && $2 == k && $9 == "active" { print; exit }' "$_REG")"
+    if [[ -n "$row" ]]; then
+      printf '%s\t%s\n' "$(_row_field "$row" 1)" "$(_row_field "$row" 5)"
+      return 0
+    fi
+  fi
   id="a$(date +%s)$$${RANDOM}"
   while _row "$id" | grep -q .; do id="a$(date +%s)$$${RANDOM}"; done
   path="$_ART_BASE/$kind/$id"
   mkdir -p "$path" || _die "cannot create $path"
   created="$(date +%s)"; expiry=$(( created + ttl ))
   owner="$(_clean "$owner")"; purpose="$(_clean "$purpose")"
-  row="$id	$kind	$owner	$purpose	$path	$created	$expiry	0	active	0"
+  row="$id	$kind	$owner	$purpose	$path	$created	$expiry	0	active	0	$session	$agent	$hpid"
   printf '%s\n' "$row" >> "$_REG" || _die 'cannot append registry row'
   _log_event "begin id=$id kind=$kind owner=$owner ttl=$expiry path=$path"
   printf '%s\t%s\n' "$id" "$path"
 }
 
-_cmd_end() {
-  local id="${1:-}"
-  [[ -n "$id" ]] || _die 'end requires an id'
-  _init_tree; _lock_acquire; trap _lock_release EXIT
-  local row path size
+# _end_row ID — mark one entry ended; caller holds the lock.
+_end_row() {
+  local id="$1" row path size
   row="$(_row "$id")"; [[ -n "$row" ]] || _die "unknown id '$id'"
   path="$(_row_field "$row" 5)"
   _path_safe "$path" || _die "invalid registry path for $id: $path"
@@ -296,6 +317,58 @@ _cmd_end() {
   _reg_write_row "$id" "$row"
   _log_event "end id=$id size=$size path=$path"
   printf 'ended %s\n' "$id"
+}
+
+_cmd_end() {
+  local id="${1:-}"
+  [[ -n "$id" ]] || _die 'end requires an id'
+  _init_tree; _lock_acquire; trap _lock_release EXIT
+  _end_row "$id"
+}
+
+# _scope_args <cmd> <need_agent> args… — parses --session/--agent/--harness-pid/--tool/--plan
+# into _S_SESSION, _S_AGENT, _S_PID, _S_REST (tool/plan passthrough for begin).
+_scope_args() {
+  local cmd="$1" need_agent="$2"; shift 2
+  _S_SESSION=''; _S_AGENT=''; _S_PID=''; _S_REST=()
+  while (( $# )); do
+    case "$1" in
+      --session) _S_SESSION="${2:-}"; shift 2 ;;
+      --agent) _S_AGENT="${2:-}"; shift 2 ;;
+      --harness-pid) _S_PID="${2:-}"; shift 2 ;;
+      --tool|--plan) _S_REST+=("$1" "${2:-}"); shift 2 ;;
+      *) _die "unknown $cmd option '$1'" ;;
+    esac
+  done
+  [[ -n "$_S_SESSION" ]] || _die "$cmd requires --session ID"
+  if [[ "$need_agent" == 1 ]]; then
+    [[ -n "$_S_AGENT" ]] || _die "$cmd requires --agent ID"
+  else
+    [[ -z "$_S_AGENT" ]] || _die "$cmd takes no --agent (use agent-${cmd#session-})"
+  fi
+}
+
+# session-begin / agent-begin — one scratch dir (the caller's TMPDIR) per session and per
+# subagent, as siblings under <tool>/<plan>/scratch/, so `rm -rf "$TMPDIR"/*` stays local.
+_cmd_scope_begin() {
+  local cmd="$1" need_agent="$2" who; shift 2
+  _scope_args "$cmd" "$need_agent" "$@"
+  who="session:$_S_SESSION"; [[ -z "$_S_AGENT" ]] || who="agent:$_S_SESSION/$_S_AGENT"
+  _cmd_begin ${_S_REST[@]+"${_S_REST[@]}"} --kind scratch --owner "$who" --purpose "$cmd scratch" \
+    --session "$_S_SESSION" --agent "$_S_AGENT" --harness-pid "$_S_PID"
+}
+
+# session-end ends every active entry of the session; agent-end only that agent's.
+_cmd_scope_end() {
+  local cmd="$1" need_agent="$2" id n=0; shift 2
+  _scope_args "$cmd" "$need_agent" "$@"
+  _init_tree; _lock_acquire; trap _lock_release EXIT
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    _end_row "$id"; n=$(( n + 1 ))
+  done < <(awk -F '\t' -v s="$_S_SESSION" -v a="$_S_AGENT" -v all="$(( 1 - need_agent ))" \
+    '$0 !~ /^#/ && $11 == s && (all == 1 || $12 == a) && $9 == "active" { print $1 }' "$_REG")
+  (( n > 0 )) || _warn "$cmd: no active entry for session '$_S_SESSION'${_S_AGENT:+ agent '$_S_AGENT'}"
 }
 
 _cmd_protect() {
@@ -576,7 +649,7 @@ _cmd_audit() {
 
 _main() {
   local cmd="${1:-}"
-  [[ -n "$cmd" ]] || { sed -n '2,27p' "$0"; exit 2; }
+  [[ -n "$cmd" ]] || { sed -n '2,35p' "$0"; exit 2; }
   shift
   umask 077
   case "$cmd" in
@@ -591,6 +664,10 @@ _main() {
     env)       _cmd_env "$@" ;;
     audit)     _cmd_audit "$@" ;;
     sandbox)   _cmd_sandbox "$@" ;;
+    session-begin) _cmd_scope_begin session-begin 0 "$@" ;;
+    agent-begin)   _cmd_scope_begin agent-begin 1 "$@" ;;
+    session-end)   _cmd_scope_end session-end 0 "$@" ;;
+    agent-end)     _cmd_scope_end agent-end 1 "$@" ;;
     *) _die "unknown command '$cmd'" ;;
   esac
 }
