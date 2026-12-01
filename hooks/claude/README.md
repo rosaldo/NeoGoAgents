@@ -11,10 +11,13 @@ payload do hook em stdin e devolve em stdout exatamente uma linha JSON:
   sem rede, sem shell dentro do adapter). O CLI casa o valor com o `slug` **ou** com
   o `name:` do frontmatter (só caixa e espaços nas pontas são normalizados) e
   devolve exatamente esse agente; o hook confere que é o agente pedido.
-- **allow (built-in)**: lista FIXA de agentes embutidos do harness, fora do
-  índice (decisão do dono, 2026-12-01): `general-purpose`, `Explore`, `Plan`,
-  `web-fetch`, `claude-code-guide` — comparação exata, sem consulta ao índice e
-  sem `additionalContext`. `subagent_type` ausente ou vazio = `general-purpose`.
+- **allow (built-in)**: lista de agentes embutidos do harness, fora do índice.
+  É **dado do adapter**, não código: `harness.json` (instalado junto com o hook)
+  traz o campo do `tool_input` que nomeia o agente, o agente padrão, a lista e as
+  fontes oficiais. Claude Code (decisão do dono, 2026-12-01): `general-purpose`,
+  `Explore`, `Plan`, `web-fetch`, `claude-code-guide` — comparação exata, sem
+  consulta ao índice e sem `additionalContext`. `subagent_type` ausente ou vazio
+  = `general-purpose`. `harness.json` ilegível ou inválido = deny.
 - **deny**: `permissionDecision = "deny"` com `permissionDecisionReason`
   explícito e **sem** `additionalContext`. Nenhuma delegação acontece.
 
@@ -46,7 +49,8 @@ máquina-legível; detalhes de erro não vazam stack trace.
 |---|---|
 | `hook.mjs` | Entrypoint executável: spawn de `uvx` com argv fixes, sem shell |
 | `intercept.mjs` | Orquestração injetável + leitura/escrita de streams (stdin/stdout) |
-| `decide.mjs` | Funções puras: decisão, extração da consulta, argv, validação, allow/deny |
+| `decide.mjs` | Funções puras: perfil do harness, agente pedido, argv, validação, allow/deny |
+| `harness.json` | Dado do harness: campo do agente, agente padrão, built-ins e fontes |
 | `decide.test.mjs` | Testes com streams falsos, runner falso e uma execução real do CLI |
 | `registration.test.mjs` | Contrato de registro do instalador do repo, sem instalar |
 | `registration.block` | Fragmento JSON marcado que o instalador do repo registra no alvo |

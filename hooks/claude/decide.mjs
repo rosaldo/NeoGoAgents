@@ -1,67 +1,86 @@
-// Pure, I/O-free helpers for the Claude Code Maestro lookup adapter.
-// No index agent slug, name, description or tool is stored here: every
-// capability fact comes from the lookup CLI reading the agent index.
+// Pure, I/O-free helpers for the PreToolUse lookup adapters (Claude Code and
+// the harnesses that speak the same hook protocol, such as Codex).
+// No index agent and no harness name lives here: every capability fact comes
+// from the lookup CLI reading the agent index, and every harness fact (which
+// tool_input field names the agent, the default agent, the built-in list)
+// comes from the adapter's harness.json, installed next to it.
 // This module is importable by Node directly, without a real harness.
 
 export const HOOK_EVENT = "PreToolUse"
 
-// Agentes embutidos do harness, fora do indice: lista FIXA (decisao do dono,
-// 2026-12-01). Comparacao exata; qualquer outro nome passa pelo indice.
-export const BUILTIN_AGENTS = Object.freeze([
-  "general-purpose",
-  "Explore",
-  "Plan",
-  "web-fetch",
-  "claude-code-guide",
-])
-// Sem subagent_type o harness usa o agente padrao.
-export const DEFAULT_AGENT = "general-purpose"
-
 const normalize = (value) => String(value).trim().toLowerCase()
+const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value)
 
 /**
- * Resolve the requested agent from tool_input.subagent_type only.
+ * Validate the adapter's harness profile; any deviation throws (fail closed).
+ * Shape: { harness, agent_field, default_agent|null, builtin_agents[], allow_decision }
+ */
+export function parseHarnessProfile(text) {
+  let data
+  try {
+    data = JSON.parse(String(text ?? ""))
+  } catch {
+    throw new Error("harness.json nao e JSON valido; delegacao bloqueada (sem fallback)")
+  }
+  const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
+  if (
+    !isObject(data) ||
+    !nonEmpty(data.harness) ||
+    !nonEmpty(data.agent_field) ||
+    !(data.default_agent === null || nonEmpty(data.default_agent)) ||
+    !Array.isArray(data.builtin_agents) ||
+    !data.builtin_agents.every(nonEmpty) ||
+    typeof data.allow_decision !== "boolean"
+  ) {
+    throw new Error("harness.json com formato inesperado; delegacao bloqueada (sem fallback)")
+  }
+  return Object.freeze({ ...data, builtin_agents: Object.freeze([...data.builtin_agents]) })
+}
+
+/**
+ * Resolve the requested agent from the harness's agent field only.
  * Returns { agent } or { error }; the prompt is never used to pick an agent.
  */
-export function requestedAgent(toolInput) {
-  const input = toolInput && typeof toolInput === "object" && !Array.isArray(toolInput)
-    ? toolInput
-    : {}
-  const raw = input.subagent_type
-  if (raw === undefined || raw === null) return { agent: DEFAULT_AGENT }
+export function requestedAgent(toolInput, profile) {
+  const input = isObject(toolInput) ? toolInput : {}
+  const raw = input[profile.agent_field]
+  const fallback = profile.default_agent
+  const missing = `${profile.agent_field} ausente e ${profile.harness} sem agente padrao; delegacao bloqueada (sem fallback)`
+  if (raw === undefined || raw === null) return fallback ? { agent: fallback } : { error: missing }
   if (typeof raw !== "string") {
-    return { error: `subagent_type invalido (${typeof raw}); esperado texto com o nome do agente (sem fallback)` }
+    return { error: `${profile.agent_field} invalido (${typeof raw}); esperado texto com o nome do agente (sem fallback)` }
   }
-  return { agent: raw.trim() || DEFAULT_AGENT }
+  const agent = raw.trim() || fallback
+  return agent ? { agent } : { error: missing }
 }
 
 /**
  * Pure interception decision for one PreToolUse payload.
- * The harness matcher selects delegation tools (Agent/Task); this function
- * refuses every event it cannot interpret, so no path allows an unobserved
- * delegation. Returns { intercept, agent, builtin, reason }.
+ * The harness matcher selects delegation tools; this function refuses every
+ * event it cannot interpret, so no path allows an unobserved delegation.
+ * Returns { intercept, agent, builtin, reason }.
  */
-export function decideInterception(event) {
-  if (!event || typeof event !== "object" || Array.isArray(event)) {
-    return { intercept: false, agent: null, builtin: false, reason: "payload do hook invalido (esperado objeto); delegacao bloqueada (sem fallback)" }
+export function decideInterception(event, profile) {
+  const refuse = (reason) => ({ intercept: false, agent: null, builtin: false, reason })
+  if (!isObject(event)) {
+    return refuse("payload do hook invalido (esperado objeto); delegacao bloqueada (sem fallback)")
   }
   if (event.hook_event_name !== HOOK_EVENT) {
-    return { intercept: false, agent: null, builtin: false, reason: `evento ${String(event.hook_event_name)} nao e ${HOOK_EVENT}; delegacao bloqueada (sem fallback)` }
+    return refuse(`evento ${String(event.hook_event_name)} nao e ${HOOK_EVENT}; delegacao bloqueada (sem fallback)`)
   }
   if (typeof event.tool_name !== "string" || !event.tool_name.trim()) {
-    return { intercept: false, agent: null, builtin: false, reason: "tool_name ausente; nao e possivel confirmar a ferramenta de delegacao (sem fallback)" }
+    return refuse("tool_name ausente; nao e possivel confirmar a ferramenta de delegacao (sem fallback)")
   }
-  const { agent, error } = requestedAgent(event.tool_input)
-  if (error) {
-    return { intercept: false, agent: null, builtin: false, reason: error }
-  }
-  const builtin = BUILTIN_AGENTS.includes(agent)
+  const { agent, error } = requestedAgent(event.tool_input, profile)
+  if (error) return refuse(error)
+  // Built-ins: comparacao exata com a lista do proprio harness.
+  const builtin = profile.builtin_agents.includes(agent)
   return {
     intercept: true,
     agent,
     builtin,
     reason: builtin
-      ? `agente built-in do harness '${agent}' (lista fixa); sem consulta ao indice`
+      ? `agente built-in de ${profile.harness} '${agent}' (lista do harness); sem consulta ao indice`
       : `lookup obrigatorio do agente '${agent}' no indice antes da delegacao`,
   }
 }
@@ -73,7 +92,7 @@ export function parseHookInput(text) {
   } catch {
     throw new Error("stdin do hook nao e JSON valido; delegacao bloqueada (sem fallback)")
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
+  if (!isObject(data)) {
     throw new Error("stdin do hook nao e um objeto; delegacao bloqueada (sem fallback)")
   }
   return data
@@ -93,12 +112,10 @@ export function parseLookupResult(stdout, agentName) {
     throw new Error("lookup devolveu saida nao-JSON; delegacao bloqueada (sem fallback)")
   }
   if (
-    !data ||
-    typeof data !== "object" ||
-    Array.isArray(data) ||
+    !isObject(data) ||
     data.mode !== "name" ||
     !Array.isArray(data.matches) ||
-    !data.matches.every((match) => match && typeof match === "object" && typeof match.slug === "string" && match.slug)
+    !data.matches.every((match) => isObject(match) && typeof match.slug === "string" && match.slug)
   ) {
     throw new Error("lookup devolveu formato inesperado; delegacao bloqueada (sem fallback)")
   }
@@ -113,29 +130,34 @@ export function parseLookupResult(stdout, agentName) {
   return data
 }
 
-/** allow carries ONLY the stdout observed from the CLI, verbatim. */
-export function allowDecision(stdout) {
+/**
+ * allow carries ONLY the stdout observed from the CLI, verbatim. Harnesses
+ * where `allow` requires a rewritten input (profile.allow_decision = false)
+ * get the context alone, which lets the call proceed.
+ */
+export function allowDecision(stdout, profile) {
   const observed = String(stdout ?? "")
   if (!observed.trim()) {
     throw new Error("stdout do lookup vazio; delegacao bloqueada (sem fallback)")
   }
-  return {
-    hookSpecificOutput: {
-      hookEventName: HOOK_EVENT,
+  const output = { hookEventName: HOOK_EVENT, additionalContext: observed }
+  if (profile.allow_decision) {
+    Object.assign(output, {
       permissionDecision: "allow",
       permissionDecisionReason: "Lookup observado no indice; nenhuma capacidade inferida.",
-      additionalContext: observed,
-    },
+    })
   }
+  return { hookSpecificOutput: output }
 }
 
-/** allow for a fixed built-in: no index fact is claimed, so no context. */
-export function allowBuiltinDecision(agent) {
+/** allow for a listed built-in: no index fact is claimed, so no context. */
+export function allowBuiltinDecision(agent, profile) {
+  if (!profile.allow_decision) return {}
   return {
     hookSpecificOutput: {
       hookEventName: HOOK_EVENT,
       permissionDecision: "allow",
-      permissionDecisionReason: `Agente built-in do harness '${agent}' (lista fixa); nao consta do indice, nenhuma capacidade afirmada.`,
+      permissionDecisionReason: `Agente built-in de ${profile.harness} '${agent}' (lista do harness); nao consta do indice, nenhuma capacidade afirmada.`,
     },
   }
 }

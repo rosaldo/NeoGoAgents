@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.3** (2026-12-01) · `fix` — move the lookup hook's harness facts (agent field, default agent, built-in list, sources) to a per-adapter harness.json; the shared PreToolUse core embeds no harness name
 - **v2.37.2** (2026-12-01) · `fix` — resolve the Claude lookup hook by exact subagent_type (slug or frontmatter name), deny names outside the index, allow a fixed built-in list; agent-lookup --name accepts name
 - **v2.37.1** (2026-12-01) · `fix` — recheck tag and start time before KILL, refuse TAB/LF roots, pass registry data to awk via ENVIRON, name the mkdir lock on exit 4, add exit 1/2/3 and PID 1 tests
 - **v2.37.0** (2026-12-01) · `feat` — add --json to status, procs and reap, exit 3 on fail-closed and 4 on a busy lock (NEOGO_LOCK_WAIT), and record the harness start time so a reused PID no longer keeps entries alive

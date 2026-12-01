@@ -1,4 +1,4 @@
-// Orchestration of the Claude PreToolUse hook. Both side effects (reading
+// Orchestration of the PreToolUse lookup hook. Both side effects (reading
 // stdin, writing stdout) and the lookup runner are injected, so the whole
 // hook path is testable with a fake runner and simulated streams.
 import {
@@ -21,21 +21,26 @@ export const EXIT_IO = 1
  * Build a decision for one parsed event. Never throws: every failure becomes
  * an explicit deny. `runLookup(argv)` must return the CLI stdout as a string.
  */
-export async function decideHookResult(event, { runLookup, cliPath }) {
+export async function decideHookResult(event, { runLookup, cliPath, loadProfile }) {
   if (typeof runLookup !== "function") {
     throw new TypeError("runLookup e obrigatorio; nao ha fallback para memoria do modelo")
   }
   if (!cliPath) {
     throw new TypeError("cliPath e obrigatorio; nenhum outro CLI e aceito")
   }
+  if (typeof loadProfile !== "function") {
+    throw new TypeError("loadProfile e obrigatorio; o perfil do harness vem do harness.json do adapter")
+  }
   try {
-    const decision = decideInterception(event)
+    // Perfil ilegivel ou invalido cai no catch: deny explicito.
+    const profile = loadProfile()
+    const decision = decideInterception(event, profile)
     if (!decision.intercept) {
       return { output: denyDecision(decision.reason), outcome: "deny", reason: decision.reason, exitCode: EXIT_DECISION }
     }
     if (decision.builtin) {
       return {
-        output: allowBuiltinDecision(decision.agent),
+        output: allowBuiltinDecision(decision.agent, profile),
         outcome: "allow",
         reason: decision.reason,
         exitCode: EXIT_DECISION,
@@ -44,7 +49,7 @@ export async function decideHookResult(event, { runLookup, cliPath }) {
     const stdout = await runLookup(buildLookupArgv(cliPath, decision.agent))
     parseLookupResult(stdout, decision.agent)
     return {
-      output: allowDecision(stdout),
+      output: allowDecision(stdout, profile),
       outcome: "allow",
       reason: "lookup observado no indice",
       exitCode: EXIT_DECISION,

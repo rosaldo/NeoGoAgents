@@ -5,16 +5,18 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
+import { readFileSync } from "node:fs"
 import {
-  BUILTIN_AGENTS,
   decideInterception,
   buildLookupArgv,
+  parseHarnessProfile,
   parseLookupResult,
 } from "./decide.mjs"
 import { processHookStream } from "./intercept.mjs"
-import { runLookup as realLookup } from "./hook.mjs"
+import { runLookup as realLookup, loadProfile } from "./hook.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
+const PROFILE = loadProfile()
 const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
 
 const EVENT = (toolInput = { subagent_type: "Observed From Cli", prompt: "rode os testes" }) => ({
@@ -38,10 +40,11 @@ function sink() {
   }
 }
 
-async function streamHook(event, { runLookup, rawStdin }) {
+async function streamHook(event, { runLookup, rawStdin, profile = PROFILE }) {
   const stdin = Readable.from([Buffer.from(rawStdin ?? JSON.stringify(event))])
   const stdout = sink()
-  const result = await processHookStream(stdin, stdout, { runLookup, cliPath: CLI })
+  const loadProfile = typeof profile === "function" ? profile : () => profile
+  const result = await processHookStream(stdin, stdout, { runLookup, cliPath: CLI, loadProfile })
   const lines = stdout.text().trim().split("\n")
   assert.equal(lines.length, 1, "o hook deve emitir exatamente uma linha JSON")
   return { result, payload: JSON.parse(lines[0]) }
@@ -52,31 +55,54 @@ const neverCalled = async () => {
 }
 
 test("decideInterception resolve pelo subagent_type exato, nunca pelo prompt", () => {
-  const decision = decideInterception(EVENT({ subagent_type: "  Reality Checker ", prompt: "a and the gate" }))
+  const decision = decideInterception(EVENT({ subagent_type: "  Reality Checker ", prompt: "a and the gate" }), PROFILE)
   assert.equal(decision.intercept, true)
   assert.equal(decision.agent, "Reality Checker")
   assert.equal(decision.builtin, false)
 
-  const other = decideInterception({ ...EVENT(), hook_event_name: "PostToolUse" })
+  const other = decideInterception({ ...EVENT(), hook_event_name: "PostToolUse" }, PROFILE)
   assert.equal(other.intercept, false)
   assert.match(other.reason, /nao e PreToolUse/)
 
-  const bad = decideInterception(EVENT({ subagent_type: 42 }))
+  const bad = decideInterception(EVENT({ subagent_type: 42 }), PROFILE)
   assert.equal(bad.intercept, false)
   assert.match(bad.reason, /subagent_type invalido/)
 })
 
 test("subagent_type ausente ou vazio = general-purpose (built-in)", () => {
   for (const input of [{ prompt: "x" }, { subagent_type: "   " }, null]) {
-    const decision = decideInterception(EVENT(input))
+    const decision = decideInterception(EVENT(input), PROFILE)
     assert.equal(decision.intercept, true)
     assert.equal(decision.agent, "general-purpose")
     assert.equal(decision.builtin, true)
   }
 })
 
-test("lista fixa de built-ins do dono", () => {
-  assert.deepEqual([...BUILTIN_AGENTS], ["general-purpose", "Explore", "Plan", "web-fetch", "claude-code-guide"])
+test("built-ins sao DADO do harness (harness.json), nao codigo do nucleo", () => {
+  assert.deepEqual([...PROFILE.builtin_agents], ["general-purpose", "Explore", "Plan", "web-fetch", "claude-code-guide"])
+  const core = ["decide.mjs", "intercept.mjs", "hook.mjs"]
+    .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"))
+    .join("\n")
+  for (const name of PROFILE.builtin_agents) {
+    assert.ok(!core.includes(`"${name}"`), `nome de harness embutido no codigo: ${name}`)
+  }
+  assert.throws(() => parseHarnessProfile("{}"), /formato inesperado/)
+  assert.throws(() => parseHarnessProfile("nao json"), /nao e JSON/)
+})
+
+test("perfil ilegivel ou invalido = deny explicito", async () => {
+  for (const profile of [() => loadProfile("/caminho/inexistente/harness.json"), () => parseHarnessProfile("{}")]) {
+    const { result, payload } = await streamHook(EVENT(), { runLookup: neverCalled, profile })
+    assert.equal(result.outcome, "deny")
+    assert.match(payload.hookSpecificOutput.permissionDecisionReason, /harness\.json/)
+  }
+})
+
+test("mesma lista vazia: o built-in passa a ser consultado no indice (e negado)", async () => {
+  const empty = parseHarnessProfile(JSON.stringify({ ...PROFILE, builtin_agents: [] }))
+  const { result, payload } = await streamHook(EVENT({ subagent_type: "Explore" }), { runLookup: realLookup, profile: empty })
+  assert.equal(result.outcome, "deny")
+  assert.match(payload.hookSpecificOutput.permissionDecisionReason, /agente desconhecido/)
 })
 
 test("buildLookupArgv usa --name com o valor como UM argumento, sem shell", () => {

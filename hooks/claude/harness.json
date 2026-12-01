@@ -1,0 +1,11 @@
+{
+  "harness": "claude-code",
+  "agent_field": "subagent_type",
+  "default_agent": "general-purpose",
+  "builtin_agents": ["general-purpose", "Explore", "Plan", "web-fetch", "claude-code-guide"],
+  "allow_decision": true,
+  "sources": [
+    "https://code.claude.com/docs/en/sub-agents (built-in subagents: Explore, Plan, general-purpose; others: claude, statusline-setup, claude-code-guide, web-fetch)",
+    "owner decision 2026-12-01: allow exactly these five; missing subagent_type = general-purpose"
+  ]
+}

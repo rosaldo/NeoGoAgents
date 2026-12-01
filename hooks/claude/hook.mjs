@@ -1,20 +1,37 @@
 #!/usr/bin/env node
-// Claude Code PreToolUse entrypoint for the Maestro lookup (C.2).
+// PreToolUse entrypoint for the Maestro lookup (Claude Code and harnesses
+// that speak the same hook protocol, such as Codex).
 //
 // The harness launches this single fixed command (see registration.block).
 // The CLI itself is spawned WITHOUT a shell, with fixed argv, offline, and
 // no write. Every decision is emitted as JSON on stdout; deny never delegates.
 //
-// Only scripts/agent-lookup.py is executed here. No agent list, description
-// or tool capability exists in this file: all facts come from the CLI.
+// Only the lookup CLI is executed here. No agent list, description or tool
+// capability exists in this file: index facts come from the CLI, harness facts
+// from the harness.json installed next to this file.
 import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { fileURLToPath } from "node:url"
 import { processHookStream } from "./intercept.mjs"
+import { parseHarnessProfile } from "./decide.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
+// Sem "./": o perfil e o irmao deste arquivo, onde quer que ele esteja instalado.
+const PROFILE = fileURLToPath(new URL("harness.json", import.meta.url))
 const UV = "uvx"
+
+/** Read and validate the adapter's harness profile; throws = deny. */
+export function loadProfile(path = PROFILE) {
+  let text
+  try {
+    text = readFileSync(path, "utf8")
+  } catch (error) {
+    throw new Error(`harness.json ilegivel (${error.code || error.message}); delegacao bloqueada (sem fallback)`)
+  }
+  return parseHarnessProfile(text)
+}
 const TIMEOUT_MS = 10_000
 
 /** Side effect: `uvx python <cli> --query <query>`, no shell, offline. */
@@ -67,6 +84,7 @@ if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
   const result = await processHookStream(process.stdin, process.stdout, {
     runLookup,
     cliPath: CLI,
+    loadProfile,
   })
   process.exitCode = result.exitCode
 }
