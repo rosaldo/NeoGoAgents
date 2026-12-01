@@ -42,12 +42,12 @@ Have an idea for a specialized agent? Great! Here's how to add one:
    > **Divisions are defined by `divisions.json`** (repo root) — the single source of
    > truth for the division set, validated in CI by `scripts/check-divisions.sh`.
    > **Proposing a new division** means: create the directory, add an entry to
-   > `divisions.json` (label/icon/color), and add it to `AGENT_DIRS` in both
-   > `scripts/convert.sh` and `scripts/lint-agents.sh`. The check fails the build
+   > `divisions.json` (label/icon/color), and add it to `AGENT_DIRS` in
+   > `scripts/lint-agents.sh`. The check fails the build
    > unless all of these agree and the directory contains at least one agent file.
    >
    > Note: `strategy/` (NEXUS playbooks/runbooks — no agent frontmatter) and
-   > `integrations/` (generated per-tool output from `convert.sh`) are **not**
+   > `integrations/` (generated per-tool output from `install.sh`) are **not**
    > divisions and must never be added to the division lists.
 
 3. **Create your agent file** following the template below
@@ -175,9 +175,8 @@ OpenClaw's workspace format and help other tools parse your agent:
 
 No special formatting is required — just keep persona-related sections
 (identity, communication, rules) grouped separately from operational
-sections (mission, deliverables, workflow, metrics). The `convert.sh`
-script uses these section headers to automatically split agents into
-tool-specific formats.
+sections (mission, deliverables, workflow, metrics). The installer uses these
+section headers to automatically split agents into tool-specific formats.
 
 ### Agent Design Principles
 
@@ -242,12 +241,11 @@ Want agency-agents to install into a new tool (a CLI, editor, or agent runtime)?
 **The checklist:**
 
 1. **`tools.json`** — add an entry with `id`, `label`, `kebab`, `format`, `installKind`, `dest`, plus detect/version/scope and display fields. **Reuse an existing `format`** if your tool's rendered files are byte-identical to another's (e.g. tools that consume `SKILL.md` share `"format": "skill-md"` — no new renderer needed). Set `installKind` to `per-agent`, `roster`, or `plugin`. Set `icon` to `null` unless the [app](https://github.com/msitarzewski/agency-agents-app) ships a brand SVG for it.
-2. **`scripts/convert.sh`** — add a `convert_<tool>()` (or reuse a shared `format` renderer) and wire it into the tool list + `--help`.
-3. **`scripts/install.sh`** — add an `install_<tool>()` and register it in `ALL_TOOLS` + detection/labeling + `--help`.
-4. **`.gitignore`** — add a rule for your tool's generated output under `integrations/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `convert.sh` and are **never committed** (see "Things we'll always close" below) — only `integrations/<tool>/README.md` is tracked. Match an existing per-tool entry.
-5. **`integrations/<tool>/README.md`** — a short doc for the integration (every tool has one; it's the only committed file in the tool's directory).
-6. **Run `./scripts/check-tools.sh`** — it must pass. It cross-checks `tools.json` against `install.sh` and `convert.sh` and flags anything missing.
-7. **Run `./scripts/test-install.sh`** — it must pass. It installs into throwaway
+2. **`scripts/install.sh`** — add a `convert_<tool>()` renderer (or reuse a shared `format` renderer), register it in `CONVERT_TOOLS` + the tool list, and add an `install_<tool>()` with detection/labeling + `--help`.
+3. **`.gitignore`** — add a rule for your tool's generated output under `integrations/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `install.sh` and are **never committed** (see "Things we'll always close" below) — only `integrations/<tool>/README.md` is tracked. Match an existing per-tool entry.
+4. **`integrations/<tool>/README.md`** — a short doc for the integration (every tool has one; it's the only committed file in the tool's directory).
+5. **Run `./scripts/check-tools.sh`** — it must pass. It cross-checks `tools.json` against `install.sh` and flags anything missing.
+6. **Run `./scripts/test-install.sh`** — it must pass. It installs into throwaway
    sandboxes (never your real `$HOME`) and pins the installer's observable
    contract: where files land, that `--path` beats the tool's env var, that
    `--division` / `--agent` / `--agents-file` filter, that `--dry-run` writes
@@ -308,7 +306,7 @@ For anything beyond that, here's how we keep things smooth:
 We love ambitious ideas — a [Discussion](https://github.com/msitarzewski/agency-agents/discussions) just gives the community a chance to align on approach before code gets written. It saves everyone time, especially yours.
 
 #### Things we'll always close
-- **Committed build output**: Generated files (`_site/`, compiled assets, converted agent files) should never be checked in. Users run `convert.sh` locally; its output is gitignored. When adding a new tool, adding that `.gitignore` rule is your step — see [Adding a Tool Integration](#adding-a-tool-integration).
+- **Committed build output**: Generated files (`_site/`, compiled assets, converted agent files) should never be checked in. Users run `install.sh` locally; its output is gitignored. When adding a new tool, adding that `.gitignore` rule is your step — see [Adding a Tool Integration](#adding-a-tool-integration).
 - **PRs that bulk-modify existing agents** without a prior discussion — even well-intentioned reformatting can create merge conflicts for other contributors.
 - **Near-duplicate "re-skins"**: New agents that are find-replace copies of an existing one (e.g. swapping a country or platform name) rather than genuinely new specialists. Run `scripts/check-agent-originality.sh` before submitting — CI runs it automatically.
 

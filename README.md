@@ -71,7 +71,7 @@ Spawn it as a subagent (`@maestro` in harnesses that use the installed `name:` s
 cp -r skills/maestro ~/.claude/skills/
 ```
 
-In OpenCode, Maestro is the one agent generated as `primary` (via `opencode_mode: primary` in its source), so it shows up in the `/agents` selector next to `build` and `plan`; every other agent stays a `subagent` for `@mention`. Run `./scripts/convert.sh --tool opencode`, then install, to pick this up.
+In OpenCode, Maestro is the one agent generated as `primary` (via `opencode_mode: primary` in its source), so it shows up in the `/agents` selector next to `build` and `plan`; every other agent stays a `subagent` for `@mention`. Installing with `./scripts/install.sh --tool opencode` picks this up.
 
 ### Option 3: Use as Reference
 
@@ -86,10 +86,8 @@ Browse the agents below and copy/adapt the ones you need!
 ### Option 4: Use with Other Tools (GitHub Copilot, Antigravity, Gemini CLI, OpenCode, OpenClaw, Cursor, Aider, Windsurf, Kimi Code, Codex, Osaurus, Hermes, Mistral Vibe)
 
 ```bash
-# Step 1 -- generate integration files for all supported tools
-./scripts/convert.sh
-
-# Step 2 -- install interactively (default user scope; 13 tools)
+# Install interactively (default user scope; 13 tools). Integration files
+# for each selected tool are generated on demand -- no separate step.
 ./scripts/install.sh
 
 # Or target a specific tool directly, with an explicit scope
@@ -671,7 +669,7 @@ See the **[Nexus Spatial Discovery Exercise](examples/nexus-spatial-discovery.md
 
 We welcome contributions! Here's how you can help:
 
-Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `convert.sh`, `install.sh` and the Hermes builder inline into every integration.
+Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `install.sh` and the Hermes builder inline into every integration.
 
 Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and `quant-engine/`. Every commit also runs `scripts/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `scripts/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
 
@@ -791,17 +789,14 @@ For the v2 runtime story, see the [integrations guide](integrations/README.md): 
 
 ### ⚡ Quick Install
 
-**Step 1 -- Generate integration files:**
-```bash
-./scripts/convert.sh
-# Faster (parallel, output order may vary): ./scripts/convert.sh --parallel
-```
-
-**Step 2 -- Install (interactive by default in a terminal):**
+**Install (interactive by default in a terminal):**
 ```bash
 ./scripts/install.sh
 # Faster (parallel, output order may vary): ./scripts/install.sh --no-interactive --parallel
 ```
+
+Integration files for each selected tool are generated on demand (and
+regenerated when sources change), so there is no separate conversion step.
 
 With no flags the installer uses `tools.json` and the default `user` scope (13
 tools). Use `--scope project` for the 12 project-scope tools, or `--tool <id>
@@ -857,8 +852,6 @@ gate. The wizard shows a checkbox UI and lets you pick exactly what to install:
 **Faster runs (parallel)** — On multi-core machines, use `--parallel` so each tool is processed in parallel. Output order across tools is non-deterministic. Works with both interactive and non-interactive install: e.g. `./scripts/install.sh --interactive --parallel` (pick tools, then install in parallel) or `./scripts/install.sh --no-interactive --parallel`. Job count defaults to `nproc` (Linux), `sysctl -n hw.ncpu` (macOS), or 4; override with `--jobs N`.
 
 ```bash
-./scripts/convert.sh --parallel                    # convert all tools in parallel
-./scripts/convert.sh --parallel --jobs 8           # cap parallel jobs
 ./scripts/install.sh --no-interactive --parallel   # all user-scope tools, in parallel
 ./scripts/install.sh --interactive --parallel      # pick tools, then install in parallel
 ./scripts/install.sh --no-interactive --parallel --jobs 4
@@ -922,11 +915,10 @@ See [integrations/antigravity/README.md](integrations/antigravity/README.md) for
 <details>
 <summary><strong>Gemini CLI</strong></summary>
 
-Installs as Gemini CLI subagents.
-On a fresh clone, generate the Gemini agent files before running the installer.
+Installs as Gemini CLI subagents. The installer generates the agent files on
+demand, so a fresh clone needs no separate conversion step.
 
 ```bash
-./scripts/convert.sh --tool gemini-cli
 ./scripts/install.sh --tool gemini-cli --scope user
 ```
 
@@ -1018,7 +1010,6 @@ See [integrations/windsurf/README.md](integrations/windsurf/README.md) for detai
 Each agent becomes a workspace with `SOUL.md`, `AGENTS.md`, and `IDENTITY.md` in `~/.openclaw/agency-agents/`.
 
 ```bash
-./scripts/convert.sh --tool openclaw
 ./scripts/install.sh --tool openclaw --scope user
 ```
 
@@ -1036,10 +1027,7 @@ Qwen Code supports both scopes: `--scope project` writes to `.qwen/agents/` in
 your project root; the default `--scope user` writes to `~/.qwen/agents/`.
 
 ```bash
-# Convert (required on a fresh clone)
-./scripts/convert.sh --tool qwen
-
-# Install in the chosen scope
+# Install in the chosen scope (agent files are generated on demand)
 ./scripts/install.sh --tool qwen --scope user
 cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scope project
 ```
@@ -1059,8 +1047,7 @@ cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scop
 Agents are converted to Kimi Code CLI format (YAML + system prompt) and installed to `~/.config/kimi/agents/`.
 
 ```bash
-# Convert and install (user-only tool)
-./scripts/convert.sh --tool kimi
+# Install (user-only tool; agent files are generated on demand)
 ./scripts/install.sh --tool kimi --scope user
 ```
 
@@ -1085,7 +1072,6 @@ See [integrations/kimi/README.md](integrations/kimi/README.md) for details.
 Each agent is converted into a Codex custom agent TOML file and installed to `~/.codex/agents/`.
 
 ```bash
-./scripts/convert.sh --tool codex
 ./scripts/install.sh --tool codex --scope user
 ```
 
@@ -1104,11 +1090,13 @@ See [integrations/codex/README.md](integrations/codex/README.md) for details.
 When you add new agents or edit existing ones, regenerate all integration files:
 
 ```bash
-./scripts/convert.sh                    # regenerate all (serial)
-./scripts/convert.sh --parallel         # regenerate all in parallel (faster)
-./scripts/convert.sh --tool codex       # regenerate just one tool
-./scripts/convert.sh --tool cursor      # regenerate just one tool
+./scripts/install.sh --convert-only            # regenerate for all user-scope tools
+./scripts/install.sh --tool codex --convert-only  # regenerate just one tool
+./scripts/install.sh --tool cursor --convert-only # regenerate just one tool
 ```
+
+Installs regenerate stale outputs automatically; `--convert-only` is for
+refreshing the checked-out `integrations/` tree without installing anything.
 
 ---
 

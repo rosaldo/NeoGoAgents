@@ -10,13 +10,10 @@ fields: `name`, `description`, and `developer_instructions`.
 
 - [Codex](https://developers.openai.com/codex/overview) installed
 
-### Convert And Install
+### Install
 
 ```bash
-# Generate integration files (required on fresh clone)
-./scripts/convert.sh --tool codex
-
-# Install agents (Codex supports both user and project scopes)
+# The installer generates the TOML files on demand.
 ./scripts/install.sh --tool codex --scope user
 # Project copy: ./scripts/install.sh --tool codex --scope project
 ```
@@ -58,18 +55,24 @@ generated filename slug is only for filesystem safety.
 After modifying source agents:
 
 ```bash
-./scripts/convert.sh --tool codex
 ./scripts/install.sh --tool codex --scope user
+```
+
+Installs regenerate stale TOML files automatically. To refresh them without
+installing:
+
+```bash
+./scripts/install.sh --tool codex --convert-only
 ```
 
 ## Troubleshooting
 
 ### Codex integration not found
 
-Generate the Codex artifacts before installing:
+Rerun the installer so it regenerates the Codex artifacts:
 
 ```bash
-./scripts/convert.sh --tool codex
+./scripts/install.sh --tool codex --scope user
 ```
 
 ### Codex not detected

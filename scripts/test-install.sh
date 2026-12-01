@@ -11,8 +11,9 @@
 #   * bash 3.2 + BSD userland, no jq, no GNU-only flags.
 #   * Never touches the real $HOME. Every case runs with HOME set to a fresh
 #     sandbox, so a broken default path writes into the sandbox, not your config.
-#   * Install cases exercise the two source tools (claude-code, copilot) so no
-#     case depends on convert.sh output being present or fresh; the OpenCode cap
+#   * Install cases that only need file layout use the source tools
+#     (claude-code, copilot); converted tools regenerate their integration files
+#     on demand, so no case depends on pre-generated output. The OpenCode cap
 #     cases below are --dry-run only and use a fake `opencode --version`.
 #
 # Usage: ./scripts/test-install.sh [-v]
@@ -156,6 +157,28 @@ listed=$(printf '%s\n' "$RUN_OUT" | grep -c "$FIRST_ENG_SLUG")
   || fail "--list agents includes $FIRST_ENG_SLUG"
 
 # ---------------------------------------------------------------------------
+# 1b. --convert-only renders exactly the selected tools
+# ---------------------------------------------------------------------------
+echo ""
+echo "convert-only"
+
+home="$(sandbox convert-only)"
+conv_out="$SANDBOX_ROOT/convert-only-out"
+RUN_OUT="$(HOME="$home" AGENCY_CONVERT_OUT="$conv_out" "$INSTALL" --no-interactive \
+  --tool gemini-cli,qwen --convert-only 2>&1)"
+RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+assert_eq 0 "$RUN_STATUS" "--convert-only for two tools exits 0"
+assert_eq 1 "$([[ -d "$conv_out/gemini-cli/agents" ]] && echo 1 || echo 0)" \
+  "--convert-only renders the first selected tool"
+assert_eq 1 "$([[ -d "$conv_out/qwen/agents" ]] && echo 1 || echo 0)" \
+  "--convert-only renders the second selected tool"
+assert_eq 0 "$([[ -d "$conv_out/opencode/agents" ]] && echo 1 || echo 0)" \
+  "--convert-only renders no unselected tool"
+assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" \
+  "--convert-only writes nothing under HOME"
+
+# ---------------------------------------------------------------------------
 # 2. --dry-run writes nothing
 # ---------------------------------------------------------------------------
 echo ""
@@ -205,7 +228,7 @@ echo "scope enforcement"
 
 home="$(sandbox out-of-scope-user)"
 project="$(sandbox out-of-scope-user-project)"
-run_install_at "$home" "$project" --tool cursor --scope user --no-convert
+run_install_at "$home" "$project" --tool cursor --scope user
 assert_eq 0 "$RUN_STATUS" "--tool cursor --scope user exits 0 (warn, not fail)"
 assert_eq 1 "$([[ "$RUN_OUT" == *"cursor: tools.json has no 'user' destination"* ]] && echo 1 || echo 0)" \
   "out-of-scope tool warns with the exact scope and cause"
@@ -216,7 +239,7 @@ assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "out-of-scope tool 
 
 home="$(sandbox out-of-scope-project)"
 project="$(sandbox out-of-scope-project-pwd)"
-run_install_at "$home" "$project" --tool osaurus --scope project --no-convert
+run_install_at "$home" "$project" --tool osaurus --scope project
 assert_eq 0 "$RUN_STATUS" "--tool osaurus --scope project exits 0 (warn, not fail)"
 assert_eq 1 "$([[ "$RUN_OUT" == *"osaurus: tools.json has no 'project' destination"* ]] && echo 1 || echo 0)" \
   "symmetric out-of-scope tool warns with the exact scope and cause"
@@ -285,11 +308,11 @@ assert_eq 0 "$(count_md "$home/from-env")" "env var destination is unused when -
 
 # aider and windsurf used to ignore --path entirely (hardcoded $PWD files).
 # The catalog-driven plan must now show the override for both (dry-run keeps
-# the case independent of convert.sh output).
+# the case independent of generated output).
 home="$(sandbox file-tool-path)"
 project="$(sandbox file-tool-path-pwd)"
 custom="$home/custom"
-run_install_at "$home" "$project" --no-convert --scope project --tool aider,windsurf --path "$custom" --dry-run
+run_install_at "$home" "$project" --scope project --tool aider,windsurf --path "$custom" --dry-run
 assert_eq 0 "$RUN_STATUS" "aider/windsurf --path dry-run exits 0"
 assert_eq 2 "$(printf '%s\n' "$RUN_OUT" | grep -cF "      -> $custom")" \
   "--path overrides both aider and windsurf destinations"
@@ -300,15 +323,15 @@ assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$project/CONVENTIONS.md  (ad
 
 # The exact-operation plan also reflects per-tool env vars, then --path on top.
 home="$(sandbox plan-env)"
-run_install "$home" --no-convert --tool opencode --dry-run
+run_install "$home" --tool opencode --dry-run
 assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/.config/opencode/agents/{slug}.md")" \
   "dry-run plan shows the catalog user destination for opencode"
 RUN_OUT="$(HOME="$home" OPENCODE_AGENTS_DIR="$home/from-env" "$INSTALL" --no-interactive \
-  --no-convert --tool opencode --dry-run 2>&1)"
+  --tool opencode --dry-run 2>&1)"
 assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-env/{slug}.md")" \
   "dry-run plan applies the per-tool env var"
 RUN_OUT="$(HOME="$home" OPENCODE_AGENTS_DIR="$home/from-env" "$INSTALL" --no-interactive \
-  --no-convert --tool opencode --path "$home/from-flag" --dry-run 2>&1)"
+  --tool opencode --path "$home/from-flag" --dry-run 2>&1)"
 assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-flag/{slug}.md")" \
   "dry-run plan applies --path over the env var"
 assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -cF "$home/from-env")" \
@@ -385,11 +408,11 @@ echo "parallel workers"
 
 # Two tools that write the same filenames into one shared --path would silently
 # overwrite each other (claude-code and copilot both copy the raw source as
-# <division>-<slug>.md). The installer must refuse, not clobber. Both tools work
-# under --no-convert, which keeps this case cheap in CI.
+# <division>-<slug>.md). The installer must refuse, not clobber. Both tools are
+# source tools, which keeps this case cheap in CI.
 home="$(sandbox path-collision)"
 dest="$home/My [Agents]/dest dir"
-run_install "$home" --tool claude-code,copilot --no-convert --agent "$FIRST_ENG_SLUG" --path "$dest"
+run_install "$home" --tool claude-code,copilot --agent "$FIRST_ENG_SLUG" --path "$dest"
 assert_eq 1 "$RUN_STATUS" "two tools that write the same filenames into one --path are refused"
 assert_eq 1 "$(printf '%s' "$RUN_OUT" | grep -c 'overwrite')" "the refusal explains the collision"
 assert_eq 0 "$(count_md "$dest")" "a refused install writes nothing"
@@ -622,7 +645,7 @@ run_install_oc_version() {
     printf '#!/bin/sh\n[ "$1" = "--version" ] && printf "opencode v%%s\\n" "%s"\n' "$version" > "$bindir/opencode"
   fi
   chmod +x "$bindir/opencode"
-  RUN_OUT="$(HOME="$home" PATH="$bindir:$PATH" "$INSTALL" --no-interactive --no-convert --dry-run --tool opencode "$@" 2>&1)"
+  RUN_OUT="$(HOME="$home" PATH="$bindir:$PATH" "$INSTALL" --no-interactive --dry-run --tool opencode "$@" 2>&1)"
   RUN_STATUS=$?
   $VERBOSE && printf '%s\n' "$RUN_OUT"
   return 0
@@ -669,7 +692,7 @@ printf '#!/bin/sh\n[ "$1" = "--version" ] && printf "opencode v1.15.3\\n"\n' > "
 printf '#!/bin/sh\n[ "$1" = "--version" ] && printf "opencode v2.3.2\\n"\n' > "$fixed_bin/opencode"
 chmod +x "$affected_bin/opencode" "$fixed_bin/opencode"
 RUN_OUT="$(HOME="$home" PATH="$affected_bin:$PATH" OPENCODE_BIN="$fixed_bin/opencode" \
-  "$INSTALL" --no-interactive --no-convert --dry-run --tool opencode 2>&1)"
+  "$INSTALL" --no-interactive --dry-run --tool opencode 2>&1)"
 RUN_STATUS=$?
 $VERBOSE && printf '%s\n' "$RUN_OUT"
 assert_eq 0 "$(warned)" "OPENCODE_BIN probes the chosen binary, not the first one on PATH"
@@ -699,6 +722,13 @@ for path in sorted(root.rglob("*")):
 PY
 }
 
+# snapshot_sources <dir> — like snapshot_tree, but without integrations/. That
+# tree is generated output the installer now refreshes on purpose; the contract
+# this guards is "no tracked source file changes".
+snapshot_sources() {
+  snapshot_tree "$1" | awk -F '\t' '$1 !~ /^integrations\//'
+}
+
 # changed_paths <before> <after> — relative paths whose sha256/size/mode/mtime
 # differ, were added, or were removed.
 changed_paths() {
@@ -723,8 +753,8 @@ PY
 # Case 4: --dry-run prints the exact operation set and writes nothing.
 home="$(sandbox maestro-dry)"
 project="$(sandbox maestro-dry-pwd)"
-snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.before"
-run_install_at "$home" "$project" --no-convert --tool opencode --scope user --dry-run
+snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.before"
+run_install_at "$home" "$project" --tool opencode --scope user --dry-run
 assert_eq 0 "$RUN_STATUS" "maestro --dry-run exits 0"
 for expected in \
   "$home/.config/opencode/AGENTS.md  (regra opencode;" \
@@ -750,23 +780,25 @@ do
 done
 assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under HOME"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "maestro --dry-run writes nothing under PWD"
-snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.after"
+snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.after"
 assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-dry-repo.before" \
   "$SANDBOX_ROOT/maestro-dry-repo.after" | wc -l | tr -d ' ')" \
-  "maestro --dry-run leaves the checkout byte/mode/mtime identical"
+  "maestro --dry-run leaves the source tree (outside integrations/) identical"
 
 # Case 2: --tool opencode --scope user writes only the OpenCode pair.
 home="$(sandbox maestro-opencode-user)"
 project="$(sandbox maestro-opencode-user-pwd)"
-snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.before"
+snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.before"
 snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.before"
-run_install_at "$home" "$project" --no-convert --tool opencode --scope user
+# Delete the generated output so this case proves install regenerates it.
+rm -rf "$REPO_ROOT/integrations/opencode/agents" "$REPO_ROOT/integrations/opencode/.convert-stamp"
+run_install_at "$home" "$project" --tool opencode --scope user
 assert_eq 0 "$RUN_STATUS" "--tool opencode --scope user exits 0"
-snapshot_tree "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.after"
+snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.after"
 snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.after"
 assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-opencode-repo.before" \
   "$SANDBOX_ROOT/maestro-opencode-repo.after" | wc -l | tr -d ' ')" \
-  "opencode install leaves the checkout byte/mode/mtime identical"
+  "opencode install leaves the source tree (outside integrations/) identical"
 changed_paths "$SANDBOX_ROOT/maestro-opencode-home.before" \
   "$SANDBOX_ROOT/maestro-opencode-home.after" > "$SANDBOX_ROOT/maestro-opencode-home.changed"
 foreign=$(grep -vE '^\.config/opencode/' "$SANDBOX_ROOT/maestro-opencode-home.changed" || true)
@@ -784,6 +816,10 @@ do
   [[ -f "$home/$expected" ]] && pass "opencode install wrote $expected" \
     || fail "opencode install wrote $expected" "missing"
 done
+assert_eq 1 "$([[ -f "$REPO_ROOT/integrations/opencode/agents/maestro.md" ]] && echo 1 || echo 0)" \
+  "opencode install generates its integration files on demand"
+assert_eq 1 "$([[ -f "$REPO_ROOT/integrations/opencode/.convert-stamp" ]] && echo 1 || echo 0)" \
+  "opencode conversion is stamped for staleness detection"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
   "opencode user install writes nothing under PWD"
 # Companion instalados devem ser autocontidos: nem caminho do checkout, nem
@@ -825,7 +861,7 @@ cp -a "$REPO_ROOT" "$moved_repo"
 home2="$(sandbox maestro-moved-reinstall-home)"
 project2="$(sandbox maestro-moved-reinstall-pwd)"
 mkdir -p "$project2"
-RUN_OUT="$(cd "$project2" && HOME="$home2" "$moved_repo/scripts/install.sh" --no-interactive --no-convert --tool opencode --scope user 2>&1)"
+RUN_OUT="$(cd "$project2" && HOME="$home2" "$moved_repo/scripts/install.sh" --no-interactive --tool opencode --scope user 2>&1)"
 RUN_STATUS=$?
 $VERBOSE && printf '%s\n' "$RUN_OUT"
 assert_eq 0 "$RUN_STATUS" "reinstall from moved checkout exits 0"
@@ -870,14 +906,14 @@ fi
 # follows the same scope. Out-of-scope tools warn and write nothing.
 home="$(sandbox maestro-scope-user)"
 project="$(sandbox maestro-scope-user-pwd)"
-run_install_at "$home" "$project" --no-convert --dry-run
+run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
 assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((regra |import |adapter )')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
 home="$(sandbox maestro-scope-project)"
 project="$(sandbox maestro-scope-project-pwd)"
-run_install_at "$home" "$project" --no-convert --scope project --dry-run
+run_install_at "$home" "$project" --scope project --dry-run
 assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "project scope selects exactly 12 tools"
 assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (adapter copilot')" \
@@ -885,7 +921,7 @@ assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (adapter copilo
 # A tool whose adapter lives in the other scope is reported, never written.
 home="$(sandbox maestro-other-scope)"
 project="$(sandbox maestro-other-scope-pwd)"
-run_install_at "$home" "$project" --no-convert --tool opencode --scope project
+run_install_at "$home" "$project" --tool opencode --scope project
 assert_eq 0 "$(find "$project" -type f -name 'neogo-maestro-lookup*' | wc -l | tr -d ' ')" \
   "opencode project scope writes no maestro lookup registration into the project directory"
 case "$RUN_OUT" in

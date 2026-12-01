@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression coverage for YAML frontmatter emitted by convert.sh.
+# Regression coverage for YAML frontmatter emitted by the install converters.
 
 set -euo pipefail
 
@@ -9,7 +9,7 @@ OUTPUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/agency-convert-frontmatter.XXXXXX")"
 trap 'rm -rf "$OUTPUT_DIR"' EXIT
 
 for tool in gemini-cli opencode qwen; do
-  "$SCRIPT_DIR/convert.sh" --tool "$tool" --out "$OUTPUT_DIR" >/dev/null
+  AGENCY_CONVERT_OUT="$OUTPUT_DIR" "$SCRIPT_DIR/install.sh" --tool "$tool" --convert-only >/dev/null
 done
 
 assert_quoted() {

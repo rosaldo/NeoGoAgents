@@ -69,7 +69,7 @@ command -v uvx >/dev/null 2>&1 || { echo "ERROR: uvx is required." >&2; exit 2; 
 uvx --with pyyaml python -c 'import yaml, tomllib' 2>/dev/null \
   || { echo "ERROR: uvx python needs PyYAML and tomllib (3.11+)." >&2; exit 2; }
 
-# get_field (quote-aware) and agent_slug — the same helpers convert.sh uses,
+# get_field (quote-aware) and agent_slug — the same helpers install.sh uses,
 # so the "expected" side is derived exactly the way the generator derives it.
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
@@ -102,8 +102,8 @@ TOOLS="antigravity gemini-cli opencode cursor aider windsurf openclaw qwen zcode
 if [[ -z "$OUT" ]]; then
   OUT="$TMP/out"; mkdir -p "$OUT"
   for t in $TOOLS; do
-    "$SCRIPT_DIR/convert.sh" --tool "$t" --out "$OUT" >/dev/null 2>&1 \
-      || { echo "ERROR: convert.sh --tool $t failed." >&2; exit 1; }
+    AGENCY_CONVERT_OUT="$OUT" "$SCRIPT_DIR/install.sh" --tool "$t" --convert-only >/dev/null 2>&1 \
+      || { echo "ERROR: install.sh --tool $t --convert-only failed." >&2; exit 1; }
   done
 fi
 

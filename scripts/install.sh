@@ -3,9 +3,10 @@
 # --- USAGE-START ---  (sentinel for usage(); do not remove)
 # install.sh -- Install The Agency agents into your local agentic tool(s).
 #
-# Reads converted files from integrations/ and copies them to the appropriate
-# config directory for each tool. Run scripts/convert.sh first if integrations/
-# is missing or stale.
+# Converts the source agents into each selected tool's format on demand
+# (integrations/<tool>/, re-rendered when missing or stale) and copies the
+# result to that tool's config directory. One command does both steps: there is
+# no separate converter to run first.
 #
 # Usage:
 #   ./scripts/install.sh [scope] [selection] [mode] [behavior]
@@ -50,7 +51,8 @@
 # Behavior:
 #   --interactive         Show the interactive wizard (default when run in a terminal)
 #   --no-interactive      Skip the wizard, install all detected tools
-#   --no-convert          Don't auto-run convert.sh when integration files are missing
+#   --convert-only        Regenerate integration files for the selected tools and
+#                         exit without installing anything
 #   --dry-run             Print the plan and exit without writing anything
 #   --list [tools|teams|agents]   List and exit
 #   --parallel            Install tools in parallel (output buffered per tool)
@@ -145,6 +147,11 @@ INTEGRATIONS="$REPO_ROOT/integrations"
 . "$SCRIPT_DIR/lib.sh"
 
 ALL_TOOLS=(claude-code copilot antigravity gemini-cli opencode openclaw cursor aider windsurf qwen zcode kimi codex osaurus hermes vibe)
+# Tools whose install is rendered from source agents into integrations/<tool>/
+# before copying. claude-code and copilot install the source .md verbatim and
+# are deliberately absent. scripts/check-tools.sh compares this list to
+# tools.json so a converter can never be added without its catalog entry.
+CONVERT_TOOLS=(antigravity gemini-cli opencode cursor aider windsurf openclaw qwen zcode kimi codex osaurus hermes vibe)
 
 # ---------------------------------------------------------------------------
 # tools.json catalog — source of truth for tool list, scope and destinations.
@@ -236,7 +243,7 @@ PY
   sorted_json="$(printf '%s\n' "${CATALOG_KEYS[@]}" | sort)"
   [[ "$sorted_all" == "$sorted_json" ]] || {
     err "tools.json tool list disagrees with ALL_TOOLS in scripts/install.sh."
-    err "Fix: update ALL_TOOLS (and convert.sh if needed), then run scripts/check-tools.sh."
+    err "Fix: update ALL_TOOLS, then run scripts/check-tools.sh."
     exit 1
   }
 }
@@ -392,6 +399,7 @@ FILTER_DIVISIONS=()      # --division
 FILTER_AGENTS=()         # --agent
 AGENTS_FILE=""           # --agents-file
 DRY_RUN=false            # --dry-run
+CONVERT_ONLY=false       # --convert-only
 SELECTION_ACTIVE=false   # true once any agent-level filter is applied
 _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
@@ -486,7 +494,6 @@ selected_agent_count_all() {
 worker_flags() {
   local out=" --scope $SCOPE" d a
   $USE_LINK && out="$out --link"
-  $AUTO_CONVERT || out="$out --no-convert"
   [[ -n "$OVERRIDE_PATH" ]] && out="$out --path $OVERRIDE_PATH"
   for d in ${FILTER_DIVISIONS[@]+"${FILTER_DIVISIONS[@]}"}; do out="$out --division $d"; done
   for a in ${FILTER_AGENTS[@]+"${FILTER_AGENTS[@]}"}; do out="$out --agent $a"; done
@@ -517,7 +524,7 @@ install_file() {
 # Markdown file. Claude Code and Copilot read only the .md they are given: they
 # do not follow a sibling <agent>.reference.md. Since Task 17 split oversized
 # cores, inlining the reference here is the only way those tools see the full
-# agent. get_body (lib.sh) is the same helper convert.sh uses, so source and
+# agent. get_body (lib.sh) is the same helper the converters use, so source and
 # raw-source formats cannot drift apart.
 install_agent_md() {
   local src="$1" dest="$2"
@@ -630,19 +637,59 @@ integration_ready() {
   esac
 }
 
-# ensure_converted <tool> — auto-run convert.sh if a converted tool's output
-# is missing (absorbs #426). No-op for source tools and when --no-convert.
+# convert_inputs_newer_than <stamp> — true when any input the converters read
+# was modified after <stamp>. Sources: every agent file (including split
+# .reference.md cores), the catalog contracts, and the converter itself
+# (this script + lib.sh + the Hermes builder).
+convert_inputs_newer_than() {
+  local stamp="$1" dir f
+  for f in "$REPO_ROOT/tools.json" "$REPO_ROOT/divisions.json" \
+           "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/lib.sh" \
+           "$SCRIPT_DIR/build-hermes-plugin.py"; do
+    [[ -f "$f" ]] || continue
+    [[ "$f" -nt "$stamp" ]] && return 0
+  done
+  for dir in "${ALL_DIVISIONS[@]}"; do
+    [[ -d "$REPO_ROOT/$dir" ]] || continue
+    if [[ -n "$(find "$REPO_ROOT/$dir" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# integration_stale <tool> — true when the tool's generated output is older than
+# its inputs (or predates the stamp, i.e. was produced by an older installer).
+integration_stale() {
+  local stamp="$INTEGRATIONS/$1/$CONVERT_STAMP_NAME"
+  [[ -f "$stamp" ]] || return 0
+  convert_inputs_newer_than "$stamp"
+}
+
+# ensure_converted <tool> — render a converted tool's integration files when
+# they are missing OR stale, so an install never copies yesterday's output.
+# No-op for the source tools (claude-code, copilot). Conversion happens for the
+# selected tool only: installing several tools converts each of them and no
+# other.
 ensure_converted() {
   local tool="$1"
-  $AUTO_CONVERT || return 0
-  if ! integration_ready "$tool"; then
-    warn "$tool: integration files missing — running convert.sh --tool $tool"
-    "$SCRIPT_DIR/convert.sh" --tool "$tool" >/dev/null 2>&1 \
-      && ok "$tool: generated integration files" \
-      || err "$tool: convert.sh failed; run it manually"
+  case "$tool" in
+    claude-code|copilot) return 0 ;;
+  esac
+  if integration_ready "$tool" && ! integration_stale "$tool"; then
+    return 0
   fi
+  if integration_ready "$tool"; then
+    dim "$tool: integration files are stale — regenerating"
+  else
+    dim "$tool: generating integration files"
+  fi
+  convert_tool "$tool" || {
+    err "$tool: conversion failed — fix the error above, then rerun ./scripts/install.sh --tool $tool"
+    return 1
+  }
+  ok "$tool: integration files ready"
 }
-AUTO_CONVERT=true     # --no-convert disables
 
 # Per-tool soft capacity. #27988 was a silent scan abort on early OpenCode
 # builds (reported on v1.15.3): one bad frontmatter file aborted discovery, so
@@ -746,6 +793,666 @@ filter_scope() {
 }
 
 # ---------------------------------------------------------------------------
+# Conversion engine
+#
+# install.sh is the only entry point that converts agents. Installing a
+# converted tool renders its integration files into integrations/<tool>/ on
+# demand (missing or stale), then copies them to the tool's destination. There
+# is no separate converter script to run first: `install.sh --tool <id>` is the
+# whole workflow, and installing several tools converts each selected tool and
+# no other.
+#
+# `--convert-only` renders the selected tools' integration files and exits,
+# without touching any tool configuration — useful after editing agents.
+# ---------------------------------------------------------------------------
+CONVERT_OUT="$INTEGRATIONS"
+CONVERT_STAMP_NAME=".convert-stamp"
+CONVERT_COUNT=0
+
+# Escape a value for a TOML basic string, including control characters that
+# cannot appear raw in TOML source.
+toml_escape_string() {
+  printf '%s' "$1" | perl -0pe '
+    s/\\/\\\\/g;
+    s/"/\\"/g;
+    s/\n/\\n/g;
+    s/\r/\\r/g;
+    s/\t/\\t/g;
+    s/\f/\\f/g;
+    s/\x08/\\b/g;
+    s/([\x00-\x07\x0B\x0E-\x1F\x7F])/sprintf("\\u%04X", ord($1))/ge;
+  '
+}
+
+# Quote a single-line value for a YAML frontmatter scalar. Single-quoted YAML
+# strings keep colons, hashes, backslashes, and Unicode literal, while doubling
+# an apostrophe is the only escaping rule required here.
+yaml_quote() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/''/g")"
+}
+
+# Map known color names and normalize to OpenCode-safe #RRGGBB values.
+resolve_opencode_color() {
+  local c="$1"
+  local mapped
+
+  c="$(printf '%s' "$c" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')"
+
+  case "$c" in
+    cyan)           mapped="#00FFFF" ;;
+    blue)           mapped="#3498DB" ;;
+    green)          mapped="#2ECC71" ;;
+    red)            mapped="#E74C3C" ;;
+    purple)         mapped="#9B59B6" ;;
+    orange)         mapped="#F39C12" ;;
+    teal)           mapped="#008080" ;;
+    indigo)         mapped="#6366F1" ;;
+    pink)           mapped="#E84393" ;;
+    gold)           mapped="#EAB308" ;;
+    amber)          mapped="#F59E0B" ;;
+    neon-green)     mapped="#10B981" ;;
+    neon-cyan)      mapped="#06B6D4" ;;
+    metallic-blue)  mapped="#3B82F6" ;;
+    yellow)         mapped="#EAB308" ;;
+    violet)         mapped="#8B5CF6" ;;
+    rose)           mapped="#F43F5E" ;;
+    lime)           mapped="#84CC16" ;;
+    gray)           mapped="#6B7280" ;;
+    fuchsia)        mapped="#D946EF" ;;
+    *)              mapped="$c" ;;
+  esac
+
+  if [[ "$mapped" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+    printf '#%s\n' "$(printf '%s' "${mapped#\#}" | tr '[:lower:]' '[:upper:]')"
+    return
+  fi
+
+  if [[ "$mapped" =~ ^[0-9a-fA-F]{6}$ ]]; then
+    printf '#%s\n' "$(printf '%s' "$mapped" | tr '[:lower:]' '[:upper:]')"
+    return
+  fi
+
+  printf '#6B7280\n'
+}
+
+# --- Per-tool renderers ----------------------------------------------------
+
+convert_antigravity() {
+  local file="$1"
+  local name description slug outdir outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="agency-$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outdir="$CONVERT_OUT/antigravity/$slug"
+  outfile="$outdir/SKILL.md"
+  mkdir -p "$outdir"
+
+  # Antigravity Agent-Skills SKILL.md — name + description frontmatter and the
+  # persona as the body, installed into ~/.gemini/config/skills/ (global) or
+  # <project>/.agents/skills/ (project). Standard fields only, so it stays a
+  # valid Agent-Skills skill for any host (and deterministic — no date stamp).
+  cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+---
+${body}
+HEREDOC
+}
+
+convert_osaurus() {
+  local file="$1"
+  local name description slug outdir outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="agency-$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  # Stage one dir per skill (install.sh copies into ~/.osaurus/skills/<name>/).
+  outdir="$CONVERT_OUT/osaurus/$slug"
+  outfile="$outdir/SKILL.md"
+  mkdir -p "$outdir"
+
+  # Osaurus skill format: the Anthropic "Agent Skills" SKILL.md — a directory
+  # named for the skill containing a SKILL.md with name + description frontmatter
+  # and the persona as the instruction body. Installs into ~/.osaurus/skills/.
+  # Kept to the standard fields so it stays compatible with any Agent-Skills host.
+  cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+---
+${body}
+HEREDOC
+}
+
+convert_codex() {
+  local file="$1"
+  local name description slug outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outfile="$CONVERT_OUT/codex/agents/${slug}.toml"
+  mkdir -p "$(dirname "$outfile")"
+
+  # Codex custom agent format: one TOML file per agent with minimal required
+  # fields only. Use a TOML basic string so control characters in the source
+  # body are encoded safely instead of producing invalid TOML.
+  cat > "$outfile" <<HEREDOC
+name = "$(toml_escape_string "$name")"
+description = "$(toml_escape_string "$description")"
+developer_instructions = "$(toml_escape_string "$body")"
+HEREDOC
+}
+
+convert_gemini_cli() {
+  local file="$1"
+  local name description slug outdir outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  # Gemini CLI subagent format: .md file in ~/.gemini/agents/
+  outdir="$CONVERT_OUT/gemini-cli/agents"
+  outfile="$outdir/${slug}.md"
+  mkdir -p "$outdir"
+
+  cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+---
+${body}
+HEREDOC
+}
+
+convert_opencode() {
+  local file="$1"
+  local name description color slug outfile body mode
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  color="$(resolve_opencode_color "$(get_field "color" "$file")")"
+  # Agents are subagents by default (they are reached through @mention). A
+  # source may opt into a primary agent — e.g. Maestro, so it appears in the
+  # OpenCode /agents selector like the built-in build/plan agents.
+  mode="$(get_field "opencode_mode" "$file")"
+  [[ -n "$mode" ]] || mode="subagent"
+  case "$mode" in
+    primary|subagent|all) ;;
+    *) warn "$file: invalid opencode_mode '$mode' — using subagent"; mode="subagent" ;;
+  esac
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outfile="$CONVERT_OUT/opencode/agents/${slug}.md"
+  mkdir -p "$CONVERT_OUT/opencode/agents"
+
+  # OpenCode agent format: .md with YAML frontmatter in .opencode/agents/.
+  # Named colors are resolved to hex via resolve_opencode_color().
+  cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$name")
+description: $(yaml_quote "$description")
+mode: ${mode}
+color: '${color}'
+---
+${body}
+HEREDOC
+}
+
+convert_cursor() {
+  local file="$1"
+  local name description slug outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outfile="$CONVERT_OUT/cursor/rules/${slug}.mdc"
+  mkdir -p "$CONVERT_OUT/cursor/rules"
+
+  # Cursor .mdc format: description + globs + alwaysApply frontmatter
+  cat > "$outfile" <<HEREDOC
+---
+description: $(yaml_quote "$description")
+globs: ""
+alwaysApply: false
+---
+${body}
+HEREDOC
+}
+
+convert_openclaw() {
+  local file="$1"
+  local name description slug outdir body
+  local soul_content="" agents_content=""
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outdir="$CONVERT_OUT/openclaw/$slug"
+  mkdir -p "$outdir"
+
+  # Split body sections into SOUL.md (persona) vs AGENTS.md (operations)
+  # by matching ## header keywords. Unmatched sections go to AGENTS.md.
+  #
+  # SOUL keywords: identity, learning & memory, communication, style,
+  #   critical rules, rules you must follow
+  # AGENTS keywords: everything else (mission, deliverables, workflow, etc.)
+
+  local current_target="agents"  # default bucket
+  local current_section=""
+  # While fence_marker is set, ## lines are code content, not section
+  # boundaries (issue #849). See lib.sh fence_open_p / fence_closes_p.
+  local fence_marker="" fence_len=0 fence_indent=0
+
+  while IFS= read -r line; do
+    if [[ -n "$fence_marker" ]]; then
+      current_section+="$line"$'\n'
+      if fence_closes_p "$line" "$fence_marker" "$fence_len" "$fence_indent"; then
+        fence_marker=""
+        fence_len=0
+        fence_indent=0
+      fi
+      continue
+    fi
+
+    if fence_open_p "$line"; then
+      fence_marker="${BASH_REMATCH[2]:0:1}"
+      fence_len=${#BASH_REMATCH[2]}
+      fence_indent=${#BASH_REMATCH[1]}
+      current_section+="$line"$'\n'
+      continue
+    fi
+
+    # Detect ## headers (with or without emoji prefixes)
+    if [[ "$line" =~ ^##[[:space:]] ]]; then
+      # Flush previous section
+      if [[ -n "$current_section" ]]; then
+        if [[ "$current_target" == "soul" ]]; then
+          soul_content+="$current_section"
+        else
+          agents_content+="$current_section"
+        fi
+      fi
+      current_section=""
+
+      # Classify this header by keyword (case-insensitive)
+      local header_lower
+      header_lower="$(echo "$line" | tr '[:upper:]' '[:lower:]')"
+
+      if [[ "$header_lower" =~ identity ]] ||
+         [[ "$header_lower" =~ learning.*memory ]] ||
+         [[ "$header_lower" =~ communication ]] ||
+         [[ "$header_lower" =~ style ]] ||
+         [[ "$header_lower" =~ critical.rule ]] ||
+         [[ "$header_lower" =~ rules.you.must.follow ]]; then
+        current_target="soul"
+      else
+        current_target="agents"
+      fi
+    fi
+
+    current_section+="$line"$'\n'
+  done <<< "$body"
+
+  # Flush final section
+  if [[ -n "$current_section" ]]; then
+    if [[ "$current_target" == "soul" ]]; then
+      soul_content+="$current_section"
+    else
+      agents_content+="$current_section"
+    fi
+  fi
+
+  # Write SOUL.md — persona, tone, boundaries
+  cat > "$outdir/SOUL.md" <<HEREDOC
+${soul_content}
+HEREDOC
+
+  # Write AGENTS.md — mission, deliverables, workflow
+  cat > "$outdir/AGENTS.md" <<HEREDOC
+${agents_content}
+HEREDOC
+
+  # Write IDENTITY.md — emoji + name + vibe from frontmatter, fallback to description
+  local emoji vibe
+  emoji="$(get_field "emoji" "$file")"
+  vibe="$(get_field "vibe" "$file")"
+
+  if [[ -n "$emoji" && -n "$vibe" ]]; then
+    cat > "$outdir/IDENTITY.md" <<HEREDOC
+# ${emoji} ${name}
+${vibe}
+HEREDOC
+  else
+    cat > "$outdir/IDENTITY.md" <<HEREDOC
+# ${name}
+${description}
+HEREDOC
+  fi
+}
+
+convert_qwen() {
+  local file="$1"
+  local name description tools slug outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  tools="$(get_field "tools" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outfile="$CONVERT_OUT/qwen/agents/${slug}.md"
+  mkdir -p "$(dirname "$outfile")"
+
+  # Qwen Code SubAgent format: .md with YAML frontmatter in ~/.qwen/agents/
+  # name and description required; tools optional (only if present in source)
+  if [[ -n "$tools" ]]; then
+    cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+tools: $(yaml_quote "$tools")
+---
+${body}
+HEREDOC
+  else
+    cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+---
+${body}
+HEREDOC
+  fi
+}
+
+convert_zcode() {
+  local file="$1"
+  local name description tools slug outfile body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  tools="$(get_field "tools" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outfile="$CONVERT_OUT/zcode/agents/${slug}.md"
+  mkdir -p "$(dirname "$outfile")"
+
+  # ZCode agent format (Z.ai GLM harness): .md with YAML frontmatter in
+  # .zcode/agents/ (project) or ~/.config/zcode/agents/ (global). name and
+  # description required; tools optional (only if present in source). Byte-
+  # identical to the qwen-md shape, which the Agency Agents app renders natively.
+  if [[ -n "$tools" ]]; then
+    cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+tools: $(yaml_quote "$tools")
+---
+${body}
+HEREDOC
+  else
+    cat > "$outfile" <<HEREDOC
+---
+name: $(yaml_quote "$slug")
+description: $(yaml_quote "$description")
+---
+${body}
+HEREDOC
+  fi
+}
+
+convert_kimi() {
+  local file="$1"
+  local name description slug outdir agent_file body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  outdir="$CONVERT_OUT/kimi/$slug"
+  agent_file="$outdir/agent.yaml"
+  mkdir -p "$outdir"
+
+  # Kimi Code CLI agent format: YAML with separate system prompt file
+  # Uses extend: default to inherit Kimi's default toolset
+  cat > "$agent_file" <<HEREDOC
+version: 1
+agent:
+  name: ${slug}
+  extend: default
+  system_prompt_path: ./system.md
+HEREDOC
+
+  # Write system prompt to separate file
+  cat > "$outdir/system.md" <<HEREDOC
+# ${name}
+
+${description}
+
+${body}
+HEREDOC
+}
+
+convert_vibe() {
+  local file="$1"
+  local name description slug outdir agent_file prompt_file body
+
+  name="$(get_field "name" "$file")"
+  description="$(get_field "description" "$file")"
+  slug="$(slugify "$name")"
+  body="$(get_body "$file")"
+
+  # Mistral Vibe uses two files per agent:
+  # 1. A TOML configuration file in ~/.vibe/agents/<slug>.toml
+  # 2. A markdown prompt file in ~/.vibe/prompts/<slug>.md
+
+  outdir="$CONVERT_OUT/vibe"
+  agent_file="$outdir/agents/${slug}.toml"
+  prompt_file="$outdir/prompts/${slug}.md"
+  mkdir -p "$outdir/agents" "$outdir/prompts"
+
+  # Write the TOML agent configuration
+  cat > "$agent_file" <<HEREDOC
+agent_type = "agent"
+system_prompt_id = "${slug}"
+HEREDOC
+
+  # Write the markdown prompt file
+  cat > "$prompt_file" <<HEREDOC
+# ${name}
+
+${description}
+
+${body}
+HEREDOC
+}
+
+# Aider and Windsurf are single-file formats for the whole roster: accumulate
+# into a per-run temp file, then move it into place.
+convert_aider() {
+  local tmp file name description body
+
+  tmp="$(mktemp "${TMPDIR:-/tmp}/agency-aider.XXXXXX")"
+  cat > "$tmp" <<'HEREDOC'
+# The Agency — AI Agent Conventions
+#
+# This file provides Aider with the full roster of specialized AI agents from
+# The Agency (https://github.com/msitarzewski/agency-agents).
+#
+# To activate an agent, reference it by name in your Aider session prompt, e.g.:
+#   "Use the Frontend Developer agent to review this component."
+#
+# Generated by scripts/install.sh — do not edit manually.
+
+HEREDOC
+
+  while IFS= read -r -d '' file; do
+    is_agent_file "$file" || continue
+    name="$(get_field "name" "$file")"
+    [[ -n "$name" ]] || continue
+    description="$(get_field "description" "$file")"
+    body="$(get_body "$file")"
+    cat >> "$tmp" <<HEREDOC
+
+---
+
+## ${name}
+
+> ${description}
+
+${body}
+HEREDOC
+    incr CONVERT_COUNT
+  done < <(agent_source_files)
+
+  mkdir -p "$CONVERT_OUT/aider"
+  mv "$tmp" "$CONVERT_OUT/aider/CONVENTIONS.md"
+}
+
+convert_windsurf() {
+  local tmp file name description body
+
+  tmp="$(mktemp "${TMPDIR:-/tmp}/agency-windsurf.XXXXXX")"
+  cat > "$tmp" <<'HEREDOC'
+# The Agency — AI Agent Rules for Windsurf
+#
+# Full roster of specialized AI agents from The Agency.
+# To activate an agent, reference it by name in your Windsurf conversation.
+#
+# Generated by scripts/install.sh — do not edit manually.
+
+HEREDOC
+
+  while IFS= read -r -d '' file; do
+    is_agent_file "$file" || continue
+    name="$(get_field "name" "$file")"
+    [[ -n "$name" ]] || continue
+    description="$(get_field "description" "$file")"
+    body="$(get_body "$file")"
+    cat >> "$tmp" <<HEREDOC
+
+================================================================================
+## ${name}
+${description}
+================================================================================
+
+${body}
+
+HEREDOC
+    incr CONVERT_COUNT
+  done < <(agent_source_files)
+
+  mkdir -p "$CONVERT_OUT/windsurf"
+  mv "$tmp" "$CONVERT_OUT/windsurf/.windsurfrules"
+}
+
+# agent_source_files — every agent-capable .md under the divisions, NUL-framed
+# and sorted so output order (and therefore hashes) is deterministic.
+agent_source_files() {
+  local dir
+  for dir in "${ALL_DIVISIONS[@]}"; do
+    [[ -d "$REPO_ROOT/$dir" ]] || continue
+    find "$REPO_ROOT/$dir" -name "*.md" -type f -print0 | sort -z
+  done
+}
+
+# remove_tool_output <tool> <out-root> — drop only what the converter generates
+# for that tool. Committed metadata under integrations/<tool>/ (README.md,
+# registration.block, target, verify.py, config examples) must survive: those
+# are tracked adapter files, not converter output.
+remove_tool_output() {
+  local tool="$1" root="$2" dir
+  # Defensive: tool names are plain slugs; refuse anything else so a future
+  # caller can never steer this rm -rf outside the integrations tree.
+  [[ "$tool" =~ ^[a-z0-9-]+$ ]] || { err "refusing non-slug tool name '$tool'"; return 1; }
+  dir="$root/$tool"
+  [[ -d "$dir" ]] || return 0
+  case "$tool" in
+    antigravity|osaurus)
+      find "$dir" -mindepth 1 -maxdepth 1 -type d -name 'agency-*' -exec rm -rf {} + ;;
+    openclaw|kimi)
+      # one directory per agent; files are adapter metadata
+      find "$dir" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + ;;
+    aider)     rm -f "$dir/CONVENTIONS.md" ;;
+    windsurf)  rm -f "$dir/.windsurfrules" ;;
+    hermes)    rm -rf "$dir/agency-agents-router" ;;
+    *)
+      rm -rf "$dir/agents" "$dir/prompts" "$dir/rules" ;;
+  esac
+  rm -f "$dir/$CONVERT_STAMP_NAME"
+}
+
+# convert_tool <tool> [out-root] — render one tool's integration files and
+# stamp the result. The stamp is what makes staleness detection possible: an
+# install only re-renders when a source, contract, or converter is newer.
+convert_tool() {
+  local tool="$1" out="${2:-$INTEGRATIONS}"
+  local valid=false t
+
+  for t in "${CONVERT_TOOLS[@]}"; do
+    [[ "$t" == "$tool" ]] && valid=true && break
+  done
+  $valid || { err "Unknown converted tool '$tool'. Valid: ${CONVERT_TOOLS[*]}"; return 1; }
+
+  CONVERT_OUT="$out"
+  CONVERT_COUNT=0
+  mkdir -p "$CONVERT_OUT"
+  remove_tool_output "$tool" "$CONVERT_OUT" || return 1
+
+  if [[ "$tool" == "hermes" ]]; then
+    CONVERT_COUNT="$(uvx python "$SCRIPT_DIR/build-hermes-plugin.py" \
+      --repo-root "$REPO_ROOT" --out "$CONVERT_OUT/hermes")" || return 1
+  elif [[ "$tool" == "aider" ]]; then
+    convert_aider || return 1
+  elif [[ "$tool" == "windsurf" ]]; then
+    convert_windsurf || return 1
+  else
+    local file name
+    while IFS= read -r -d '' file; do
+      is_agent_file "$file" || continue
+      name="$(get_field "name" "$file")"
+      [[ -n "$name" ]] || continue
+      case "$tool" in
+        antigravity) convert_antigravity "$file" ;;
+        codex)       convert_codex       "$file" ;;
+        gemini-cli)  convert_gemini_cli  "$file" ;;
+        opencode)    convert_opencode    "$file" ;;
+        cursor)      convert_cursor      "$file" ;;
+        openclaw)    convert_openclaw    "$file" ;;
+        qwen)        convert_qwen        "$file" ;;
+        zcode)       convert_zcode       "$file" ;;
+        kimi)        convert_kimi        "$file" ;;
+        osaurus)     convert_osaurus     "$file" ;;
+        vibe)        convert_vibe        "$file" ;;
+      esac
+      incr CONVERT_COUNT
+    done < <(agent_source_files)
+  fi
+
+  mkdir -p "$CONVERT_OUT/$tool"
+  : > "$CONVERT_OUT/$tool/$CONVERT_STAMP_NAME"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # Usage
 # ---------------------------------------------------------------------------
 usage() {
@@ -770,10 +1477,11 @@ parallel_jobs_default() {
 # Preflight
 # ---------------------------------------------------------------------------
 check_integrations() {
-  if [[ ! -d "$INTEGRATIONS" ]]; then
-    err "integrations/ not found. Run ./scripts/convert.sh first."
-    exit 1
-  fi
+  # integrations/ is the conversion output tree. Converted tools recreate their
+  # own subdirectory on demand; a missing tree only costs the source-only
+  # assets (status line, hooks) that ship committed under integrations/.
+  [[ -d "$INTEGRATIONS" ]] || \
+    warn "integrations/ is missing — converted tools will recreate it; source-only assets under integrations/ (status line, hooks) are unavailable."
 }
 
 # ---------------------------------------------------------------------------
@@ -1330,7 +2038,7 @@ install_antigravity() {
   local src="$INTEGRATIONS/antigravity"
   local dest; dest="$(first_target < <(tool_targets antigravity "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/antigravity missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/antigravity missing — rerun ./scripts/install.sh --tool antigravity"; return 1; }
   mkdir -p "$dest"
   local d
   while IFS= read -r -d '' d; do
@@ -1347,7 +2055,7 @@ install_osaurus() {
   local src="$INTEGRATIONS/osaurus"
   local dest; dest="$(first_target < <(tool_targets osaurus "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/osaurus missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/osaurus missing — rerun ./scripts/install.sh --tool osaurus"; return 1; }
   mkdir -p "$dest"
   local d
   while IFS= read -r -d '' d; do
@@ -1364,7 +2072,7 @@ install_gemini_cli() {
   local src="$INTEGRATIONS/gemini-cli/agents"
   local dest; dest="$(first_target < <(tool_targets gemini-cli "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/gemini-cli/agents missing. Run ./scripts/convert.sh --tool gemini-cli first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/gemini-cli/agents missing — rerun ./scripts/install.sh --tool gemini-cli"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -1379,7 +2087,7 @@ install_opencode() {
   local src="$INTEGRATIONS/opencode"
   local dest; dest="$(first_target < <(tool_targets opencode "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/opencode missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/opencode missing — rerun ./scripts/install.sh --tool opencode"; return 1; }
   # Support both flat layout (integrations/opencode/*.md) and nested (integrations/opencode/agents/*.md)
   local search_dir="$src"
   [[ -d "$src/agents" ]] && search_dir="$src/agents"
@@ -1392,7 +2100,7 @@ install_opencode() {
     install_file "$f" "$dest/"; incr count
   done < <(find "$search_dir" -maxdepth 1 -name "*.md" -print0)
   if (( count == 0 )); then
-    warn "OpenCode: no agent files found in $search_dir. Run convert.sh --tool opencode first."
+    warn "OpenCode: no agent files found in $search_dir — rerun ./scripts/install.sh --tool opencode."
   else
     ok "OpenCode: $count agents -> $dest"
   fi
@@ -1405,7 +2113,7 @@ install_openclaw() {
   local dest; dest="$(first_target < <(tool_targets openclaw "$SCOPE"))"
   local count=0
   local existing_agents=""
-  [[ -d "$src" ]] || { err "integrations/openclaw missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/openclaw missing — rerun ./scripts/install.sh --tool openclaw"; return 1; }
   mkdir -p "$dest"
   if command -v openclaw >/dev/null 2>&1; then
     existing_agents=$'\n'"$(openclaw agents list --json 2>/dev/null | sed -n 's/^[[:space:]]*\"id\": \"\\([^\"]*\\)\".*/\\1/p')"$'\n'
@@ -1427,7 +2135,7 @@ install_openclaw() {
     (( count++ )) || true
   done < <(find "$src" -mindepth 1 -maxdepth 1 -type d -print0)
   if (( count == 0 )); then
-    err "integrations/openclaw contains no generated workspaces. Run ./scripts/convert.sh --tool openclaw first."
+    err "integrations/openclaw contains no generated workspaces — rerun ./scripts/install.sh --tool openclaw"
     return 1
   fi
   ok "OpenClaw: $count workspaces -> $dest"
@@ -1440,7 +2148,7 @@ install_cursor() {
   local src="$INTEGRATIONS/cursor/rules"
   local dest; dest="$(first_target < <(tool_targets cursor "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/cursor missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/cursor missing — rerun ./scripts/install.sh --tool cursor"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -1454,7 +2162,7 @@ install_cursor() {
 install_aider() {
   local src="$INTEGRATIONS/aider/CONVENTIONS.md"
   local dest; dest="$(first_target < <(tool_targets aider "$SCOPE"))"
-  [[ -f "$src" ]] || { err "integrations/aider/CONVENTIONS.md missing. Run convert.sh first."; return 1; }
+  [[ -f "$src" ]] || { err "integrations/aider/CONVENTIONS.md missing — rerun ./scripts/install.sh --tool aider"; return 1; }
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Aider: CONVENTIONS.md already exists at $dest (remove to reinstall)."
@@ -1469,7 +2177,7 @@ install_aider() {
 install_windsurf() {
   local src="$INTEGRATIONS/windsurf/.windsurfrules"
   local dest; dest="$(first_target < <(tool_targets windsurf "$SCOPE"))"
-  [[ -f "$src" ]] || { err "integrations/windsurf/.windsurfrules missing. Run convert.sh first."; return 1; }
+  [[ -f "$src" ]] || { err "integrations/windsurf/.windsurfrules missing — rerun ./scripts/install.sh --tool windsurf"; return 1; }
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Windsurf: .windsurfrules already exists at $dest (remove to reinstall)."
@@ -1486,7 +2194,7 @@ install_qwen() {
   local dest; dest="$(first_target < <(tool_targets qwen "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/qwen missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/qwen missing — rerun ./scripts/install.sh --tool qwen"; return 1; }
 
   mkdir -p "$dest"
 
@@ -1507,7 +2215,7 @@ install_zcode() {
   local dest; dest="$(first_target < <(tool_targets zcode "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/zcode missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/zcode missing — rerun ./scripts/install.sh --tool zcode"; return 1; }
 
   mkdir -p "$dest"
 
@@ -1527,7 +2235,7 @@ install_kimi() {
   local dest; dest="$(first_target < <(tool_targets kimi "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/kimi missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/kimi missing — rerun ./scripts/install.sh --tool kimi"; return 1; }
 
   mkdir -p "$dest"
 
@@ -1549,7 +2257,7 @@ install_codex() {
   local src="$INTEGRATIONS/codex/agents"
   local dest; dest="$(first_target < <(tool_targets codex "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/codex missing. Run convert.sh first."; return 1; }
+  [[ -d "$src" ]] || { err "integrations/codex missing — rerun ./scripts/install.sh --tool codex"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -1566,7 +2274,7 @@ install_vibe() {
   local dest; dest="$(first_target < <(tool_targets vibe "$SCOPE"))"
   local count=0
   
-  [[ -d "$src_agents" && -d "$src_prompts" ]] || { err "integrations/vibe missing. Run convert.sh first."; return 1; }
+  [[ -d "$src_agents" && -d "$src_prompts" ]] || { err "integrations/vibe missing — rerun ./scripts/install.sh --tool vibe"; return 1; }
   
   mkdir -p "$dest/agents" "$dest/prompts"
   
@@ -1777,7 +2485,7 @@ install_hermes() {
     dest="${dest%/}/agency-agents-router"
   fi
   [[ -f "$src/plugin.yaml" && -f "$src/__init__.py" && -f "$src/data/agents.json" ]] || {
-    err "integrations/hermes/agency-agents-router missing. Run ./scripts/convert.sh --tool hermes first."
+    err "integrations/hermes/agency-agents-router missing — rerun ./scripts/install.sh --tool hermes"
     return 1
   }
   mkdir -p "$(dirname "$dest")"
@@ -2326,7 +3034,7 @@ try:
     for path, label in ((RULE, "regra"), (CLI, "CLI"), (INDEX, "indice")):
         if not path.is_file():
             error(EXIT_USAGE, "artefato do repo ausente: %s" % path.relative_to(ROOT),
-                  "execute convert.sh e as tasks A.1/A.2/B.2 antes desta instalacao")
+                  "execute as tasks A.1/A.2/B.2 antes desta instalacao (regere os artefatos canonicos)")
     rule_bytes = read_bytes(RULE, "regra", EXIT_USAGE)
     if not rule_bytes.endswith(b"\n"):
         error(EXIT_USAGE, "a regra nao termina com newline",
@@ -2426,7 +3134,7 @@ install_tool() {
   # installers below read $SCOPE through tool_targets(); keep it aligned with
   # the resolved pair passed by the caller (workers pass it explicitly too).
   SCOPE="$scope"
-  ensure_converted "$tool"
+  ensure_converted "$tool" || return 1
   case "$tool" in
     claude-code) install_claude_code ;;
     copilot)     install_copilot     ;;
@@ -2455,7 +3163,6 @@ install_tool() {
 # ---------------------------------------------------------------------------
 main() {
   local tool="all"
-  # Help is static: answer before parsing tools.json so --help stays instant
   # (the arg loop below would otherwise pay the uvx-python catalog parse).
   local _a
   for _a in "$@"; do
@@ -2497,7 +3204,7 @@ main() {
       --agents-file)     AGENTS_FILE="${2:?'--agents-file requires a value'}"; interactive_mode="no"; shift 2 ;;
       --link)            USE_LINK=true; shift ;;
       --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2 ;;
-      --no-convert)      AUTO_CONVERT=false; shift ;;
+      --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
       --list)            if [[ -z "${2:-}" || "${2:-}" == --* ]]; then list_what="all"; shift; else list_what="$2"; shift 2; fi ;;
       --interactive)     interactive_mode="yes"; shift ;;
@@ -2554,6 +3261,30 @@ main() {
         done
       done
     fi
+  fi
+
+  # --convert-only: render integration files and exit without touching any tool
+  # configuration. Conversion is scope-independent (cursor/aider/windsurf are
+  # project-only), so it runs before filter_scope. `--tool all` converts every
+  # converted tool; an explicit --tool list converts exactly those.
+  if $CONVERT_ONLY; then
+    local -a _convert_list
+    if [[ "$tool" == "all" ]]; then
+      _convert_list=(${CONVERT_TOOLS[@]+"${CONVERT_TOOLS[@]}"})
+    else
+      _convert_list=(${_tool_list[@]+"${_tool_list[@]}"})
+    fi
+    local t
+    for t in "${_convert_list[@]}"; do
+      case "$t" in
+        claude-code|copilot)
+          dim "$t: source tool — installs the .md verbatim, nothing to convert"
+          continue ;;
+      esac
+      convert_tool "$t" "${AGENCY_CONVERT_OUT:-$INTEGRATIONS}" || exit 1
+      ok "$t: integration files ready"
+    done
+    printf "\n"; exit 0
   fi
 
   # Decide whether to show interactive UI
@@ -2682,8 +3413,10 @@ main() {
   box_row "${C_GREEN}${C_BOLD}${msg}${C_RESET}"
   box_bot
   printf "\n"
-  dim "  Run ./scripts/convert.sh to regenerate after adding or editing agents."
+  dim "  Integration files are regenerated automatically on the next install; use --convert-only to refresh them now."
   printf "\n"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
+  main "$@"
+fi

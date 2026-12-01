@@ -6,8 +6,8 @@ Run: uvx python scripts/build-agent-index.py (stdlib only, offline).
 Facts come only from divisions.json (canonical division keys and order) and the
 YAML frontmatter of the source agent files. Frontmatter scalars are read with
 the semantics of scripts/lib.sh:get_field (outer quotes removed, indented
-continuation lines folded), so slugs and descriptions agree with convert.sh and
-install.sh. Reference files (*.reference.md) are body text, not agents.
+continuation lines folded), so slugs and descriptions agree with install.sh and
+the other builders. Reference files (*.reference.md) are body text, not agents.
 
 tools.json is an installation contract, NOT an agent-to-tool map. It is
 deliberately not read here and never attributes a capability. Missing tools:

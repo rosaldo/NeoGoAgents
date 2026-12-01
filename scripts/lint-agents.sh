@@ -14,7 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
 
-# Keep in sync with AGENT_DIRS in scripts/convert.sh
+# Validated against divisions.json by scripts/check-divisions.sh
 AGENT_DIRS=(
   academic
   design
@@ -171,12 +171,12 @@ lint_file() {
   done <<< "$body"
 
   if [[ $soul_headers -eq 0 ]]; then
-    echo "WARN  $file: no section headers map to SOUL.md in convert.sh"
+    echo "WARN  $file: no section headers map to SOUL.md in the OpenClaw converter"
     warnings=$((warnings + 1))
   fi
 
   if [[ $agents_headers -eq 0 ]]; then
-    echo "WARN  $file: no section headers map to AGENTS.md in convert.sh"
+    echo "WARN  $file: no section headers map to AGENTS.md in the OpenClaw converter"
     warnings=$((warnings + 1))
   fi
 }
@@ -189,7 +189,7 @@ else
   for dir in "${AGENT_DIRS[@]}"; do
     if [[ -d "$dir" ]]; then
       while IFS= read -r f; do
-        # Split reference files are inlined by convert.sh, not standalone agents.
+        # Split reference files are inlined by the install converters, not standalone agents.
         [[ "$f" == *.reference.md ]] && continue
         files+=("$f")
       done < <(find "$dir" -name "*.md" -type f | sort)

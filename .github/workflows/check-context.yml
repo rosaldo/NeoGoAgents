@@ -2,7 +2,7 @@ name: Check Prompt Context Budget
 
 # Runs on every PR (no path filter) and on the branches that carry this fork.
 # --strict-core is enabled since Task 17 split the oversized cores into
-# <agent>.reference.md files, which convert.sh inlines into every integration.
+# <agent>.reference.md files, which install.sh inlines into every integration.
 on:
   pull_request:
   push:

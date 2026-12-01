@@ -5,12 +5,12 @@
 # tools.json (repo root) is canonical. This script fails if any of the following
 # disagree with it:
 #   1. ALL_TOOLS in scripts/install.sh        (exact set — every installable tool)
-#   2. valid_tools in scripts/convert.sh      (every converter tool must exist in tools.json)
+#   2. CONVERT_TOOLS in scripts/install.sh    (every converter tool must exist in tools.json)
 #   3. Every tools.json entry has id, label, kebab, format, installKind, dest
 #      (installKind is one of: per-agent | roster | plugin)
 #
-# Add a tool: add an entry to tools.json, a convert_<tool> (or reuse a `format`)
-# in convert.sh, and an install_<tool> in install.sh, then run this script — it
+# Add a tool: add an entry to tools.json, a convert_<tool> renderer and its
+# CONVERT_TOOLS entry in install.sh, and an install_<tool>, then run this script — it
 # tells you every place that must agree. No deps beyond bash 3.2 + coreutils
 # (no jq) so it runs the same on macOS and CI. Mirrors scripts/check-divisions.sh.
 #
@@ -53,11 +53,11 @@ extra="$(comm -13 <(echo "$canon") <(echo "$all_tools"))"
 [[ -n "$missing" ]] && fail "scripts/install.sh ALL_TOOLS is missing tool(s) in $JSON: $(echo $missing)"
 [[ -n "$extra"   ]] && fail "scripts/install.sh ALL_TOOLS has tool(s) not in $JSON: $(echo $extra)"
 
-# 2. Every converter in convert.sh must exist in tools.json (subset; identity
+# 2. Every converter in install.sh must exist in tools.json (subset; identity
 #    tools like claude-code/copilot are install-only, so it's a subset not equal).
-conv="$(bash_array scripts/convert.sh valid_tools | grep -v '^all$' || true)"
+conv="$(bash_array scripts/install.sh CONVERT_TOOLS || true)"
 notin="$(comm -13 <(echo "$canon") <(echo "$conv"))"
-[[ -n "$notin" ]] && fail "scripts/convert.sh converts tool(s) absent from $JSON: $(echo $notin)"
+[[ -n "$notin" ]] && fail "scripts/install.sh CONVERT_TOOLS has tool(s) absent from $JSON: $(echo $notin)"
 
 # 3. Required fields per entry (each tool is one line). aa converts+installs
 #    every listed tool, so every entry must carry format + dest — there is no
@@ -85,4 +85,4 @@ if [[ $errors -gt 0 ]]; then
   echo "FAILED: $errors tool consistency error(s). $JSON is the source of truth."
   exit 1
 fi
-echo "PASSED: $count tools consistent across $JSON, install.sh, and convert.sh."
+echo "PASSED: $count tools consistent across $JSON and install.sh."

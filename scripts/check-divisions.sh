@@ -5,7 +5,7 @@
 # divisions.json (repo root) is canonical. This script fails if any of the
 # following disagree with it:
 #   1. The actual top-level agent directories on disk
-#   2. AGENT_DIRS in scripts/convert.sh
+#   2. install.sh derives its division list from divisions.json (no hardcoded copy)
 #   3. AGENT_DIRS in scripts/lint-agents.sh
 #   4. The path filters in .github/workflows/lint-agents.yml
 #   5. Every divisions.json entry has label, icon, and color
@@ -25,7 +25,7 @@ JSON="divisions.json"
 # Top-level directories that are NOT divisions. Everything else at the repo
 # root that is a directory is treated as a division (so a new division dir is
 # caught even if nobody remembered to register it).
-# integrations/ is convert.sh's OUTPUT tree (per-tool conversions written back
+# integrations/ is the installer's OUTPUT tree (per-tool conversions written back
 # into the repo), not a source-agent category. strategy/ holds playbooks and
 # runbooks (no agent frontmatter), not agents. Neither is a division — they must
 # never be scanned as source-agent categories.
@@ -88,7 +88,8 @@ compare() {
 [[ -f "$JSON" ]] || { echo "ERROR $JSON not found at repo root"; exit 1; }
 
 compare "the agent directories on disk" "$(actual_dirs)"
-compare "scripts/convert.sh AGENT_DIRS" "$(agent_dirs_array scripts/convert.sh)"
+grep -q 'divisions_from_json' scripts/install.sh \
+  || fail "scripts/install.sh must derive its divisions from $JSON (divisions_from_json)"
 compare "scripts/lint-agents.sh AGENT_DIRS" "$(agent_dirs_array scripts/lint-agents.sh)"
 
 # Workflow path filters: every canonical division must appear as `<div>/` in

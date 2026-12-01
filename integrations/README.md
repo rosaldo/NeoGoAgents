@@ -116,12 +116,8 @@ cd /your/project
 ./path/to/agency-agents/scripts/install.sh --tool opencode --scope project
 ./scripts/install.sh --tool cursor --scope project
 
-# Gemini CLI needs generated integration files on a fresh clone
-./scripts/convert.sh --tool gemini-cli
+# Converted tools generate their integration files on demand during install
 ./scripts/install.sh --tool gemini-cli --scope user
-
-# Qwen Code also needs generated SubAgent files on a fresh clone
-./scripts/convert.sh --tool qwen
 ./scripts/install.sh --tool qwen --scope project
 ```
 
@@ -137,10 +133,12 @@ openclaw gateway restart
 
 ## Regenerating Integration Files
 
-If you add or modify agents, regenerate all integration files:
+Installs regenerate stale integration files automatically. To refresh the
+checked-out `integrations/` tree without installing anything:
 
 ```bash
-./scripts/convert.sh
+./scripts/install.sh --convert-only
+./scripts/install.sh --tool codex --convert-only   # just one tool
 ```
 
 ---
@@ -234,11 +232,10 @@ See [antigravity/README.md](antigravity/README.md) for details.
 
 Agents are packaged as Gemini CLI subagents.
 Subagents are installed to `~/.gemini/agents/`.
-Because the agent files are generated artifacts, run
-`./scripts/convert.sh --tool gemini-cli` before installing from a fresh clone.
+The installer generates the agent files on demand, so a fresh clone needs no
+separate conversion step.
 
 ```bash
-./scripts/convert.sh --tool gemini-cli
 ./scripts/install.sh --tool gemini-cli --scope user
 # Project copy: ./scripts/install.sh --tool gemini-cli --scope project
 ```
@@ -267,13 +264,7 @@ See [opencode/README.md](opencode/README.md) for details.
 Each agent becomes an OpenClaw workspace containing `SOUL.md`, `AGENTS.md`,
 and `IDENTITY.md`.
 
-Before installing, generate the OpenClaw workspaces:
-
-```bash
-./scripts/convert.sh --tool openclaw
-```
-
-Then install them:
+The installer generates the OpenClaw workspaces on demand:
 
 ```bash
 ./scripts/install.sh --tool openclaw --scope user
@@ -335,11 +326,9 @@ See [windsurf/README.md](windsurf/README.md) for details.
 Each agent is converted to a Kimi Code CLI agent specification (YAML format with
 separate system prompt files). Agents are installed to `~/.config/kimi/agents/`.
 
-Because the Kimi agent files are generated from the source Markdown, run
-`./scripts/convert.sh --tool kimi` before installing from a fresh clone.
+The installer generates the Kimi agent files on demand:
 
 ```bash
-./scripts/convert.sh --tool kimi
 ./scripts/install.sh --tool kimi --scope user
 ```
 
@@ -371,13 +360,7 @@ Each agent becomes a `.md` SubAgent file: `user` scope writes to
 `~/.qwen/agents/`, `project` scope writes to `.qwen/agents/` in the current
 project. This tool supports both scopes (`user+project`).
 
-From a fresh clone, generate the Qwen files first:
-
-```bash
-./scripts/convert.sh --tool qwen
-```
-
-Then install them in the chosen scope:
+The installer generates the Qwen files on demand; install them in the chosen scope:
 
 ```bash
 ./scripts/install.sh --tool qwen --scope user
@@ -393,11 +376,10 @@ See [qwen/README.md](qwen/README.md) for details.
 Each agent is converted into a standalone Codex custom agent TOML file and
 installed to `~/.codex/agents/`.
 
-Because Codex uses generated TOML files rather than the source Markdown
-directly, run the converter before installing from a fresh clone:
+Codex uses generated TOML files rather than the source Markdown directly; the
+installer generates them on demand:
 
 ```bash
-./scripts/convert.sh --tool codex
 ./scripts/install.sh --tool codex --scope user
 # Project copy: ./scripts/install.sh --tool codex --scope project
 ```

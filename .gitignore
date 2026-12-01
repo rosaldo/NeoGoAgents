@@ -63,9 +63,12 @@ notes/
 TODO.md
 NOTES.md
 
-# Generated integration files — run scripts/convert.sh to regenerate locally
+# Generated integration files — scripts/install.sh regenerates stale output on install
 # The scripts/ and integrations/*/README.md files ARE committed; only generated
 # agent/skill files are excluded.
+# Per-tool conversion stamp (staleness marker written by install.sh)
+integrations/*/.convert-stamp
+
 integrations/antigravity/agency-*/
 integrations/gemini-cli/skills/
 integrations/gemini-cli/gemini-extension.json

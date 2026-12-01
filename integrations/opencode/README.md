@@ -80,7 +80,6 @@ Agents in `.opencode/agents/` are project-scoped; agents in
 `~/.config/opencode/agents/` are user-wide.
 
 ```bash
-./scripts/convert.sh --tool opencode
 ./scripts/install.sh --tool opencode --scope project
 ./scripts/install.sh --tool opencode --scope user
 ```
@@ -90,6 +89,9 @@ scope defaults and per-tool env vars.
 
 ## Regenerate
 
+Installs regenerate stale files automatically. To refresh them without
+installing:
+
 ```bash
-./scripts/convert.sh --tool opencode
+./scripts/install.sh --tool opencode --convert-only
 ```

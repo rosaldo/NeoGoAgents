@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# lib.sh — shared pure-bash helpers for scripts/convert.sh and scripts/install.sh.
+# lib.sh — shared pure-bash helpers for scripts/install.sh.
 #
 # No external dependencies. Bash 3.2+ compatible (macOS ships 3.2).
 # Sourced, not executed. Groups:

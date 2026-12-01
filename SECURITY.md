@@ -19,7 +19,7 @@ This repository contains Markdown-based agent definitions and shell scripts for 
 - No API keys, secrets, or credentials should be stored in agent files
 
 ### Shell scripts (scripts/)
-- install.sh, convert.sh, and lint-agents.sh are executable
+- install.sh and lint-agents.sh are executable
 - Contributors should review scripts for unintended behavior before running
 
 ## Best Practices for Contributors
