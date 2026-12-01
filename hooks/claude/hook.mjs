@@ -10,7 +10,7 @@
 // capability exists in this file: index facts come from the CLI, harness facts
 // from the harness.json installed next to this file.
 import { spawn } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { fileURLToPath } from "node:url"
@@ -34,7 +34,7 @@ export function loadProfile(path = PROFILE) {
 }
 const TIMEOUT_MS = 10_000
 
-/** Side effect: `uvx python <cli> --query <query>`, no shell, offline. */
+/** Side effect: `uvx python <cli> --name <agent>`, no shell, offline. */
 export function runLookup(argv) {
   return new Promise((rawResolve, rawReject) => {
     const child = spawn(UV, argv, {
@@ -79,8 +79,18 @@ export function runLookup(argv) {
   })
 }
 
-const invokedPath = process.argv[1] ? resolve(process.argv[1]) : ""
-if (invokedPath && pathToFileURL(invokedPath).href === import.meta.url) {
+// Compara caminhos reais: chamado por symlink o hook ainda decide (saida vazia
+// deixaria a delegacao sem decisao).
+function invokedAsMain() {
+  try {
+    return Boolean(process.argv[1]) &&
+      realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (invokedAsMain()) {
   const result = await processHookStream(process.stdin, process.stdout, {
     runLookup,
     cliPath: CLI,

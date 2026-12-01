@@ -2,10 +2,10 @@
 
 Superfície: `PreToolUse` em `~/.claude/settings.json`. O matcher seleciona as
 ferramentas de delegação do harness (hoje escrito como `Agent|Task`) e executa
-um único comando fixo: `node "<install-dir>/hook.mjs" || { echo "..." >&2; exit 2; }`,
+um único comando fixo: `out=$(node "<install-dir>/hook.mjs") && case "$out" in "{"*"}") printf ... ;; *) false ;; esac || { echo ... >&2; exit 2; }`,
 a cópia instalada. Pela doc oficial do Claude Code, exit 2 de um hook `PreToolUse`
 bloqueia a chamada e qualquer outro código diferente de zero é erro não
-bloqueante; por isso a falha do `node` (não iniciou, quebrou) vira exit 2. O adapter lê o
+bloqueante; por isso a falha do `node` (não iniciou, quebrou) e a saída vazia ou que não é um objeto JSON viram exit 2. O adapter lê o
 payload do hook em stdin e devolve em stdout exatamente uma linha JSON:
 
 - **allow (índice)**: `hookSpecificOutput.permissionDecision = "allow"` e

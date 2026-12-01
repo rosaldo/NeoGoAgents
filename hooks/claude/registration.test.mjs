@@ -44,8 +44,9 @@ test("comando do hook aponta so para a copia instalada, sem caminho do repo", ()
   const parsed = JSON.parse(`{\n${readFileSync(BLOCK, "utf8")}}`)
   const command = parsed.hooks.PreToolUse[0].hooks[0].command
   // Falha do node (nao iniciou, quebrou) vira exit 2: bloqueio documentado do PreToolUse.
-  assert.equal(command, 'node "@NEOGO_INSTALL_DIR@/hook.mjs" || { echo "neogo-maestro-lookup: hook falhou; delegacao bloqueada" >&2; exit 2; }')
-  assert.equal(/[`$()]/.test(command), false, "sem substituicao de comando ou variavel")
+  // Exit 0 com uma linha JSON-objeto segue; falha do node, saida vazia ou invalida = exit 2.
+  assert.equal(command, "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && case \"$out\" in \"{\"*\"}\") printf \"%s\\n\" \"$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }")
+  assert.equal(/`/.test(command), false, "sem crase")
   assert.match(readFileSync(INSTALL_DIR, "utf8"), /^~\/\.claude\/[A-Za-z0-9._-]+\n$/)
 })
 

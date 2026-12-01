@@ -959,7 +959,7 @@ assert_eq "$(cat "$REPO_ROOT/VERSION")" "$(cat "$lookup_dir/VERSION" 2>/dev/null
   "lookup: installed copy pins the repo VERSION"
 assert_eq 0 "$(grep -c '"source_path"' "$lookup_dir/agents.index.json" 2>/dev/null)" \
   "lookup: installed index carries no source_path (nothing installed consumes it)"
-assert_eq "node \"$lookup_dir/hook.mjs\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }" "$(uvx python - "$home/.claude/settings.json" <<'PY'
+assert_eq "out=\$(node \"$lookup_dir/hook.mjs\") && case \"\$out\" in \"{\"*\"}\") printf \"%s\\n\" \"\$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }" "$(uvx python - "$home/.claude/settings.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 print(" | ".join(h["command"] for e in data["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e
@@ -1004,7 +1004,7 @@ RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
   "$codex_repo/scripts/install.sh" --no-interactive --tool codex 2>&1)"; RUN_STATUS=$?
 assert_eq 0 "$RUN_STATUS" "codex lookup: install exits 0"
 codex_dir="$home/.codex/neogo-maestro-lookup"
-assert_eq "node \"$codex_dir/hook.mjs\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
+assert_eq "out=\$(node \"$codex_dir/hook.mjs\") && case \"\$out\" in \"{\"*\"}\") printf \"%s\\n\" \"\$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
 import sys, tomllib
 groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse", [])
 print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
@@ -1119,6 +1119,27 @@ RUN_OUT="$(cd "$fc_project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u CO
 assert_eq 0 "$RUN_STATUS" "fail-closed: claude-code,codex install exits 0"
 fc_claude="$(uvx python -c 'import json,sys; d=json.load(open(sys.argv[1])); print([h["command"] for e in d["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e for h in e["hooks"]][0])' "$fc_home/.claude/settings.json")"
 fc_codex="$(uvx python -c 'import sys, tomllib; d=tomllib.load(open(sys.argv[1], "rb")); print([h["command"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"]][0])' "$fc_home/.codex/config.toml")"
+# Invocado por um symlink, o hook ainda decide (saida vazia nao libera).
+ln -s "$fc_home/.claude/neogo-maestro-lookup/hook.mjs" "$fc_project/hook-link.mjs"
+assert_eq "allow" "$(printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Explore"}}' \
+  | (cd "$fc_project" && HOME="$fc_home" timeout 30 node "$fc_project/hook-link.mjs") \
+  | uvx python -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t)["hookSpecificOutput"]["permissionDecision"] if t.strip() else "<vazio>")')" \
+  "fail-closed: the hook invoked through a symlink still emits its decision"
+# Caminho normal pelo comando registrado: exit 0 e a decisao do hook.
+for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
+  fc_out="$(cd "$fc_project" && printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Nao Existe","agent_type":"Nao Existe"}}' \
+    | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" 2>/dev/null)"; fc_status=$?
+  assert_eq "0 deny" "$fc_status $(printf '%s' "$fc_out" | uvx python -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecision"])' 2>/dev/null)" \
+    "fail-closed: ${fc_pair%%:*} registered command passes the hook decision through (exit 0)"
+done
+# Um node que sai 0 sem imprimir nada nao pode liberar: o comando registrado bloqueia (exit 2).
+fc_fake="$(sandbox failclosed-fake-node)"
+printf '#!/bin/sh\nexit 0\n' > "$fc_fake/node"; chmod +x "$fc_fake/node"
+fc_event='{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Reality Checker","agent_type":"Reality Checker"}}'
+for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
+  (cd "$fc_project" && printf '%s' "$fc_event" | PATH="$fc_fake:$PATH" HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
+  assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node exits 0 with no output"
+done
 for fc_dir in "$fc_home/.claude/neogo-maestro-lookup" "$fc_home/.codex/neogo-maestro-lookup"; do
   printf 'throw new Error("broken")\n' > "$fc_dir/intercept.mjs"
 done

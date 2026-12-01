@@ -7,7 +7,7 @@
       "hooks": [
         {
           "type": "command",
-          "command": "node \"@NEOGO_INSTALL_DIR@/hook.mjs\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }"
+          "command": "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && case \"$out\" in \"{\"*\"}\") printf \"%s\\n\" \"$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }"
         }
       ]
     }
