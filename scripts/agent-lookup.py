@@ -28,6 +28,8 @@ AGENT_FIELDS = (
     "tools_declared",
     "tools_status",
 )
+# A copia instalada leva o indice sem source_path (nada instalado o consome).
+INSTALLED_FIELDS = tuple(field for field in AGENT_FIELDS if field != "source_path")
 TOP_FIELDS = ("schema_version", "divisions", "agents")
 TOKEN_RE = re.compile(r"[a-z0-9-]+")
 MAX_RESULTS = 5
@@ -99,12 +101,12 @@ def load_index() -> list[dict]:
     if not isinstance(agents, list):
         raise LookupError(f"indice incompativel em {INDEX}: 'agents' nao e lista")
     for position, agent in enumerate(agents):
-        if not isinstance(agent, dict) or tuple(agent) != AGENT_FIELDS:
+        if not isinstance(agent, dict) or tuple(agent) not in (AGENT_FIELDS, INSTALLED_FIELDS):
             raise LookupError(
                 f"indice incompativel em {INDEX}: agente {position} nao tem "
-                f"os 7 campos esperados"
+                f"os campos esperados ({', '.join(AGENT_FIELDS)})"
             )
-        for field in ("slug", "name", "division", "description", "source_path", "tools_status"):
+        for field in ("slug", "name", "division", "description", "tools_status"):
             if not isinstance(agent[field], str):
                 raise LookupError(
                     f"indice incompativel em {INDEX}: agente {position}, campo '{field}'"
@@ -152,9 +154,10 @@ def lookup_query(agents: list[dict], query: str) -> list[dict]:
         overlap = len(query_tokens.intersection(haystack))
         if not exact and overlap == 0:
             continue  # no evidence in the index: never invent a match
-        ranked.append((not exact, -overlap, agent["slug"], agent["source_path"], agent))
-    ranked.sort(key=lambda row: row[:4])
-    return [row[4] for row in ranked[:MAX_RESULTS]]
+        # slug e unico no indice: desempate total sem source_path.
+        ranked.append((not exact, -overlap, agent["slug"], agent))
+    ranked.sort(key=lambda row: row[:3])
+    return [row[3] for row in ranked[:MAX_RESULTS]]
 
 
 def main(argv: list[str]) -> int:

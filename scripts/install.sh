@@ -3073,6 +3073,14 @@ def manifest_entries(directory):
     return entries
 
 
+def installed_index(text):
+    """Indice da copia instalada sem source_path: nada instalado consome esse campo."""
+    data = json.loads(text)
+    for agent in data["agents"]:
+        agent.pop("source_path", None)
+    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+
+
 def companion_ops(directory, destination, install_dir=None):
     base = install_dir or destination.parent
     entries = manifest_entries(directory)
@@ -3089,6 +3097,8 @@ def companion_ops(directory, destination, install_dir=None):
     for _, src_rel, name, source in entries:
         rewritten = rewrite_relative_specifiers(
             decode(read_bytes(source, src_rel), src_rel), source, base, resource_map)
+        if source == INDEX.resolve():
+            rewritten = installed_index(rewritten)
         assert_no_checkout_leak(rewritten, src_rel)
         assert_no_repo_reference(rewritten, "recurso %s" % src_rel)
         ops.append(("recurso %s" % name, base / name,

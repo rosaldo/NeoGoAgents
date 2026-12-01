@@ -957,6 +957,8 @@ for f in hook.mjs intercept.mjs decide.mjs harness.json agent-lookup.py agents.i
 done
 assert_eq "$(cat "$REPO_ROOT/VERSION")" "$(cat "$lookup_dir/VERSION" 2>/dev/null)" \
   "lookup: installed copy pins the repo VERSION"
+assert_eq 0 "$(grep -c '"source_path"' "$lookup_dir/agents.index.json" 2>/dev/null)" \
+  "lookup: installed index carries no source_path (nothing installed consumes it)"
 assert_eq "node \"$lookup_dir/hook.mjs\"" "$(uvx python - "$home/.claude/settings.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
