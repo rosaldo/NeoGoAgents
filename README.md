@@ -1127,7 +1127,7 @@ inspect, reclaim and gate long runs:
 ./scripts/artifacts.sh audit --check-orphans        # detect unregistered paths
 eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in the root
 ./scripts/artifacts.sh agent-begin --session S --agent A   # own scratch per subagent (prints id, path)
-./scripts/artifacts.sh session-end --session S         # end every entry of a session
+./scripts/artifacts.sh session-end --session S         # end every entry of a session, stop its processes
 eval "$(./scripts/artifacts.sh env --session S --agent A)"  # also tags the shell: NEOGO_ART_ID=S/A
 ./scripts/artifacts.sh procs --id S                 # pid, tag, comm of S's tagged processes (Linux)
 ```
@@ -1135,6 +1135,16 @@ eval "$(./scripts/artifacts.sh env --session S --agent A)"  # also tags the shel
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
 reparented to init and never matches its own command line (unlike `pgrep -f`).
 Without a readable `/proc` it exits 1 with a message instead of an empty list.
+
+`agent-end`/`session-end` then send TERM to the processes tagged with that scope
+and, after `NEOGO_KILL_GRACE` seconds (default 5), KILL to the survivors. They never
+signal PID 1, the caller or any of its ancestors, a registered harness PID, another
+user's process, or a process tagged for another session; every kill and skip is in
+`artifacts.log`. A caller that carries `NEOGO_ART_ID` may `end`, `reap --id` or
+`*-end` only its own session's entries (exit 1 otherwise); untagged callers may end any.
+A tagged entry is reaped once it is ended, or once its harness PID is dead or its TTL
+has passed, and only while no process tagged with its session/agent and no harness
+PID is still alive. A repeated `session-begin --harness-pid` records the new PID.
 
 `reap` only removes entries whose registered path is inside the root; it refuses
 to run at all on an invalid path, respects `protect` until its TTL expires, and

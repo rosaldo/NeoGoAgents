@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.36.0** (2026-12-01) · `feat` — agent-end/session-end stop the NEOGO_ART_ID-tagged tree (TERM, then KILL after 5 s; never PID 1, the caller's ancestors, a harness or another session), reap keeps entries whose harness or tagged process lives, and tagged callers may end only their own session
 - **v2.35.0** (2026-12-01) · `feat` — tag agent processes with NEOGO_ART_ID from env --session/--agent and add procs --id, which reads /proc/<pid>/environ so it finds reparented orphans and never matches itself
 - **v2.34.0** (2026-12-01) · `feat` — add session/agent/harness_pid registry columns and session-begin/end, agent-begin/end with one scratch dir per session and subagent; lock promote guards with tests
 - **v2.33.4** (2026-12-01) · `fix` — promote evidence into <tool>/<plan>/evidence/<id> without nesting so audit no longer sees an evidence tool

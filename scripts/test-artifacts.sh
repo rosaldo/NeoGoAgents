@@ -38,6 +38,7 @@ kill_procs() {
   for p in ${PROC_PIDS[@]+"${PROC_PIDS[@]}"}; do kill "$p" 2>/dev/null || true; done
   for p in ${PROC_PIDS[@]+"${PROC_PIDS[@]}"}; do
     for (( i = 0; i < 50; i++ )); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+    kill -KILL "$p" 2>/dev/null || true   # TERM ignored (the T6 stub): KILL it
   done
   PROC_PIDS=()
 }
@@ -283,6 +284,77 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   rm -rf -- "$pid_dir"
 else
   printf '  skip procs process cases (needs /proc and timeout)\n'
+fi
+
+out="$("$A" env --session 2>&1)"; rc=$?
+assert 'env --session without a value fails with a message' "$([[ $rc -ne 0 && "$out" == *'needs a value'* ]] && echo 1 || echo 0)"
+
+# T6: agent-end/session-end stop the tagged tree; reap honours liveness; end checks the owner
+if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
+  alive() { kill -0 "$1" 2>/dev/null && [[ "$(awk '{ print $3 }' "/proc/$1/stat" 2>/dev/null)" != Z ]]; }
+  spawn() { NEOGO_ART_ID="$1" "$TIMEOUT_BIN" 60 sleep 300 & SPAWNED=$!; PROC_PIDS+=("$SPAWNED"); }
+  logged() { grep -q -- "$1" "$ROOT_PATH/artifacts.log"; }
+  ks="k$$"
+  spawn "$ks"; k_h=$SPAWNED                       # stands in for the live harness
+  "$A" session-begin --session "$ks" --harness-pid "$k_h" > /dev/null 2>&1
+  "$A" agent-begin --session "$ks" --agent a1 > /dev/null 2>&1
+  a2_line="$("$A" agent-begin --session "$ks" --agent a2 2>&1)"; a2_id="${a2_line%%$'\t'*}"
+  spawn "$ks/a1"; k_sleep=$SPAWNED
+  NEOGO_ART_ID="$ks/a1" "$TIMEOUT_BIN" -s KILL 60 sh -c 'trap "" TERM; while :; do sleep 0.2; done' & k_stub=$!; disown "$k_stub"; PROC_PIDS+=("$k_stub")
+  spawn "$ks/a2"; k_sib=$SPAWNED
+  spawn "${ks}o"; k_other=$SPAWNED
+  # Hostile tag on a decoy: a newline/TAB tag would forge a procs line naming another PID.
+  NEOGO_ART_ID="$ks/a1/z"$'\n'"$k_other"$'\t'"$ks/a1"$'\t'"sleep" "$TIMEOUT_BIN" 60 sleep 300 & k_decoy=$!; PROC_PIDS+=("$k_decoy")
+  sleep 0.3
+  out="$("$A" procs --id "$ks/a1" 2>&1)"
+  assert 'procs ignores a hostile tag (no forged line, no decoy)' "$(printf '%s\n' "$out" | awk -F '\t' -v o="$k_other" -v d="$k_decoy" '$1 == o || $1 == d { bad = 1 } END { print !bad }')"
+  t0="$(date +%s%N)"
+  # The caller runs under a tagged timeout wrapper and a tagged shell: both are its ancestors and must survive.
+  out="$(env NEOGO_ART_ID="$ks/a1" "$TIMEOUT_BIN" 30 bash -c '"$1" agent-end --session "$2" --agent a1 > /dev/null 2>&1 && echo survived' _ "$A" "$ks")"
+  ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  sleep 0.2
+  assert "agent-end kills a tagged sleep 300 within 6 s (took ${ms} ms)" "$([[ $ms -le 6000 ]] && ! alive "$k_sleep" && echo 1 || echo 0)"
+  assert 'agent-end sends KILL after TERM is ignored, and logs it' "$(! alive "$k_stub" && logged "sig=KILL" && echo 1 || echo 0)"
+  assert 'agent-end never kills its own calling shell' "$([[ "$out" == survived ]] && logged 'kill-skip.*reason=caller' && echo 1 || echo 0)"
+  assert 'agent-end leaves the sibling agent, the harness, another session and the hostile decoy alive' "$(alive "$k_sib" && alive "$k_h" && alive "$k_other" && alive "$k_decoy" && echo 1 || echo 0)"
+  # Fake /proc with a tagged PID 1: never signalled.
+  fk="$(tmp_dir)"; mkdir -p "$fk/self" "$fk/1"
+  printf 'NEOGO_ART_ID=%sf/z\0' "$ks" > "$fk/self/environ"; printf 'NEOGO_ART_ID=%sf/z\0' "$ks" > "$fk/1/environ"; echo init > "$fk/1/comm"
+  NEOGO_PROC_DIR="$fk" NEOGO_KILL_GRACE=0 "$A" agent-end --session "${ks}f" --agent z > /dev/null 2>&1
+  assert 'agent-end never signals PID 1' "$(logged "kill-skip pid=1 " && ! logged "kill pid=1 " && echo 1 || echo 0)"
+  rm -rf -- "$fk"
+  # begin repeated with a new --harness-pid updates the recorded PID.
+  # New harness stand-in: the tagged PID is the harness itself (its child is untagged).
+  NEOGO_ART_ID="$ks" "$TIMEOUT_BIN" 60 env -u NEOGO_ART_ID sleep 300 & k_h2=$!; PROC_PIDS+=("$k_h2")
+  "$A" session-begin --session "$ks" --harness-pid "$k_h2" > /dev/null 2>&1
+  assert 'repeated session-begin records the new harness_pid' "$("$A" status | awk -F '\t' -v s="$ks" -v p="$k_h2" '$11 == s && $12 == "" && $13 == p { f = 1 } END { print f + 0 }')"
+  # end ownership: another session may not end or reap this session's entry.
+  out="$(NEOGO_ART_ID="${ks}o" "$A" end "$a2_id" 2>&1)"; rc=$?
+  out2="$(NEOGO_ART_ID="${ks}o" "$A" reap --older-than 0 --id "$a2_id" 2>&1)"; rc2=$?
+  out3="$(NEOGO_ART_ID="${ks}o" "$A" session-end --session "$ks" 2>&1)"; rc3=$?
+  assert 'end/reap --id/session-end from another session exit non-zero' "$([[ $rc -ne 0 && $rc2 -ne 0 && $rc3 -ne 0 && "$out" == *'belongs to'* ]] && alive "$k_sib" && echo 1 || echo 0)"
+  assert 'refused end leaves the entry active' "$("$A" status | awk -F '\t' -v i="$a2_id" '$1 == i && $9 == "active" { f = 1 } END { print f + 0 }')"
+  # session-end: stops the session tree (a2), never the recorded harness.
+  NEOGO_ART_ID="$ks" "$A" session-end --session "$ks" > /dev/null 2>&1; sleep 0.2
+  assert 'session-end kills its agents tree but not the live harness' "$(! alive "$k_sib" && alive "$k_h2" && alive "$k_other" && logged "reason=harness" && echo 1 || echo 0)"
+  # Liveness: an agent without a session row (no harness_pid) and an expired TTL survives while tagged work lives.
+  ln_line="$(NEOGO_ARTIFACT_TTL=0 "$A" agent-begin --session "${ks}n" --agent x 2>&1)"; ln_path="${ln_line#*$'\t'}"
+  spawn "${ks}n/x"; k_live=$SPAWNED; sleep 0.2
+  "$A" reap > /dev/null 2>&1
+  assert 'reap keeps an expired entry while a tagged process lives' "$([[ -d "$ln_path" ]] && logged 'reap-skip-live' && echo 1 || echo 0)"
+  kill "$k_live" 2>/dev/null; for (( i = 0; i < 30; i++ )); do alive "$k_live" || break; sleep 0.1; done
+  "$A" reap > /dev/null 2>&1
+  assert 'reap removes it once the tagged process is gone' "$([[ ! -e "$ln_path" ]] && echo 1 || echo 0)"
+  # Dead harness: reaped even before the TTL elapses.
+  true & dead=$!; wait "$dead"
+  dh_line="$("$A" session-begin --session "${ks}d" --harness-pid "$dead" 2>&1)"; dh_path="${dh_line#*$'\t'}"
+  "$A" reap > /dev/null 2>&1
+  assert 'reap removes an entry whose harness_pid died' "$([[ -n "$dh_path" && ! -e "$dh_path" ]] && echo 1 || echo 0)"
+  kill_procs
+  NEOGO_ART_ID="$ks" "$A" session-end --session "$ks" > /dev/null 2>&1 || true
+  "$A" reap --older-than 0 > /dev/null 2>&1 || true
+else
+  printf '  skip T6 process cases (needs /proc and timeout)\n'
 fi
 
 if [[ "$failed" -ne 0 ]]; then

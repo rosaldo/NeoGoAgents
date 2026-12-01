@@ -21,11 +21,13 @@
 #   init                              create root, registry and log
 #   begin --tool T --plan P --kind K --owner O --purpose P [--ttl N]
 #                                     register a new path under tool/plan/kind/
-#   end ID                            mark an entry ended (still reclaimed later)
+#   end ID                            mark an entry ended (still reclaimed later); a caller
+#                                     tagged NEOGO_ART_ID may end only its own session's entries
 #   protect ID --ttl N                keep an entry until now+N seconds
 #   promote ID --to evidence --keep logs-only|all    keep selected files as evidence
 #   status                            print the registry table
-#   reap [--older-than N] [--id ID]   reclaim expired/ended entries inside the root
+#   reap [--older-than N] [--id ID]   reclaim ended entries, and expired or dead-harness ones
+#                                     that have no live owner (harness PID or tagged process)
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
@@ -33,7 +35,8 @@
 #   audit --check-orphans             fail if unregistered or missing paths exist
 #   session-begin --session S [--harness-pid PID]   scratch (TMPDIR) for a harness session
 #   agent-begin --session S --agent A               scratch (TMPDIR) for one subagent
-#   session-end --session S | agent-end --session S --agent A   mark those entries ended
+#   session-end --session S | agent-end --session S --agent A   mark those entries ended, then
+#                                     TERM the tagged processes (KILL after NEOGO_KILL_GRACE=5 s)
 #                                     (tool/plan via --tool/--plan or NEOGO_TOOL/NEOGO_PLAN)
 #
 # Registry columns 11-13 (session, agent, harness_pid) are empty on rows written
@@ -108,6 +111,7 @@ else
 fi
 
 _KINDS='cache scratch sandbox evidence'
+_PROC="${NEOGO_PROC_DIR:-/proc}"
 _HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes	session	agent	harness_pid'
 
 # _clean <text> — registry fields are TSV: no tabs, CR or LF.
@@ -290,7 +294,13 @@ _cmd_begin() {
     row="$(awk -F '\t' -v s="$session" -v a="$agent" -v k="$kind" \
       '$0 !~ /^#/ && $11 == s && $12 == a && $2 == k && $9 == "active" { print; exit }' "$_REG")"
     if [[ -n "$row" ]]; then
-      printf '%s\t%s\n' "$(_row_field "$row" 1)" "$(_row_field "$row" 5)"
+      id="$(_row_field "$row" 1)"
+      # A restarted harness reuses its session id: record the new PID, not the dead one.
+      if [[ -n "$hpid" && "$hpid" != "$(_row_field "$row" 13)" ]]; then
+        _reg_write_row "$id" "$(_row_set_field "$row" 13 "$hpid")"
+        _log_event "begin-update id=$id harness_pid=$hpid"
+      fi
+      printf '%s\t%s\n' "$id" "$(_row_field "$row" 5)"
       return 0
     fi
   fi
@@ -310,6 +320,7 @@ _cmd_begin() {
 _end_row() {
   local id="$1" row path size
   row="$(_row "$id")"; [[ -n "$row" ]] || _die "unknown id '$id'"
+  _check_owner "$row"
   path="$(_row_field "$row" 5)"
   _path_safe "$path" || _die "invalid registry path for $id: $path"
   size="$(_size_of "$path")"
@@ -325,6 +336,21 @@ _cmd_end() {
   [[ -n "$id" ]] || _die 'end requires an id'
   _init_tree; _lock_acquire; trap _lock_release EXIT
   _end_row "$id"
+}
+
+# _row_tag ROW — the NEOGO_ART_ID that owns a row: session[/agent], empty for untagged rows.
+_row_tag() {
+  local s a; s="$(_row_field "$1" 11)"; a="$(_row_field "$1" 12)"
+  [[ -z "$s" ]] || printf '%s' "$s${a:+/$a}"
+}
+
+# _check_owner ROW — a tagged caller (NEOGO_ART_ID) may touch only its own entry or, as a
+# session, its agents' entries. Untagged callers (the owner at a terminal) and untagged rows pass.
+_check_owner() {
+  local me="${NEOGO_ART_ID:-}" tag
+  tag="$(_row_tag "$1")"
+  [[ -z "$me" || -z "$tag" || "$tag" == "$me" || "$tag" == "$me"/* ]] && return 0
+  _die "entry $(_row_field "$1" 1) belongs to '$tag', not to the caller '$me' — run it from that session, or without NEOGO_ART_ID as the owner"
 }
 
 # _scope_args <cmd> <need_agent> args… — parses --session/--agent/--harness-pid/--tool/--plan
@@ -363,6 +389,9 @@ _cmd_scope_begin() {
 _cmd_scope_end() {
   local cmd="$1" need_agent="$2" id n=0; shift 2
   _scope_args "$cmd" "$need_agent" "$@"
+  local scope="$_S_SESSION${_S_AGENT:+/$_S_AGENT}" me="${NEOGO_ART_ID:-}"
+  [[ -z "$me" || "$scope" == "$me" || "$scope" == "$me"/* ]] \
+    || _die "$cmd: '$scope' belongs to another session than the caller '$me' — run it from that session, or without NEOGO_ART_ID as the owner"
   _init_tree; _lock_acquire; trap _lock_release EXIT
   while IFS= read -r id; do
     [[ -n "$id" ]] || continue
@@ -370,6 +399,109 @@ _cmd_scope_end() {
   done < <(awk -F '\t' -v s="$_S_SESSION" -v a="$_S_AGENT" -v all="$(( 1 - need_agent ))" \
     '$0 !~ /^#/ && $11 == s && (all == 1 || $12 == a) && $9 == "active" { print $1 }' "$_REG")
   (( n > 0 )) || _warn "$cmd: no active entry for session '$_S_SESSION'${_S_AGENT:+ agent '$_S_AGENT'}"
+  local harness; harness="$(awk -F '\t' '$0 !~ /^#/ && $13 ~ /^[0-9]+$/ { print $13 }' "$_REG" | tr '\n' ' ')"
+  _lock_release; trap - EXIT
+  _stop_tagged "$scope" "$harness"
+}
+
+# _proc_tag PID — sets _TAG to the process's NEOGO_ART_ID (empty when unset or unreadable).
+_proc_tag() {
+  local kv; _TAG=''
+  { while IFS= read -r -d '' kv; do
+      case "$kv" in NEOGO_ART_ID=*) _TAG="${kv#NEOGO_ART_ID=}"; break ;; esac
+    done; } 2>/dev/null < "$_PROC/$1/environ" || true
+}
+
+# _tagged_pids ID — sets _PIDS to the PIDs whose tag is ID or ID/<agent>. Builtins only, in
+# this process: no forked copy of the caller's tag exists during the scan. PIDs come from the
+# /proc directory names and a tag must be a well-formed session[/agent], so a hostile tag
+# (newline, TAB, extra levels) can neither forge a PID nor match. Skips $$.
+_tagged_pids() {
+  local id="$1" f pid
+  _PIDS=''
+  for f in "$_PROC"/[0-9]*/environ; do
+    pid="${f#$_PROC/}"; pid="${pid%/environ}"
+    [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] || continue
+    _proc_tag "$pid"
+    [[ "$_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || continue
+    if [[ "$_TAG" == "$id" || "$_TAG" == "$id"/* ]]; then _PIDS="$_PIDS $pid"; fi
+  done
+  return 0
+}
+
+# _alive PID — running (a zombie counts as dead).
+_alive() {
+  local st
+  kill -0 "$1" 2>/dev/null || return 1
+  { IFS= read -r st; } 2>/dev/null < "$_PROC/$1/stat" || return 0
+  st="${st##*) }"; [[ "${st%% *}" != Z ]]
+}
+
+# _ancestors — $$ and every ancestor (real /proc): the caller's shell, its wrappers, the harness.
+_ancestors() {
+  local p="$$" pp out=''
+  while [[ "$p" =~ ^[0-9]+$ && "$p" != 0 ]]; do
+    out="$out $p"
+    pp="$(awk '/^PPid:/ { print $2 }' "/proc/$p/status" 2>/dev/null)" || break
+    [[ -n "$pp" && "$pp" != "$p" ]] || break
+    p="$pp"
+  done
+  printf '%s ' "$out"
+}
+
+# _stop_tagged ID "HARNESS_PIDS" — TERM every process tagged ID[/...], wait NEOGO_KILL_GRACE
+# seconds, then KILL the survivors. Never PID 1, the caller or its ancestors, a recorded
+# harness, or another user's process; every decision goes to the log.
+_stop_tagged() {
+  local id="$1" keep="$2" grace="${NEOGO_KILL_GRACE:-5}" anc pid targets='' left i
+  [[ "$grace" =~ ^[0-9]+$ ]] || grace=5
+  # shortcut: Linux /proc only (macOS is out of scope); warn, never fail the end.
+  [[ -r "$_PROC/self/environ" ]] || { _warn "cannot stop processes tagged '$id': needs /proc"; return 0; }
+  anc="$(_ancestors)"
+  _tagged_pids "$id"
+  for pid in $_PIDS; do
+    if [[ "$pid" == 1 ]]; then _log_event "kill-skip pid=1 tag=$id reason=init"; continue; fi
+    case " $anc " in *" $pid "*) _log_event "kill-skip pid=$pid tag=$id reason=caller"; continue ;; esac
+    case " $keep " in *" $pid "*) _log_event "kill-skip pid=$pid tag=$id reason=harness"; continue ;; esac
+    [[ -e "$_PROC/$pid" ]] || continue   # already gone
+    if [[ ! -O "$_PROC/$pid" ]]; then _log_event "kill-skip pid=$pid tag=$id reason=other-user"; continue; fi
+    targets="$targets $pid"
+  done
+  [[ -n "$targets" ]] || return 0
+  # Select every target before signalling: a TERM to a wrapper may end its children first.
+  for pid in $targets; do
+    kill -TERM "$pid" 2>/dev/null && _log_event "kill pid=$pid tag=$id sig=TERM"
+  done
+  for (( i = 0; i < grace * 10; i++ )); do
+    left=''
+    for pid in $targets; do _alive "$pid" && left="$left $pid"; done
+    [[ -n "$left" ]] || return 0
+    sleep 0.1
+  done
+  for pid in $targets; do
+    _alive "$pid" || continue
+    kill -KILL "$pid" 2>/dev/null && _log_event "kill pid=$pid tag=$id sig=KILL"
+  done
+  return 0
+}
+
+# _harness_of ROW — the harness PID recorded on the row, else on its session row.
+_harness_of() {
+  local hp; hp="$(_row_field "$1" 13)"
+  [[ -n "$hp" ]] || hp="$(awk -F '\t' -v s="$(_row_field "$1" 11)" \
+    '$0 !~ /^#/ && $11 == s && $12 == "" && $13 != "" { p = $13 } END { print p }' "$_REG")"
+  printf '%s' "$hp"
+}
+
+# _owner_alive ROW — true while the owner of a tagged row lives (its harness runs, or a
+# process tagged session[/agent] runs); sets _WHY. Runs in this process, never in $(…).
+_owner_alive() {
+  local hp; hp="$(_harness_of "$1")"
+  if [[ "$hp" =~ ^[0-9]+$ ]] && _alive "$hp"; then _WHY="harness=$hp"; return 0; fi
+  [[ -r "$_PROC/self/environ" ]] || return 1
+  _tagged_pids "$(_row_tag "$1")"
+  [[ -n "$_PIDS" ]] || return 1
+  _WHY="tagged=${_PIDS# }"
 }
 
 _cmd_protect() {
@@ -470,10 +602,19 @@ _cmd_reap() {
     [[ "$created" =~ ^[0-9]+$ && "$expiry" =~ ^[0-9]+$ ]] \
       || _die "corrupt registry row for '$id' (fail closed)"
     _path_safe "$path" || _die "invalid registry path for '$id': '$path' (fail closed)"
+    [[ -z "$only_id" ]] || _check_owner "$row"
     local eligible=0
-    if (( now >= expiry )); then
+    if [[ "$status" == 'ended' ]] && (( now - created >= older )); then
       eligible=1
-    elif [[ "$status" == 'ended' ]] && (( now - created >= older )); then
+    elif [[ -n "$(_row_tag "$row")" ]]; then
+      # Liveness: a tagged entry goes only when nothing of its owner runs any more.
+      if _owner_alive "$row"; then
+        if (( now >= expiry )); then _log_event "reap-skip-live id=$id $_WHY"; fi
+        continue
+      fi
+      [[ "$(_harness_of "$row")" =~ ^[0-9]+$ ]] && eligible=1   # harness recorded and dead
+      (( now < expiry )) || eligible=1
+    elif (( now >= expiry )); then
       eligible=1
     fi
     if (( eligible == 0 )); then continue; fi
@@ -519,8 +660,9 @@ _cmd_env() {
   local tool="${NEOGO_TOOL:-}" plan="${NEOGO_PLAN:-}" session='' agent=''
   while (( $# )); do
     case "$1" in
-      --session) session="${2:-}"; shift 2 ;;
-      --agent) agent="${2:-}"; shift 2 ;;
+      --session|--agent) (( $# >= 2 )) || _die "env: $1 needs a value (e.g. env --session S --agent A)"
+        if [[ "$1" == --session ]]; then session="$2"; else agent="$2"; fi
+        shift 2 ;;
       *) _die "unknown env option '$1'" ;;
     esac
   done
@@ -575,7 +717,7 @@ EOF
 # (unlike pgrep -f). Output: pid<TAB>tag<TAB>comm. The scan uses only builtins, so no child
 # of this script carries the caller's tag; $$ itself is skipped.
 _cmd_procs() {
-  local id='' proc="${NEOGO_PROC_DIR:-/proc}" f pid kv tag comm
+  local id='' proc="$_PROC" pid comm
   while (( $# )); do
     case "$1" in
       --id) id="${2:-}"; shift 2 ;;
@@ -588,16 +730,11 @@ _cmd_procs() {
   # shortcut: Linux /proc only (macOS `ps eww` is out of scope); fail, never report "none".
   [[ -r "$proc/self/environ" ]] \
     || _die "procs needs a readable $proc/<pid>/environ (Linux /proc); not available on this system"
-  for f in "$proc"/[0-9]*/environ; do
-    pid="${f#$proc/}"; pid="${pid%/environ}"
-    [[ "$pid" != "$$" ]] || continue
-    tag=''
-    { while IFS= read -r -d '' kv; do
-        case "$kv" in NEOGO_ART_ID=*) tag="${kv#NEOGO_ART_ID=}"; break ;; esac
-      done; } 2>/dev/null < "$f" || true
-    [[ "$tag" == "$id" || "$tag" == "$id"/* ]] || continue
+  _tagged_pids "$id"
+  for pid in $_PIDS; do
     comm=''; { IFS= read -r comm; } 2>/dev/null < "$proc/$pid/comm" || true
-    printf '%s\t%s\t%s\n' "$pid" "$tag" "$comm"
+    _proc_tag "$pid"
+    printf '%s\t%s\t%s\n' "$pid" "$_TAG" "${comm//[$'\t\r\n']/ }"
   done
 }
 
@@ -693,7 +830,7 @@ _cmd_audit() {
 
 _main() {
   local cmd="${1:-}"
-  [[ -n "$cmd" ]] || { sed -n '2,37p' "$0"; exit 2; }
+  [[ -n "$cmd" ]] || { sed -n '2,40p' "$0"; exit 2; }
   shift
   umask 077
   case "$cmd" in
