@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.11** (2026-12-01) · `fix` — track the openclaw adapter's install-dir and resource (they were hidden by .gitignore, so a clean checkout aborted the user-scope install)
 - **v2.37.10** (2026-12-01) · `fix` — check-agent-lookup audits the self-contained installs: companions in install-dir, rendered registration blocks, installed index without source_path, hook command on the installed copy; converter output and session transcripts are not contract
 - **v2.37.9** (2026-12-01) · `fix` — fail closed when node fails in the Claude and Codex lookup hooks: the registered command turns any node failure into exit 2, the documented PreToolUse block
 - **v2.37.8** (2026-12-01) · `fix` — install the lookup CLI and index next to every instruction adapter and point its block at that copy with --name; the installer refuses repo references in every block, no exemption

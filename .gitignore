@@ -86,6 +86,8 @@ integrations/kimi/*/
 !integrations/openclaw/target
 !integrations/openclaw/verify.py
 !integrations/openclaw/verify-sandbox.py
+!integrations/openclaw/install-dir
+!integrations/openclaw/resource
 !integrations/kimi/README.md
 integrations/codex/agents/*
 integrations/osaurus/agency-*/
