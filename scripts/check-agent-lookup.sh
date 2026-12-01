@@ -1272,7 +1272,7 @@ def check_hook_command(command: str, harness: str, path: Path) -> None:
     item = BY_DIRNAME.get(harness)
     owner_rel = label(item["directory"]) if item else f"hooks/{harness}"
     adapter_marker = f"/{owner_rel}/"
-    if str(ROOT) in command:
+    if re.search(re.escape(str(ROOT)) + r"(?![\w.-])", command):
         fail(f"{label(path)}: command de hook cita o repositorio: {command}")
         return
     for token in sorted(set(re.findall(r"[A-Za-z0-9_./~-]+\.(?:mjs|js|py|sh)", command))):

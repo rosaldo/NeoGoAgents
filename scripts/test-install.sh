@@ -1162,6 +1162,17 @@ for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
   assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node fails"
 done
 
+# Case: a HOME whose path merely starts with the repo path (".../NeoGoAgents-home")
+# is not a repo reference: the check compares the exact path, not a substring.
+b1_repo="$(sandbox b1-lookup)/NeoGoAgents"
+mkdir -p "$b1_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$b1_repo" -xf -
+b1_home="${b1_repo}-home"
+mkdir -p "$b1_home"
+RUN_OUT="$(cd "$b1_home" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME HOME="$b1_home" \
+  "$b1_repo/scripts/install.sh" --no-interactive --tool claude-code 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "lookup: HOME next to the repo with the repo name as prefix installs (exact-path check)"
+
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then

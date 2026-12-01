@@ -2976,9 +2976,15 @@ def repo_reference_patterns():
     return sorted(p for p in patterns if p)
 
 
+def mentions(text, pattern):
+    """Caminho exato: sem nome continuando antes/depois (".../repo-art" nao e o repo)."""
+    tail = "" if pattern.endswith("/") else r"(?![\w.-])"
+    return re.search(r"(?<![\w.-])" + re.escape(pattern) + tail, text) is not None
+
+
 def assert_no_repo_reference(text, label):
     for pattern in repo_reference_patterns():
-        if pattern in text:
+        if mentions(text, pattern):
             error(EXIT_FAIL_CLOSED,
                   "%s contem referencia ao repositorio: '%s'" % (label, pattern),
                   "a instalacao e autocontida: remova o caminho do repo do artefato")
