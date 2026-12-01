@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.6** (2026-12-01) · `fix` — resolve the OpenCode lookup plugin by the exact input.agent, allow OpenCode built-ins from its harness.json, block names outside the index
 - **v2.37.5** (2026-12-01) · `fix` — turn the Codex lookup adapter into a PreToolUse hook on spawn_agent: agent_type resolved by exact name, Codex built-ins from its harness.json, self-contained install
 - **v2.37.4** (2026-12-01) · `fix` — install the lookup adapters as self-contained copies with a pinned VERSION; settings point only to the copy, the installer refuses any repo reference, and --uninstall-lookup removes block and copy
 - **v2.37.3** (2026-12-01) · `fix` — move the lookup hook's harness facts (agent field, default agent, built-in list, sources) to a per-adapter harness.json; the shared PreToolUse core embeds no harness name

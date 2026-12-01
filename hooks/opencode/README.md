@@ -2,11 +2,16 @@
 
 Registra dois hooks V2 no OpenCode:
 
-- `ctx.tool.hook("execute.before", ...)` no tool `subagent`: se o prompt contém
-  intenção genérica de escolha/delegação de agente, extrai a consulta e executa
-  `uvx python scripts/agent-lookup.py --query <consulta>` com argv fixo, sem
-  shell, sem rede (`UV_OFFLINE=1`) e sem escrita. O stdout observado é anexado
-  a `event.input.prompt` antes da delegação.
+- `ctx.tool.hook("execute.before", ...)` no tool `subagent`: resolve o agente
+  pelo nome exato que o OpenCode passa (`input.agent`). Built-in do OpenCode
+  (`harness.json`: `general`, `explore`) segue sem consultar o índice; qualquer
+  outro nome executa `uvx python <cli> --name <agent>` (argv fixo, sem shell,
+  `UV_OFFLINE=1`) e só segue se o CLI devolver exatamente esse agente; o stdout
+  observado é anexado a `event.input.prompt`. Nome fora do índice = erro = bloqueio.
+  Fontes (anomalyco/opencode `v2.3.2`, OpenCode instalado 2.3.2):
+  `packages/core/src/tool/plugin/subagent.ts` (tool `subagent`, campo `agent`
+  obrigatório) e `services/site/src/docs/content/agents.mdx` (built-ins: `build`
+  e `plan` são `primary`; `general` e `explore` são `subagent`).
 - `ctx.session.hook("context", ...)`: injeta **somente** os bytes de
   `templates/maestro-agent-lookup.rule.md`. Nunca injeta índice, slugs, nomes,
   descrições ou ferramentas.
@@ -14,8 +19,8 @@ Registra dois hooks V2 no OpenCode:
 ## Fail closed
 
 Qualquer falha — `uvx` ausente, exit code ≠ 0, stdout não-JSON, formato
-inesperado, `matches: []` (sem evidência no índice), prompt ausente ou timeout
-de 10 s — lança erro e bloqueia a delegação. Não há fallback para memória do
+inesperado, match diferente do agente pedido, `agent` ausente, `harness.json`
+inválido ou timeout de 10 s — lança erro e bloqueia a delegação. Não há fallback para memória do
 modelo, nem sugestão inventada. `matches: []` é tratado como "zero delegação"
 (conforme §6 da arquitetura), embora o CLI retorne código 0.
 

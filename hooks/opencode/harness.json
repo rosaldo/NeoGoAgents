@@ -1,0 +1,11 @@
+{
+  "harness": "opencode",
+  "agent_field": "agent",
+  "default_agent": null,
+  "builtin_agents": ["general", "explore"],
+  "allow_decision": false,
+  "sources": [
+    "anomalyco/opencode v2.3.2 services/site/src/docs/content/agents.mdx (Built-ins: build and plan are primary; general and explore are subagents)",
+    "anomalyco/opencode v2.3.2 packages/core/src/tool/plugin/subagent.ts: tool 'subagent', required input field 'agent'"
+  ]
+}

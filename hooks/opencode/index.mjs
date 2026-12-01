@@ -6,23 +6,36 @@
 //   - ctx.tool.hook("execute.before", cb) can replace event.input.prompt.
 //   - ctx.session.hook("context", cb) can push parts into event.system.
 //
-// Only two files are read here: the lookup CLI (executed) and the portable
-// rule (injected). The index is never read by the plugin and never injected
-// into context.
+// Files read here: the lookup CLI (executed), the portable rule (injected)
+// and harness.json (OpenCode facts: agent field, built-ins). The index is never
+// read by the plugin and never injected into context.
 
 import { spawn } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { makeBeforeHandler } from "./intercept.mjs"
-import { buildLookupArgv, injectRule } from "./decide.mjs"
+import { buildLookupArgv, injectRule, parseHarnessProfile } from "./decide.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
 const RULE = fileURLToPath(new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url))
+const PROFILE = fileURLToPath(new URL("./harness.json", import.meta.url))
 const TIMEOUT_MS = 10_000
 
-/** Side effect: `uvx python <cli> --query <query>`, no shell, offline, fixed argv. */
-function runLookup(query) {
-  const argv = buildLookupArgv(CLI, query)
+/** Read and validate OpenCode's harness profile; throws = delegation blocked. */
+export function loadProfile(path = PROFILE) {
+  let text
+  try {
+    text = readFileSync(path, "utf8")
+  } catch (error) {
+    throw new Error(`harness.json ilegivel (${error.code || error.message}); delegacao bloqueada (sem fallback)`)
+  }
+  return parseHarnessProfile(text)
+}
+
+/** Side effect: `uvx python <cli> --name <agent>`, no shell, offline, fixed argv. */
+export function runLookup(agent) {
+  const argv = buildLookupArgv(CLI, agent)
   return new Promise((resolve, reject) => {
     const child = spawn("uvx", argv, {
       shell: false,
@@ -73,7 +86,7 @@ export default {
     const ruleText = await readFile(RULE, "utf8")
     if (!ruleText.trim()) throw new Error("regra de lookup vazia; context nao sera alterado")
 
-    await ctx.tool.hook("execute.before", makeBeforeHandler({ runLookup }))
+    await ctx.tool.hook("execute.before", makeBeforeHandler({ runLookup, loadProfile }))
 
     // context receives ONLY the portable rule (B.2). Never the index, never
     // slugs, names, descriptions, tools or any roster.

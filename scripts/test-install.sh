@@ -1032,6 +1032,46 @@ assert_eq 0 "$([[ -e "$codex_dir" ]] && echo 1 || echo 0)" "codex lookup: --unin
 assert_eq 0 "$(cat "$home/.codex/config.toml" 2>/dev/null | grep -c 'neogo-codex-maestro-lookup')" \
   "codex lookup: --uninstall-lookup removes the config.toml block"
 
+# Case: the OpenCode lookup plugin resolves input.agent by exact name, applies
+# OpenCode's own built-ins (harness.json) and is installed with no repo
+# reference (owner, 2026-12-01). The installed plugin runs with a fake ctx.
+oc_repo="$(sandbox oc-lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$oc_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$oc_repo" -xf -
+home="$(sandbox oc-lookup-home)"
+project="$(sandbox oc-lookup-home-pwd)"
+RUN_OUT="$(cd "$project" && env -u XDG_CONFIG_HOME -u OPENCODE_AGENTS_DIR HOME="$home" \
+  "$oc_repo/scripts/install.sh" --no-interactive --tool opencode 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "opencode lookup: install exits 0"
+oc_plugin="$home/.config/opencode/plugin"
+assert_eq 0 "$(grep -rlF -e "$oc_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
+  "$oc_plugin" 2>/dev/null | wc -l | tr -d ' ')" \
+  "opencode lookup: grep finds 0 repo references in the installed plugin"
+oc_probe() {
+  (cd "$project" && HOME="$home" timeout 60 node --input-type=module -e '
+    const { default: plugin } = await import(process.argv[1])
+    let before = null
+    await plugin.setup({ tool: { hook: async (_n, cb) => { before = cb } }, session: { hook: async () => {} } })
+    const out = []
+    for (const agent of ["reality-checker", "nao-existe", "explore"]) {
+      try {
+        const r = await before({ tool: "subagent", input: { agent, prompt: "x" } })
+        out.push(r.changed ? "lookup" : r.reason)
+      } catch { out.push("blocked") }
+    }
+    console.log(out.join(" "))' "$oc_plugin/neogo-maestro-lookup.mjs" 2>&1)
+}
+oc_before="$(oc_probe)"
+assert_eq "lookup blocked builtin:explore" "$oc_before" \
+  "opencode lookup: installed plugin looks up index agent, blocks unknown, lets built-in through"
+mv "$oc_repo" "${oc_repo}-moved"
+assert_eq "$oc_before" "$(oc_probe)" "opencode lookup: renaming the repo does not change the installed plugin"
+RUN_OUT="$(cd "$project" && env -u XDG_CONFIG_HOME -u OPENCODE_AGENTS_DIR HOME="$home" \
+  "${oc_repo}-moved/scripts/install.sh" --no-interactive --tool opencode --uninstall-lookup 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "opencode lookup: --uninstall-lookup exits 0"
+assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc -l | tr -d ' ')" \
+  "opencode lookup: --uninstall-lookup removes the plugin and its companions"
+
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then
