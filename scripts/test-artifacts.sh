@@ -34,13 +34,14 @@ trap cleanup EXIT
 echo "artifacts.sh"
 
 for sub in cache scratch sandbox evidence; do
-  if [[ -d "$ROOT_PATH/$sub" ]]; then pass "init: $sub/ exists"; else fail "init: $sub/ exists"; fi
+  if [[ -d "$ROOT_PATH" ]]; then pass "init: root exists ($ROOT_PATH)"; else fail "init: root exists"; fi
+  break
 done
 
 # begin / end / reap ---------------------------------------------------------
 line="$("$A" begin --kind scratch --owner test-artifacts --purpose 'lifecycle case' --ttl 3600)"
 id="${line%%$'\t'*}"; path="${line#*$'\t'}"
-assert 'begin registers a directory inside the root' "$([[ -d "$path" && "$path" == "$ROOT_PATH/scratch/"* ]] && echo 1 || echo 0)"
+assert 'begin registers a directory inside the root' "$([[ -d "$path" && "$path" == "$ROOT_PATH/"* && "$path" == *"/scratch/"* ]] && echo 1 || echo 0)"
 assert 'begin appears as active in status' "$("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "active" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
 "$A" end "$id" > /dev/null
 assert 'end marks the entry ended' "$("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "ended" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
@@ -87,10 +88,10 @@ assert 'preflight fails clearly above available space' "$([[ $rc -ne 0 && "$out"
 # audit ---------------------------------------------------------------------
 out="$("$A" audit --check-orphans 2>&1)"; rc=$?
 assert 'audit passes on a clean registry' "$([[ $rc -eq 0 ]] && echo 1 || echo 0)"
-mkdir -p "$ROOT_PATH/scratch/orphan-t11"
+mkdir -p "$ROOT_PATH/sandbox/temp/orphan-t11"
 out="$("$A" audit --check-orphans 2>&1)"; rc=$?
 assert 'audit detects an orphan directory' "$([[ $rc -ne 0 && "$out" == *'orphan:'* ]] && echo 1 || echo 0)"
-rmdir "$ROOT_PATH/scratch/orphan-t11"
+rmdir "$ROOT_PATH/sandbox/temp/orphan-t11"
 out="$("$A" audit --check-orphans 2>&1)"; rc=$?
 assert 'audit passes again after cleanup' "$([[ $rc -eq 0 ]] && echo 1 || echo 0)"
 

@@ -51,8 +51,10 @@ is_excluded() {
 
 ARTIFACTS="$PWD/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label check-context --purpose "context budget scratch")"
-IFS=$'\t' read -r ART_ID tmp ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID tmp ART_ROOT ART_OWNED ART_TOOL ART_PLAN <<< "$info"
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
+export NEOGO_TOOL="$ART_TOOL"
+export NEOGO_PLAN="$ART_PLAN"
 artifacts_cleanup() {
   "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
   "$ARTIFACTS" reap --older-than 0 --id "$ART_ID" >/dev/null 2>&1 || true
