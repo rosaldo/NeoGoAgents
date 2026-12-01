@@ -87,6 +87,8 @@ _norm() {
 }
 
 _set_root_vars() {
+  # A TAB/CR/LF root would fail every registry path check later (reap exit 3): refuse it now.
+  case "$1" in *$'\n'*|*$'\r'*|*$'\t'*) _die "invalid artifact root (TAB, CR or LF in the path) — set NEOGO_ARTIFACT_ROOT to a plain directory" ;; esac
   _ART_ROOT="$(_norm "$1")"
   [[ "$_ART_ROOT" != '/' ]] || _die "refusing root '/' — set NEOGO_ARTIFACT_ROOT to a dedicated directory"
   _REG="$_ART_ROOT/registry.tsv"
@@ -192,7 +194,7 @@ _lock_acquire() {
 # Exit 4: another artifacts.sh holds the registry lock.
 _lock_busy() {
   printf 'artifacts: registry lock busy after %ss (%s held by another artifacts.sh) — retry, or raise NEOGO_LOCK_WAIT\n' \
-    "$1" "$_LOCK_FILE" >&2
+    "$1" "$(command -v flock > /dev/null 2>&1 && echo "$_LOCK_FILE" || echo "$_ART_ROOT/.lock.d")" >&2
   exit 4
 }
 
@@ -212,11 +214,14 @@ _log_event() {
 }
 
 _rows() { awk 'NF && $0 !~ /^#/' "$_REG" 2>/dev/null || true; }
-_row() { awk -F '\t' -v id="$1" '$1 == id && $0 !~ /^#/ { print; exit }' "$_REG" 2>/dev/null || true; }
+# Registry/path values reach awk via ENVIRON, never -v: -v interprets backslash escapes, so a
+# root holding '\' would be rewritten (and every later reap would fail closed).
+_row() { _AW_ID="$1" awk -F '\t' 'BEGIN { id = ENVIRON["_AW_ID"] } $1 == id && $0 !~ /^#/ { print; exit }' "$_REG" 2>/dev/null || true; }
 
 _reg_write_row() {
   local id="$1" row="$2" tmp="$_ART_ROOT/.registry.$$"
-  awk -F '\t' -v OFS='\t' -v id="$id" -v row="$row" '
+  _AW_ID="$id" _AW_ROW="$row" awk -F '\t' -v OFS='\t' '
+    BEGIN { id = ENVIRON["_AW_ID"]; row = ENVIRON["_AW_ROW"] }
     $1 == id && $0 !~ /^#/ { print row; done = 1; next }
     { print }
     END { if (!done) print row }
@@ -226,7 +231,7 @@ _reg_write_row() {
 
 _reg_drop() {
   local id="$1" tmp="$_ART_ROOT/.registry.$$"
-  awk -F '\t' -v id="$1" '$1 != id || $0 ~ /^#/' "$_REG" > "$tmp" \
+  _AW_ID="$1" awk -F '\t' 'BEGIN { id = ENVIRON["_AW_ID"] } $1 != id || $0 ~ /^#/' "$_REG" > "$tmp" \
     || _die 'cannot rewrite registry'
   mv "$tmp" "$_REG" || _die 'cannot replace registry'
 }
@@ -341,8 +346,8 @@ _cmd_begin() {
   trap _lock_release EXIT
   if [[ -n "$session" ]]; then
     # One live scratch per session/agent: a repeated begin returns the existing one.
-    row="$(awk -F '\t' -v s="$session" -v a="$agent" -v k="$kind" \
-      '$0 !~ /^#/ && $11 == s && $12 == a && $2 == k && $9 == "active" { print; exit }' "$_REG")"
+    row="$(_AW_S="$session" _AW_A="$agent" _AW_K="$kind" awk -F '\t' \
+      'BEGIN { s = ENVIRON["_AW_S"]; a = ENVIRON["_AW_A"]; k = ENVIRON["_AW_K"] } $0 !~ /^#/ && $11 == s && $12 == a && $2 == k && $9 == "active" { print; exit }' "$_REG")"
     if [[ -n "$row" ]]; then
       id="$(_row_field "$row" 1)"
       # A restarted harness reuses its session id: record the new PID, not the dead one.
@@ -447,8 +452,8 @@ _cmd_scope_end() {
   while IFS= read -r id; do
     [[ -n "$id" ]] || continue
     _end_row "$id"; n=$(( n + 1 ))
-  done < <(awk -F '\t' -v s="$_S_SESSION" -v a="$_S_AGENT" -v all="$(( 1 - need_agent ))" \
-    '$0 !~ /^#/ && $11 == s && (all == 1 || $12 == a) && $9 == "active" { print $1 }' "$_REG")
+  done < <(_AW_S="$_S_SESSION" _AW_A="$_S_AGENT" awk -F '\t' -v all="$(( 1 - need_agent ))" \
+    'BEGIN { s = ENVIRON["_AW_S"]; a = ENVIRON["_AW_A"] } $0 !~ /^#/ && $11 == s && (all == 1 || $12 == a) && $9 == "active" { print $1 }' "$_REG")
   (( n > 0 )) || _warn "$cmd: no active entry for session '$_S_SESSION'${_S_AGENT:+ agent '$_S_AGENT'}"
   local harness; harness="$(awk -F '\t' '$0 !~ /^#/ && $13 ~ /^[0-9]+$/ { print $13 }' "$_REG" | tr '\n' ' ')"
   _lock_release; trap - EXIT
@@ -504,7 +509,7 @@ _ancestors() {
 # seconds, then KILL the survivors. Never PID 1, the caller or its ancestors, a recorded
 # harness, or another user's process; every decision goes to the log.
 _stop_tagged() {
-  local id="$1" keep="$2" grace="${NEOGO_KILL_GRACE:-5}" anc pid targets='' left i
+  local id="$1" keep="$2" grace="${NEOGO_KILL_GRACE:-5}" anc pid targets='' marks='' left i
   [[ "$grace" =~ ^[0-9]+$ ]] || grace=5
   # shortcut: Linux /proc only (macOS is out of scope); warn, never fail the end.
   [[ -r "$_PROC/self/environ" ]] || { _warn "cannot stop processes tagged '$id': needs /proc"; return 0; }
@@ -517,6 +522,7 @@ _stop_tagged() {
     [[ -e "$_PROC/$pid" ]] || continue   # already gone
     if [[ ! -O "$_PROC/$pid" ]]; then _log_event "kill-skip pid=$pid tag=$id reason=other-user"; continue; fi
     targets="$targets $pid"
+    _proc_tag "$pid"; marks="$marks $pid=$(_start_of "$pid")=$_TAG"
   done
   [[ -n "$targets" ]] || return 0
   # Select every target before signalling: a TERM to a wrapper may end its children first.
@@ -531,6 +537,12 @@ _stop_tagged() {
   done
   for pid in $targets; do
     _alive "$pid" || continue
+    # Same tag and start time as at selection, else the PID was reused: never KILL a stranger.
+    _proc_tag "$pid"
+    case " $marks " in
+      *" $pid=$(_start_of "$pid")=$_TAG "*) ;;
+      *) _log_event "kill-skip pid=$pid tag=$id reason=reused"; continue ;;
+    esac
     kill -KILL "$pid" 2>/dev/null && _log_event "kill pid=$pid tag=$id sig=KILL"
   done
   return 0
@@ -541,8 +553,8 @@ _stop_tagged() {
 _harness_of() {
   _HP="$(_row_field "$1" 13)"; _HS="$(_row_field "$1" 14)"
   [[ -z "$_HP" ]] || return 0
-  IFS=$'\t' read -r _HP _HS < <(awk -F '\t' -v s="$(_row_field "$1" 11)" \
-    '$0 !~ /^#/ && $11 == s && $12 == "" && $13 != "" { p = $13; t = $14 } END { print p "\t" t }' "$_REG") || true
+  IFS=$'\t' read -r _HP _HS < <(_AW_S="$(_row_field "$1" 11)" awk -F '\t' \
+    'BEGIN { s = ENVIRON["_AW_S"] } $0 !~ /^#/ && $11 == s && $12 == "" && $13 != "" { p = $13; t = $14 } END { print p "\t" t }' "$_REG") || true
 }
 
 # _harness_alive — the _HP process runs and, when _HS is recorded, still has that start
@@ -903,7 +915,7 @@ _cmd_audit() {
           esac
           # A kind directory that is the parent of a registered path is a
           # legitimate container, not an orphan.
-          if awk -v p="$p" 'index($0, p"/") == 1 { found=1; exit } END { exit !found }' "$tmp" 2>/dev/null; then
+          if _AW_P="$p" awk 'BEGIN { p = ENVIRON["_AW_P"] } index($0, p"/") == 1 { found=1; exit } END { exit !found }' "$tmp" 2>/dev/null; then
             continue
           fi
           if ! grep -Fxq "$p" "$tmp"; then

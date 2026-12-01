@@ -321,7 +321,24 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   fk="$(tmp_dir)"; mkdir -p "$fk/self" "$fk/1"
   printf 'NEOGO_ART_ID=%sf/z\0' "$ks" > "$fk/self/environ"; printf 'NEOGO_ART_ID=%sf/z\0' "$ks" > "$fk/1/environ"; echo init > "$fk/1/comm"
   NEOGO_PROC_DIR="$fk" NEOGO_KILL_GRACE=0 "$A" agent-end --session "${ks}f" --agent z > /dev/null 2>&1
-  assert 'agent-end never signals PID 1' "$(logged "kill-skip pid=1 " && ! logged "kill pid=1 " && echo 1 || echo 0)"
+  assert 'agent-end never signals PID 1 (skipped as init, not only as an ancestor)' "$(logged "kill-skip pid=1 tag=${ks}f/z reason=init" && ! logged "kill pid=1 " && echo 1 || echo 0)"
+  rm -rf -- "$fk"
+  # PID reuse between TERM and KILL: a fake /proc entry over a real TERM-ignoring stub whose tag
+  # (or start time) changes during the grace period must not get the KILL.
+  fk="$(tmp_dir)"; mkdir -p "$fk/self"; printf 'NEOGO_ART_ID=%sr/z\0' "$ks" > "$fk/self/environ"
+  for v in tag start; do
+    "$TIMEOUT_BIN" -s KILL 60 sh -c 'trap "" TERM; while :; do sleep 0.2; done' & r_pid=$!; disown "$r_pid"; PROC_PIDS+=("$r_pid")
+    mkdir -p "$fk/$r_pid"; printf 'NEOGO_ART_ID=%sr/z\0' "$ks" > "$fk/$r_pid/environ"
+    sleep 0.2; cat "/proc/$r_pid/stat" > "$fk/$r_pid/stat"
+    if [[ "$v" == tag ]]; then
+      ( sleep 0.5; printf 'NEOGO_ART_ID=other\0' > "$fk/$r_pid/environ" ) &
+    else
+      ( sleep 0.5; awk '{ $22 = $22 + 1; print }' "/proc/$r_pid/stat" > "$fk/$r_pid/stat" ) &
+    fi
+    NEOGO_PROC_DIR="$fk" NEOGO_KILL_GRACE=2 with_timeout 15 "$A" agent-end --session "${ks}r" --agent z > /dev/null 2>&1
+    assert "agent-end skips the KILL when the PID's $v changed after TERM (reused PID)" "$(alive "$r_pid" && logged "kill-skip pid=$r_pid tag=${ks}r/z reason=reused" && ! logged "kill pid=$r_pid tag=${ks}r/z sig=KILL" && echo 1 || echo 0)"
+    kill -KILL "$r_pid" 2>/dev/null; rm -rf -- "${fk:?}/$r_pid"
+  done
   rm -rf -- "$fk"
   # begin repeated with a new --harness-pid updates the recorded PID.
   # New harness stand-in: the tagged PID is the harness itself (its child is untagged).
@@ -333,6 +350,10 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   out2="$(NEOGO_ART_ID="${ks}o" "$A" reap --older-than 0 --id "$a2_id" 2>&1)"; rc2=$?
   out3="$(NEOGO_ART_ID="${ks}o" "$A" session-end --session "$ks" 2>&1)"; rc3=$?
   assert 'end/reap --id/session-end from another session exit non-zero' "$([[ $rc -ne 0 && $rc2 -ne 0 && $rc3 -ne 0 && "$out" == *'belongs to'* ]] && alive "$k_sib" && echo 1 || echo 0)"
+  # Another session's scope with no active row of its own: still refused, nothing signalled.
+  spawn "${ks}v/a"; k_v=$SPAWNED; sleep 0.2
+  NEOGO_ART_ID="${ks}w" "$A" session-end --session "${ks}v" > /dev/null 2>&1; rc=$?
+  assert 'session-end of another session without registry rows exits 1 and kills nothing' "$([[ $rc -eq 1 ]] && alive "$k_v" && echo 1 || echo 0)"
   assert 'refused end leaves the entry active' "$("$A" status | awk -F '\t' -v i="$a2_id" '$1 == i && $9 == "active" { f = 1 } END { print f + 0 }')"
   # session-end: stops the session tree (a2), never the recorded harness.
   NEOGO_ART_ID="$ks" "$A" session-end --session "$ks" > /dev/null 2>&1; sleep 0.2
@@ -390,6 +411,25 @@ printf '# id\n' > "$FC/root/registry.tsv"
 printf 'out\tscratch\tx\tforged\t%s\t1\t1\t0\tactive\t0\n' "$FC/outside" >> "$FC/root/registry.tsv"
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" reap > /dev/null 2>&1; rc=$?
 assert 'reap exits 3 (fail closed) on a path outside the root, outside dir intact' "$([[ $rc -eq 3 && -d "$FC/outside" ]] && echo 1 || echo 0)"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" end out > /dev/null 2>&1; r1=$?
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" protect out --ttl 60 > /dev/null 2>&1; r2=$?
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" promote out --to evidence --keep all > /dev/null 2>&1; r3=$?
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" audit --check-orphans > /dev/null 2>&1; r4=$?
+assert "end/protect/promote/audit exit 3 (fail closed) on a path outside the root (got $r1/$r2/$r3/$r4)" "$([[ "$r1$r2$r3$r4" == 3333 && -d "$FC/outside" ]] && echo 1 || echo 0)"
+# A root holding '\' (and a literal \t): end rewrites the row intact, so reap still reclaims it.
+BR="$FC/r\"o\\o\\t t"; mkdir -p "$BR"
+bs_line="$(NEOGO_ARTIFACT_ROOT="$BR" "$A" begin --kind scratch --owner bs --purpose backslash --ttl 3600 2>&1)"
+bs_id="${bs_line%%$'\t'*}"; bs_path="${bs_line#*$'\t'}"
+NEOGO_ARTIFACT_ROOT="$BR" "$A" end "$bs_id" > /dev/null 2>&1; r1=$?
+NEOGO_ARTIFACT_ROOT="$BR" "$A" reap > /dev/null 2>&1; r2=$?
+assert "a root with '\\' survives end + reap (exit 0, entry reclaimed; got $r1/$r2)" "$([[ $r1 -eq 0 && $r2 -eq 0 && -n "$bs_path" && ! -e "$bs_path" ]] && echo 1 || echo 0)"
+# Exit 2: usage (no command) prints the usage text.
+out="$(NEOGO_ARTIFACT_ROOT="$FC/root" "$A" 2>&1)"; rc=$?
+assert 'no command exits 2 (usage) and prints the usage' "$([[ $rc -eq 2 && "$out" == *'Commands:'* ]] && echo 1 || echo 0)"
+# A root holding TAB or LF is refused when it is set, before anything is created.
+NEOGO_ARTIFACT_ROOT="$FC/t"$'\t'"ab" "$A" init > /dev/null 2>&1; rc=$?
+NEOGO_ARTIFACT_ROOT="$FC/n"$'\n'"ab" "$A" status > /dev/null 2>&1; rc2=$?
+assert 'a root with TAB or LF is refused at once (exit 1, nothing created)' "$([[ $rc -eq 1 && $rc2 -eq 1 && ! -e "$FC/t"$'\t'"ab" && ! -e "$FC/n"$'\n'"ab" ]] && echo 1 || echo 0)"
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" nosuchcmd > /dev/null 2>&1; rc=$?
 assert 'an unknown command exits 1 (plain error)' "$([[ $rc -eq 1 ]] && echo 1 || echo 0)"
 # Exit 4: registry lock held by another process; NEOGO_LOCK_WAIT bounds the wait.

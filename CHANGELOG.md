@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.1** (2026-12-01) · `fix` — recheck tag and start time before KILL, refuse TAB/LF roots, pass registry data to awk via ENVIRON, name the mkdir lock on exit 4, add exit 1/2/3 and PID 1 tests
 - **v2.37.0** (2026-12-01) · `feat` — add --json to status, procs and reap, exit 3 on fail-closed and 4 on a busy lock (NEOGO_LOCK_WAIT), and record the harness start time so a reused PID no longer keeps entries alive
 - **v2.36.0** (2026-12-01) · `feat` — agent-end/session-end stop the NEOGO_ART_ID-tagged tree (TERM, then KILL after 5 s; never PID 1, the caller's ancestors, a harness or another session), reap keeps entries whose harness or tagged process lives, and tagged callers may end only their own session
 - **v2.35.0** (2026-12-01) · `feat` — tag agent processes with NEOGO_ART_ID from env --session/--agent and add procs --id, which reads /proc/<pid>/environ so it finds reparented orphans and never matches itself
