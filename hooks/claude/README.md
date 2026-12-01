@@ -5,27 +5,34 @@ ferramentas de delegação do harness (hoje escrito como `Agent|Task`) e executa
 um único comando fixes: `node <checkout>/hooks/claude/hook.mjs`. O adapter lê o
 payload do hook em stdin e devolve em stdout exatamente uma linha JSON:
 
-- **allow**: `hookSpecificOutput.permissionDecision = "allow"` e
+- **allow (índice)**: `hookSpecificOutput.permissionDecision = "allow"` e
   `additionalContext` = stdout **verbatim** de `uvx python scripts/agent-lookup.py
-  --query <consulta>` (argv fixes, `shell: false`, `UV_OFFLINE=1`, sem escrita,
-  sem rede, sem shell dentro do adapter).
+  --name <subagent_type>` (argv fixes, `shell: false`, `UV_OFFLINE=1`, sem escrita,
+  sem rede, sem shell dentro do adapter). O CLI casa o valor com o `slug` **ou** com
+  o `name:` do frontmatter (só caixa e espaços nas pontas são normalizados) e
+  devolve exatamente esse agente; o hook confere que é o agente pedido.
+- **allow (built-in)**: lista FIXA de agentes embutidos do harness, fora do
+  índice (decisão do dono, 2026-12-01): `general-purpose`, `Explore`, `Plan`,
+  `web-fetch`, `claude-code-guide` — comparação exata, sem consulta ao índice e
+  sem `additionalContext`. `subagent_type` ausente ou vazio = `general-purpose`.
 - **deny**: `permissionDecision = "deny"` com `permissionDecisionReason`
   explícito e **sem** `additionalContext`. Nenhuma delegação acontece.
 
 O comando configurado é lançado pelo próprio harness (superfície obrigatória do
 Claude Code); ele contém apenas `node` + caminho absoluto, sem metacaracteres de
-shell. A consulta vem de `tool_input.prompt`/`description`; `subagent_type` é
-ignorado porque nenhuma escolha é aceita antes do lookup. Nenhum slug, nome,
-descrição, ferramenta de agente ou lista é duplicado aqui: tudo vem do CLI e do
-índice `catalog/agents.index.json`. A regra portátil em
+shell. O agente vem **só** de `tool_input.subagent_type`; o prompt nunca escolhe
+agente. Nome fora do índice (CLI com exit 2) = deny. Nenhum slug, nome,
+descrição ou ferramenta de agente do índice é duplicado aqui: tudo vem do CLI e
+do índice `catalog/agents.index.json`. A regra portátil em
 `templates/maestro-agent-lookup.rule.md` continua sendo a única fonte de
 comportamento; ela é sincronizada pelo instalador do repo, não reescrita neste adapter.
 
 ## Fail closed
 
-Qualquer falha — stdin não-JSON, payload sem `PreToolUse`, sem `tool_name` ou sem
-consulta, `uvx` ausente, exit code ≠ 0, timeout de 10 s, stdout não-JSON,
-formato inesperado, `matches: []` — vira deny com motivo explícito. Não há
+Qualquer falha — stdin não-JSON, payload sem `PreToolUse`, sem `tool_name`,
+`subagent_type` que não é texto, nome fora do índice, `uvx` ausente, exit code ≠ 0,
+timeout de 10 s, stdout não-JSON, formato inesperado, match diferente de 1 ou de
+outro agente — vira deny com motivo explícito. Não há
 fallback para memória do modelo, sugestão inventada ou delegação parcial.
 
 Códigos de saída do entrypoint: `0` = decisão estruturada emitida (allow **ou**
@@ -70,7 +77,7 @@ harnesses é afirmada aqui.
 ```bash
 cd NeoGoAgents
 node --test hooks/claude/decide.test.mjs hooks/claude/registration.test.mjs
-printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"content creator"}}' | node hooks/claude/hook.mjs
+printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Reality Checker","prompt":"x"}}' | node hooks/claude/hook.mjs
 ```
 
 O gate B.4 (executado separadamente) reconhece o adapter quando imprime

@@ -193,6 +193,15 @@ def test_cli_fixtures(tmp_ng: Path) -> dict[str, object]:
         fail(f"--name unknown stderr missing explicit message: {r_bad.stderr!r}")
     cases.append(("name_unknown", r_bad.returncode))
 
+    # O subagent_type do harness e o `name:` do frontmatter: --name aceita o name
+    # (caixa e espacos nas pontas normalizados) e devolve so esse agente.
+    for value in ("Reality Checker", "  reality checker "):
+        r_by_name = run(["uvx", "python", "scripts/agent-lookup.py", "--name", value], tmp_ng)
+        assert_eq(r_by_name.returncode, 0, f"--name {value!r} rc ({r_by_name.stderr.strip()})")
+        slugs = [m["slug"] for m in json.loads(r_by_name.stdout)["matches"]]
+        assert_eq(slugs, ["reality-checker"], f"--name {value!r} matches")
+    cases.append(("name_frontmatter_name", r_by_name.returncode))
+
     r_query = run(["uvx", "python", "scripts/agent-lookup.py", "--query", "content creator"], tmp_ng)
     assert_eq(r_query.returncode, 0, "--query rc")
     expected_query = (FIXTURES / "agent_lookup_query_content_creator.json").read_text(encoding="utf-8")

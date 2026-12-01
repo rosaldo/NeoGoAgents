@@ -1,28 +1,27 @@
 // Testes do adapter Claude sem harness real: funcoes puras, streams falsos
-// (stdin/stdout do hook) e uma execucao real e offline do CLI.
+// (stdin/stdout do hook) e execucoes reais e offline do CLI.
 // Execute com: node --test hooks/claude/decide.test.mjs
 import test from "node:test"
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 import {
-  MAX_QUERY_CHARS,
-  extractQuery,
+  BUILTIN_AGENTS,
   decideInterception,
   buildLookupArgv,
   parseLookupResult,
 } from "./decide.mjs"
 import { processHookStream } from "./intercept.mjs"
+import { runLookup as realLookup } from "./hook.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
-const OBSERVED = JSON.stringify({ mode: "query", matches: [{ slug: "OBSERVED-FROM-CLI" }] })
+const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
 
-const EVENT = () => ({
+const EVENT = (toolInput = { subagent_type: "Observed From Cli", prompt: "rode os testes" }) => ({
   session_id: "sessao-falsa",
   hook_event_name: "PreToolUse",
   tool_name: "Agent",
-  tool_input: { prompt: "Qual agente cuida do deploy?" },
+  tool_input: toolInput,
 })
 
 function sink() {
@@ -48,40 +47,54 @@ async function streamHook(event, { runLookup, rawStdin }) {
   return { result, payload: JSON.parse(lines[0]) }
 }
 
-test("decideInterception so intercepta PreToolUse com consulta observavel", () => {
-  const decision = decideInterception(EVENT())
+const neverCalled = async () => {
+  throw new Error("lookup nao deveria ser chamado")
+}
+
+test("decideInterception resolve pelo subagent_type exato, nunca pelo prompt", () => {
+  const decision = decideInterception(EVENT({ subagent_type: "  Reality Checker ", prompt: "a and the gate" }))
   assert.equal(decision.intercept, true)
-  assert.equal(decision.query, "Qual agente cuida do deploy?")
-  assert.match(decision.reason, /lookup obrigatorio/)
+  assert.equal(decision.agent, "Reality Checker")
+  assert.equal(decision.builtin, false)
 
   const other = decideInterception({ ...EVENT(), hook_event_name: "PostToolUse" })
   assert.equal(other.intercept, false)
   assert.match(other.reason, /nao e PreToolUse/)
 
-  const empty = decideInterception({ ...EVENT(), tool_input: { prompt: "   " } })
-  assert.equal(empty.intercept, false)
-  assert.match(empty.reason, /sem prompt\/consulta/)
+  const bad = decideInterception(EVENT({ subagent_type: 42 }))
+  assert.equal(bad.intercept, false)
+  assert.match(bad.reason, /subagent_type invalido/)
 })
 
-test("extractQuery usa consulta explicita e limita tamanho sem inventar dados", () => {
-  assert.equal(extractQuery({ prompt: 'Use lookup: "relatorio mensal" para revisar' }), "relatorio mensal")
-  assert.equal(extractQuery({ prompt: "--query alvo; echo HACK" }), "alvo; echo HACK")
-  assert.equal(extractQuery({ prompt: "x".repeat(5000) }).length, MAX_QUERY_CHARS)
+test("subagent_type ausente ou vazio = general-purpose (built-in)", () => {
+  for (const input of [{ prompt: "x" }, { subagent_type: "   " }, null]) {
+    const decision = decideInterception(EVENT(input))
+    assert.equal(decision.intercept, true)
+    assert.equal(decision.agent, "general-purpose")
+    assert.equal(decision.builtin, true)
+  }
 })
 
-test("buildLookupArgv mantem argv fixo e sem shell", () => {
-  const query = "alvo com espacos; echo HACK"
-  assert.deepEqual(buildLookupArgv(CLI, query), ["python", CLI, "--query", query])
+test("lista fixa de built-ins do dono", () => {
+  assert.deepEqual([...BUILTIN_AGENTS], ["general-purpose", "Explore", "Plan", "web-fetch", "claude-code-guide"])
 })
 
-test("parseLookupResult bloqueia JSON invalido, formato inesperado e matches vazio", () => {
-  assert.throws(() => parseLookupResult("nao-e-json"), /nao-JSON/)
-  assert.throws(() => parseLookupResult("{}"), /formato inesperado/)
+test("buildLookupArgv usa --name com o valor como UM argumento, sem shell", () => {
+  const name = "alvo com espacos; echo HACK"
+  assert.deepEqual(buildLookupArgv(CLI, name), ["python", CLI, "--name", name])
+})
+
+test("parseLookupResult exige modo name com exatamente o agente pedido", () => {
+  assert.throws(() => parseLookupResult("nao-e-json", "x"), /nao-JSON/)
+  assert.throws(() => parseLookupResult("{}", "x"), /formato inesperado/)
   assert.throws(
-    () => parseLookupResult(JSON.stringify({ mode: "query", matches: [] })),
-    /sem correspondencias/,
+    () => parseLookupResult(JSON.stringify({ mode: "query", matches: [{ slug: "a", name: "A" }] }), "a"),
+    /formato inesperado/,
   )
-  assert.equal(parseLookupResult(OBSERVED).matches.length, 1)
+  assert.throws(() => parseLookupResult(JSON.stringify({ mode: "name", matches: [] }), "x"), /sem correspondencia/)
+  assert.throws(() => parseLookupResult(OBSERVED, "outro-agente"), /nao corresponde/)
+  assert.equal(parseLookupResult(OBSERVED, " observed from cli ").matches.length, 1)
+  assert.equal(parseLookupResult(OBSERVED, "OBSERVED-FROM-CLI").matches.length, 1)
 })
 
 test("stdin/stdout simulados: allow devolve additionalContext com o stdout observado", async () => {
@@ -94,54 +107,73 @@ test("stdin/stdout simulados: allow devolve additionalContext com o stdout obser
   })
   assert.equal(result.outcome, "allow")
   assert.equal(result.exitCode, 0)
-  assert.deepEqual(seen, ["python", CLI, "--query", "Qual agente cuida do deploy?"])
+  assert.deepEqual(seen, ["python", CLI, "--name", "Observed From Cli"])
   assert.equal(payload.hookSpecificOutput.permissionDecision, "allow")
   assert.equal(payload.hookSpecificOutput.additionalContext, OBSERVED)
-  assert.equal(payload.hookSpecificOutput.hookEventName, "PreToolUse")
+})
+
+test("built-in liberado sem consultar o indice; ausente vira general-purpose", async () => {
+  for (const input of [{ subagent_type: "Explore", prompt: "x" }, { prompt: "sem tipo" }]) {
+    const { result, payload } = await streamHook(EVENT(input), { runLookup: neverCalled })
+    assert.equal(result.outcome, "allow")
+    assert.equal(payload.hookSpecificOutput.permissionDecision, "allow")
+    assert.match(payload.hookSpecificOutput.permissionDecisionReason, /built-in/)
+    assert.equal(payload.hookSpecificOutput.additionalContext, undefined)
+  }
 })
 
 test("stdin/stdout simulados: toda falha gera deny explicito, sem contexto", async () => {
   const cases = [
     { rawStdin: "{ nao JSON", reason: /nao e JSON valido/ },
-    { rawStdin: JSON.stringify({ ...EVENT(), tool_input: {} }), reason: /sem prompt\/consulta/ },
+    { rawStdin: JSON.stringify(EVENT({ subagent_type: ["x"] })), reason: /subagent_type invalido/ },
   ]
   for (const item of cases) {
-    const { result, payload } = await streamHook(EVENT(), {
-      rawStdin: item.rawStdin,
-      runLookup: async () => OBSERVED,
-    })
+    const { result, payload } = await streamHook(EVENT(), { rawStdin: item.rawStdin, runLookup: async () => OBSERVED })
     assert.equal(result.outcome, "deny")
     assert.match(payload.hookSpecificOutput.permissionDecisionReason, item.reason)
-    assert.equal(payload.hookSpecificOutput.permissionDecision, "deny")
     assert.equal(payload.hookSpecificOutput.additionalContext, undefined)
   }
 
   const failures = [
     { runLookup: async () => { throw new Error("uvx indisponivel") }, reason: /uvx indisponivel/ },
     { runLookup: async () => "nao-e-json", reason: /nao-JSON/ },
-    { runLookup: async () => JSON.stringify({ mode: "query", matches: [] }), reason: /sem correspondencias/ },
+    { runLookup: async () => JSON.stringify({ mode: "name", matches: [] }), reason: /sem correspondencia/ },
   ]
   for (const item of failures) {
     const { result, payload } = await streamHook(EVENT(), { runLookup: item.runLookup })
     assert.equal(result.outcome, "deny")
     assert.equal(result.exitCode, 0)
     assert.match(payload.hookSpecificOutput.permissionDecisionReason, item.reason)
-    assert.equal(payload.hookSpecificOutput.permissionDecision, "deny")
     assert.equal(payload.hookSpecificOutput.additionalContext, undefined)
   }
 })
 
-test("additionalContext recebe a saida REAL do CLI (offline, sem harness)", () => {
-  const run = spawnSync("uvx", buildLookupArgv(CLI, "content creator"), {
-    env: { ...process.env, UV_OFFLINE: "1" },
-    encoding: "utf8",
-  })
-  assert.equal(run.status, 0, run.stderr)
-  const observed = run.stdout
-  assert.equal(parseLookupResult(observed).matches.length > 0, true)
-  return streamHook(EVENT(), { runLookup: async () => observed }).then(({ result, payload }) => {
-    assert.equal(result.outcome, "allow")
-    assert.equal(payload.hookSpecificOutput.additionalContext, observed)
-    assert.match(payload.hookSpecificOutput.additionalContext, /"slug":"content-creator"/)
-  })
+test("CLI real: 'Reality Checker' resolve exatamente reality-checker e libera", async () => {
+  const { result, payload } = await streamHook(
+    EVENT({ subagent_type: "Reality Checker", prompt: "a and the specialist gate" }),
+    { runLookup: realLookup },
+  )
+  assert.equal(result.outcome, "allow", payload.hookSpecificOutput.permissionDecisionReason)
+  const observed = JSON.parse(payload.hookSpecificOutput.additionalContext)
+  assert.deepEqual(observed.matches.map((match) => match.slug), ["reality-checker"])
+})
+
+test("CLI real: slug tambem resolve (developer-tooling-engineer)", async () => {
+  const { result, payload } = await streamHook(
+    EVENT({ subagent_type: "developer-tooling-engineer", prompt: "x" }),
+    { runLookup: realLookup },
+  )
+  assert.equal(result.outcome, "allow", payload.hookSpecificOutput.permissionDecisionReason)
+  assert.deepEqual(JSON.parse(payload.hookSpecificOutput.additionalContext).matches.map((m) => m.slug),
+    ["developer-tooling-engineer"])
+})
+
+test("CLI real: nome fora do indice e negado, mesmo com prompt cheio de palavras comuns", async () => {
+  const { result, payload } = await streamHook(
+    EVENT({ subagent_type: "Nao Existe", prompt: "a and the specialist gate content creator" }),
+    { runLookup: realLookup },
+  )
+  assert.equal(result.outcome, "deny")
+  assert.match(payload.hookSpecificOutput.permissionDecisionReason, /agente desconhecido/)
+  assert.equal(payload.hookSpecificOutput.additionalContext, undefined)
 })

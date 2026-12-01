@@ -1,53 +1,69 @@
 // Pure, I/O-free helpers for the Claude Code Maestro lookup adapter.
-// No agent slug, name, description or tool is stored here: every capability
-// fact comes from scripts/agent-lookup.py reading catalog/agents.index.json.
+// No index agent slug, name, description or tool is stored here: every
+// capability fact comes from the lookup CLI reading the agent index.
 // This module is importable by Node directly, without a real harness.
 
-export const MAX_QUERY_CHARS = 1000
 export const HOOK_EVENT = "PreToolUse"
 
-// Generic query syntax only; no agent facts.
-const EXPLICIT_QUERY =
-  /(?:--query\b|\bquery\b\s*[:=]?|\bconsulta\s*[:=]|\blookup\s*[:=])\s*["'`]?([^"'`\n]{1,300})["'`]?/i
+// Agentes embutidos do harness, fora do indice: lista FIXA (decisao do dono,
+// 2026-12-01). Comparacao exata; qualquer outro nome passa pelo indice.
+export const BUILTIN_AGENTS = Object.freeze([
+  "general-purpose",
+  "Explore",
+  "Plan",
+  "web-fetch",
+  "claude-code-guide",
+])
+// Sem subagent_type o harness usa o agente padrao.
+export const DEFAULT_AGENT = "general-purpose"
 
-/** Extract a lookup query from tool_input without inventing agent facts. */
-export function extractQuery(toolInput) {
+const normalize = (value) => String(value).trim().toLowerCase()
+
+/**
+ * Resolve the requested agent from tool_input.subagent_type only.
+ * Returns { agent } or { error }; the prompt is never used to pick an agent.
+ */
+export function requestedAgent(toolInput) {
   const input = toolInput && typeof toolInput === "object" && !Array.isArray(toolInput)
     ? toolInput
     : {}
-  const raw = [input.prompt, input.description]
-    .filter((value) => typeof value === "string")
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
-  const explicit = raw.match(EXPLICIT_QUERY)
-  return String(explicit ? explicit[1] : raw)
-    .replace(/^[-–—\s]+/, "")
-    .trim()
-    .slice(0, MAX_QUERY_CHARS)
+  const raw = input.subagent_type
+  if (raw === undefined || raw === null) return { agent: DEFAULT_AGENT }
+  if (typeof raw !== "string") {
+    return { error: `subagent_type invalido (${typeof raw}); esperado texto com o nome do agente (sem fallback)` }
+  }
+  return { agent: raw.trim() || DEFAULT_AGENT }
 }
 
 /**
  * Pure interception decision for one PreToolUse payload.
  * The harness matcher selects delegation tools (Agent/Task); this function
  * refuses every event it cannot interpret, so no path allows an unobserved
- * delegation. Returns { intercept, query, reason }; no I/O and no agent data.
+ * delegation. Returns { intercept, agent, builtin, reason }.
  */
 export function decideInterception(event) {
   if (!event || typeof event !== "object" || Array.isArray(event)) {
-    return { intercept: false, query: null, reason: "payload do hook invalido (esperado objeto); delegacao bloqueada (sem fallback)" }
+    return { intercept: false, agent: null, builtin: false, reason: "payload do hook invalido (esperado objeto); delegacao bloqueada (sem fallback)" }
   }
   if (event.hook_event_name !== HOOK_EVENT) {
-    return { intercept: false, query: null, reason: `evento ${String(event.hook_event_name)} nao e ${HOOK_EVENT}; delegacao bloqueada (sem fallback)` }
+    return { intercept: false, agent: null, builtin: false, reason: `evento ${String(event.hook_event_name)} nao e ${HOOK_EVENT}; delegacao bloqueada (sem fallback)` }
   }
   if (typeof event.tool_name !== "string" || !event.tool_name.trim()) {
-    return { intercept: false, query: null, reason: "tool_name ausente; nao e possivel confirmar a ferramenta de delegacao (sem fallback)" }
+    return { intercept: false, agent: null, builtin: false, reason: "tool_name ausente; nao e possivel confirmar a ferramenta de delegacao (sem fallback)" }
   }
-  const query = extractQuery(event.tool_input)
-  if (!query) {
-    return { intercept: false, query: null, reason: "tool_input sem prompt/consulta para o lookup; delegacao bloqueada (sem fallback)" }
+  const { agent, error } = requestedAgent(event.tool_input)
+  if (error) {
+    return { intercept: false, agent: null, builtin: false, reason: error }
   }
-  return { intercept: true, query, reason: "PreToolUse de delegacao confirmado; lookup obrigatorio antes de qualquer escolha" }
+  const builtin = BUILTIN_AGENTS.includes(agent)
+  return {
+    intercept: true,
+    agent,
+    builtin,
+    reason: builtin
+      ? `agente built-in do harness '${agent}' (lista fixa); sem consulta ao indice`
+      : `lookup obrigatorio do agente '${agent}' no indice antes da delegacao`,
+  }
 }
 
 export function parseHookInput(text) {
@@ -63,13 +79,13 @@ export function parseHookInput(text) {
   return data
 }
 
-/** Fixed argv passed after `uvx`; query is ONE argument, never a shell string. */
-export function buildLookupArgv(cliPath, query) {
-  return ["python", String(cliPath), "--query", String(query)]
+/** Fixed argv passed after `uvx`; the name is ONE argument, never a shell string. */
+export function buildLookupArgv(cliPath, agentName) {
+  return ["python", String(cliPath), "--name", String(agentName)]
 }
 
-/** Validate observed CLI output. Empty matches = no index evidence = deny. */
-export function parseLookupResult(stdout) {
+/** Validate observed CLI output: exactly the requested agent, or deny. */
+export function parseLookupResult(stdout, agentName) {
   let data
   try {
     data = JSON.parse(String(stdout ?? ""))
@@ -80,14 +96,19 @@ export function parseLookupResult(stdout) {
     !data ||
     typeof data !== "object" ||
     Array.isArray(data) ||
-    data.mode !== "query" ||
+    data.mode !== "name" ||
     !Array.isArray(data.matches) ||
     !data.matches.every((match) => match && typeof match === "object" && typeof match.slug === "string" && match.slug)
   ) {
     throw new Error("lookup devolveu formato inesperado; delegacao bloqueada (sem fallback)")
   }
-  if (data.matches.length === 0) {
-    throw new Error("lookup sem correspondencias no indice; delegacao bloqueada (sem fallback)")
+  if (data.matches.length !== 1) {
+    throw new Error(`lookup sem correspondencia unica no indice (${data.matches.length}); delegacao bloqueada (sem fallback)`)
+  }
+  const [match] = data.matches
+  const wanted = normalize(agentName)
+  if (normalize(match.slug) !== wanted && normalize(match.name ?? "") !== wanted) {
+    throw new Error(`lookup devolveu '${match.slug}', que nao corresponde a '${agentName}'; delegacao bloqueada (sem fallback)`)
   }
   return data
 }
@@ -104,6 +125,17 @@ export function allowDecision(stdout) {
       permissionDecision: "allow",
       permissionDecisionReason: "Lookup observado no indice; nenhuma capacidade inferida.",
       additionalContext: observed,
+    },
+  }
+}
+
+/** allow for a fixed built-in: no index fact is claimed, so no context. */
+export function allowBuiltinDecision(agent) {
+  return {
+    hookSpecificOutput: {
+      hookEventName: HOOK_EVENT,
+      permissionDecision: "allow",
+      permissionDecisionReason: `Agente built-in do harness '${agent}' (lista fixa); nao consta do indice, nenhuma capacidade afirmada.`,
     },
   }
 }

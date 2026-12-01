@@ -8,6 +8,7 @@ import {
   parseHookInput,
   parseLookupResult,
   allowDecision,
+  allowBuiltinDecision,
   denyDecision,
 } from "./decide.mjs"
 
@@ -32,9 +33,16 @@ export async function decideHookResult(event, { runLookup, cliPath }) {
     if (!decision.intercept) {
       return { output: denyDecision(decision.reason), outcome: "deny", reason: decision.reason, exitCode: EXIT_DECISION }
     }
-    const argv = buildLookupArgv(cliPath, decision.query)
-    const stdout = await runLookup(argv)
-    parseLookupResult(stdout)
+    if (decision.builtin) {
+      return {
+        output: allowBuiltinDecision(decision.agent),
+        outcome: "allow",
+        reason: decision.reason,
+        exitCode: EXIT_DECISION,
+      }
+    }
+    const stdout = await runLookup(buildLookupArgv(cliPath, decision.agent))
+    parseLookupResult(stdout, decision.agent)
     return {
       output: allowDecision(stdout),
       outcome: "allow",

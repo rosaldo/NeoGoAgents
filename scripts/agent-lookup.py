@@ -2,7 +2,7 @@
 """Deterministic, offline lookup over catalog/agents.index.json.
 
 Run (stdlib only, no network, no writes):
-    uvx python scripts/agent-lookup.py --name <slug>
+    uvx python scripts/agent-lookup.py --name <slug|name>
     uvx python scripts/agent-lookup.py --query "<texto>"
 
 The index is resolved relative to this script, never to the current directory.
@@ -58,14 +58,14 @@ def parse_args(argv: list[str]) -> tuple[str, str]:
             index += 1
         else:
             raise LookupError(
-                f"argumento invalido '{arg}'; use --name <slug> ou --query \"<texto>\""
+                f"argumento invalido '{arg}'; use --name <slug|name> ou --query \"<texto>\""
             )
         if not value.strip():
             raise LookupError(f"valor vazio para {option if '=' in arg else arg}")
         found[arg.split("=")[0] if "=" in arg else arg] = value
     if len(found) != 1:
         raise LookupError(
-            "forneça exatamente uma opcao: --name <slug> ou --query \"<texto>\""
+            "forneça exatamente uma opcao: --name <slug|name> ou --query \"<texto>\""
         )
     mode, value = next(iter(found.items()))
     return mode[2:], value.strip()
@@ -123,15 +123,24 @@ def tokens(text: str) -> set[str]:
     return set(TOKEN_RE.findall(text.casefold()))
 
 
-def lookup_name(agents: list[dict], slug: str) -> list[dict]:
-    wanted = slug.casefold().strip()
-    for agent in agents:
-        if agent["slug"].casefold().strip() == wanted:
-            return [agent]
-    raise LookupError(
-        f"agente desconhecido '{slug}': nenhum slug exato em {INDEX}; "
-        "nenhuma sugestao sera emitida"
-    )
+def lookup_name(agents: list[dict], name: str) -> list[dict]:
+    """Exact slug OR frontmatter name (only case and outer spaces normalized)."""
+    wanted = name.casefold().strip()
+    found = [
+        agent for agent in agents
+        if wanted in (agent["slug"].casefold().strip(), agent["name"].casefold().strip())
+    ]
+    if len(found) > 1:
+        raise LookupError(
+            f"nome ambiguo '{name}': {len(found)} agentes em {INDEX}; "
+            "corrija o indice para que slug/name sejam unicos"
+        )
+    if not found:
+        raise LookupError(
+            f"agente desconhecido '{name}': nenhum slug ou name exato em {INDEX}; "
+            "nenhuma sugestao sera emitida"
+        )
+    return found
 
 
 def lookup_query(agents: list[dict], query: str) -> list[dict]:
