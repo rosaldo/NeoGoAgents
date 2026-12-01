@@ -86,6 +86,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -425,6 +426,58 @@ def check_static_hardcode() -> None:
                           (match.group(0) + "\n").encode("utf-8", "replace"))
 
 
+def tracked_files() -> set[Path]:
+    """Arquivos do repo (versionados ou novos nao ignorados); saida gerada pelo
+    conversor (gitignored, ex.: integrations/<tool>/agents/) nao e contrato do adapter."""
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard", "-z"],
+            check=True, capture_output=True).stdout.decode("utf-8", "replace")
+    except (OSError, subprocess.CalledProcessError):
+        return set()  # sem git (copia exportada): nenhum filtro
+    return {(ROOT / rel).resolve() for rel in listed.split("\0") if rel}
+
+
+TRACKED = tracked_files()
+
+
+def contract_files(directory: Path) -> list[Path]:
+    return [p for p in sorted(directory.rglob("*"))
+            if p.is_file() and (not TRACKED or p.resolve() in TRACKED)]
+
+
+INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
+
+
+def install_spec(directory: Path) -> str | None:
+    path = directory / "install-dir"
+    if not path.is_file():
+        return None
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return lines[0] if len(lines) == 1 else None
+
+
+def companion_base(directory: Path, target: Path, home: Path = HOME_DIR,
+                   project: Path = ROOT) -> Path:
+    """Onde o instalador grava os companions: install-dir do adapter ou ao lado do alvo."""
+    spec = install_spec(directory)
+    base = resolve_target(spec, home, project) if spec else None
+    return base if base is not None else target.parent
+
+
+def rendered_block(directory: Path, home: Path = HOME_DIR, project: Path = ROOT) -> bytes:
+    """registration.block como o instalador grava: placeholder -> diretorio instalado."""
+    raw = (directory / "registration.block").read_bytes()
+    spec = install_spec(directory)
+    if not spec or INSTALL_DIR_PLACEHOLDER.encode() not in raw:
+        return raw
+    if spec.startswith("repo:"):
+        text = spec[len("repo:"):]
+    else:
+        text = str(resolve_target(spec, home, project))
+    return raw.replace(INSTALL_DIR_PLACEHOLDER.encode(), text.encode())
+
+
 def adapter_dirs() -> list[Path]:
     """Diretorios candidatos: possuem target e/ou registration.block, em qualquer raiz."""
     found: list[Path] = []
@@ -557,10 +610,7 @@ BY_DIRNAME = {item["directory"].name: item for item in MAPPING.values()}
 # --- 7) marcadores parciais/duplicados em qualquer arquivo auditado ---------
 
 print("== 7. marcadores (parcial/duplicado/segunda copia) ==")
-adapters_existing = [
-    p for directory in adapter_dirs()
-    for p in sorted(directory.rglob("*")) if p.is_file()
-]
+adapters_existing = [p for directory in adapter_dirs() for p in contract_files(directory)]
 audited = [INDEX, TEMPLATE, CORE, REFERENCE, SKILL]
 audited += [path for _, path in CONVENTIONS if path.is_file()]
 audited += adapters_existing
@@ -748,6 +798,8 @@ for scan_root in rule_scan_roots:
     for candidate in sorted(scan_root.rglob("*")):
         if not candidate.is_file() or candidate.resolve() in expected_rule_files:
             continue
+        if scan_root.name == ".claude" and candidate.relative_to(scan_root).parts[:1] == ("projects",):
+            continue  # transcripts de sessao citam a regra; nao sao instalacao
         try:
             raw_scan = candidate.read_bytes()
         except OSError:
@@ -1002,21 +1054,28 @@ def expected_companion(source_rel: str, sources: dict[str, str], dest_dir: Path)
             relative = "./" + relative
         return quote + relative + quote
 
-    return RELATIVE_SPECIFIER.sub(replace, text).encode("utf-8")
+    rewritten = RELATIVE_SPECIFIER.sub(replace, text)
+    if source_rel == "catalog/agents.index.json":
+        # Mesma transformacao do instalador: o indice instalado nao leva source_path.
+        data = json.loads(rewritten)
+        for agent in data["agents"]:
+            agent.pop("source_path", None)
+        rewritten = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    return rewritten.encode("utf-8")
 
 
 def verify_companions(harness: str, global_target: Path,
-                      names: set[str], sources: dict[str, str]) -> None:
+                      names: set[str], sources: dict[str, str], base: Path) -> None:
     """Companion declarado e parte do contrato do adapter instalado."""
     for installed_name in sorted(names):
         source_rel = sources[installed_name]
-        installed = global_target.parent / installed_name
+        installed = base / installed_name
         if not installed.is_file():
             fail(f"adapter {harness}: companion {installed_name} ausente em "
-                 f"{label(global_target.parent)} (declarado em resource: {source_rel})")
+                 f"{label(base)} (declarado em resource: {source_rel})")
             show_diff(f"{label(installed)}", f"copia de {source_rel}\n".encode(), b"<nenhuma>\n")
             continue
-        expected = expected_companion(source_rel, sources, global_target.parent)
+        expected = expected_companion(source_rel, sources, base)
         actual = installed.read_bytes()
         if actual != expected:
             fail(f"adapter {harness}: companion {installed_name} divergente da fonte "
@@ -1048,7 +1107,7 @@ for entry in ADAPTERS:
         continue
     directory = item["directory"]
     harness = directory.name
-    files = sorted(p for p in directory.rglob("*") if p.is_file())
+    files = contract_files(directory)
     if not files:
         na(f"adapter {ident} via {label(directory)}: PENDENTE/NA (sem artefatos locais)")
         continue
@@ -1086,9 +1145,9 @@ for entry in ADAPTERS:
                     and low.rsplit("/", 1)[-1] in companion_names):
                 continue
             if low.endswith((".py", ".sh")):
-                allowed = low == "scripts/agent-lookup.py" or low.endswith("/scripts/agent-lookup.py")
-            elif low.endswith((".json", ".jsonl")) and (
-                    "agent" in low or "index" in low or "catalog" in low):
+                # O CLI de lookup (no repo ou copia instalada) e o instalador unico.
+                allowed = low.endswith("agent-lookup.py") or low.endswith("install.sh")
+            elif low.endswith(".index.json"):
                 allowed = (low == "catalog/agents.index.json"
                            or low.endswith("/catalog/agents.index.json"))
             else:
@@ -1098,20 +1157,21 @@ for entry in ADAPTERS:
     global_target = resolved_targets.get(harness)
     adapter_installed = ((ident, entry["escopo"]) in INSTALLED_SCOPES
                          or own_registration_present(global_target, registration)
-                         or any((global_target.parent / name).is_file()
+                         or any((companion_base(directory, global_target) / name).is_file()
                                 for name in companion_names if global_target is not None))
     if not adapter_installed:
         na(f"adapter {ident} ({entry['modo']}): PENDENTE/NA sem evidencia local "
            f"de instalacao no escopo {entry['escopo']}")
     elif registration.is_file() and relative_target and global_target is not None:
         if companion_names:
-            verify_companions(harness, global_target, companion_names, companion_sources)
+            verify_companions(harness, global_target, companion_names, companion_sources,
+                              companion_base(directory, global_target))
         where = label(global_target)
         registered_raw = read(global_target) if global_target.is_file() else None
         if registered_raw is None:
             fail(f"adapter {harness}: hook ausente em {where} apos instalacao da tool")
         else:
-            expected = expected_payload(registration.read_bytes())
+            expected = expected_payload(rendered_block(directory))
             text = registered_raw.decode("utf-8", "replace")
             structural_ok = False
             if global_target.suffix.lower() == ".json" and expected:
@@ -1200,7 +1260,7 @@ def registration_of(directory: Path | None):
     reg = directory / "registration.block"
     if not reg.is_file():
         return None
-    raw = reg.read_bytes()
+    raw = rendered_block(directory)
     lines = raw.decode("utf-8", "replace").splitlines(keepends=True)
     if len(lines) < 2:
         return None
@@ -1212,8 +1272,13 @@ def check_hook_command(command: str, harness: str, path: Path) -> None:
     item = BY_DIRNAME.get(harness)
     owner_rel = label(item["directory"]) if item else f"hooks/{harness}"
     adapter_marker = f"/{owner_rel}/"
+    if str(ROOT) in command:
+        fail(f"{label(path)}: command de hook cita o repositorio: {command}")
+        return
     for token in sorted(set(re.findall(r"[A-Za-z0-9_./~-]+\.(?:mjs|js|py|sh)", command))):
         low = token.lower()
+        if low.endswith("/neogo-maestro-lookup/hook.mjs"):
+            return  # copia instalada do adapter
         if low.endswith((".py", ".sh")):
             valid = low == "scripts/agent-lookup.py" or low.endswith("/scripts/agent-lookup.py")
         else:
@@ -1552,7 +1617,8 @@ def seed_canaries(home: Path, project: Path) -> set[Path]:
         directory = MAPPING.get(entry["id"], {}).get("directory")
         if directory is not None:
             names, _ = declared_companions(directory, report=False)
-            targets.update(target.parent / name for name in names)
+            base_dir = companion_base(directory, target, home, project)
+            targets.update(base_dir / name for name in names)
     for target in sorted(targets):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(b"{}\n" if target.suffix.lower() == ".json"
@@ -1587,8 +1653,9 @@ def allowed_for(ident: str, scope: str, home: Path,
         if directory is None:
             continue
         names, sources = declared_companions(directory, report=False)
-        allowed.update(target.parent / name for name in names)
-        selected.append((entry, directory, target, names, sources))
+        base_dir = companion_base(directory, target, home, project)
+        allowed.update(base_dir / name for name in names)
+        selected.append((entry, directory, target, names, sources, base_dir))
     return allowed, selected
 
 
@@ -1597,9 +1664,9 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
     """Byte-identico onde ha fonte textual; estrutural em JSON/entry de hook."""
     checked = 0
     companions: dict[Path, tuple[str, dict[str, str]]] = {}
-    for _, _, target, names, sources in selected:
+    for _, _, target, names, sources, base_dir in selected:
         for name in names:
-            companions[target.parent / name] = (sources[name], sources)
+            companions[base_dir / name] = (sources[name], sources)
     conventions = {rebase(path, base / "home") for _, path in CONVENTIONS}
     conventions.discard(None)
     import_path = rebase(IMPORT_TARGET, base / "home") if IMPORT_TARGET is not None else None
@@ -1639,7 +1706,7 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
                 fail(f"({ident}, {scope}) import {path.name}: linha ausente/duplicada")
                 show_diff(f"sandbox {rel} import", (IMPORT_LINE_VALUE + "\n").encode(), data)
         else:
-            item = next(((e, d) for e, d, t, _, _ in selected if t == path), None)
+            item = next(((e, d) for e, d, t, _, _, _ in selected if t == path), None)
             if item is None:
                 continue
             entry, directory = item
@@ -1647,7 +1714,7 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
             if not registration.is_file():
                 fail(f"adapter {ident}: registration.block ausente para {path.name}")
                 continue
-            reg_raw = registration.read_bytes()
+            reg_raw = rendered_block(directory, base / "home", base / "project")
             if path.suffix.lower() == ".json":
                 payload = expected_payload(reg_raw)
                 expected_entries = ([e for v in (payload.get("hooks") or {}).values()
