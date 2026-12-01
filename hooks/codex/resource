@@ -1,0 +1,10 @@
+# Copia autocontida do hook PreToolUse instalada em install-dir (origem relativa ao repo -> nome no alvo).
+# O Codex fala o mesmo protocolo PreToolUse do Claude Code: o nucleo e o mesmo; os fatos do Codex
+# (campo agent_type, agente padrao, built-ins) vem do harness.json deste adapter.
+hooks/claude/hook.mjs hook.mjs
+hooks/claude/intercept.mjs intercept.mjs
+hooks/claude/decide.mjs decide.mjs
+hooks/codex/harness.json harness.json
+scripts/agent-lookup.py agent-lookup.py
+catalog/agents.index.json agents.index.json
+VERSION VERSION

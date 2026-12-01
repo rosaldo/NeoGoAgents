@@ -990,6 +990,48 @@ assert_eq 0 "$([[ -e "$lookup_dir" ]] && echo 1 || echo 0)" "lookup: --uninstall
 assert_eq 0 "$(grep -c 'neogo-claude-maestro-lookup' "$home/.claude/settings.json")" \
   "lookup: --uninstall-lookup removes the settings.json block"
 
+# Case: the Codex lookup adapter is a PreToolUse hook on spawn_agent, installed
+# as a self-contained copy (owner, 2026-12-01): agent_type resolved by exact
+# name, Codex built-ins from its own harness.json, no repo reference installed.
+codex_repo="$(sandbox codex-lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$codex_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$codex_repo" -xf -
+home="$(sandbox codex-lookup-home)"
+project="$(sandbox codex-lookup-home-pwd)"
+RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
+  "$codex_repo/scripts/install.sh" --no-interactive --tool codex 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "codex lookup: install exits 0"
+codex_dir="$home/.codex/neogo-maestro-lookup"
+assert_eq "node \"$codex_dir/hook.mjs\"|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
+import sys, tomllib
+groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse", [])
+print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
+PY
+)" "codex lookup: config.toml runs only the installed copy on spawn_agent"
+assert_eq 0 "$(grep -rlF -e "$codex_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
+  "$codex_dir" "$home/.codex/config.toml" 2>/dev/null | wc -l | tr -d ' ')" \
+  "codex lookup: grep finds 0 repo references in the installed copy and config.toml"
+codex_probe() {
+  local name decisions=""
+  for name in "Reality Checker" "Nao Existe" "explorer" ""; do
+    decisions+="$(printf '{"hook_event_name":"PreToolUse","tool_name":"spawn_agent","tool_input":{"agent_type":"%s","message":"x"}}' "$name" \
+      | (cd "$project" && HOME="$home" timeout 30 node "$codex_dir/hook.mjs") \
+      | uvx python -c 'import json,sys; o=json.load(sys.stdin).get("hookSpecificOutput", {}); c=o.get("additionalContext"); print(o.get("permissionDecision", "continue") + (":" + ",".join(m["slug"] for m in json.loads(c)["matches"]) if c else ""), end=" ")')"
+  done
+  printf '%s' "$decisions"
+}
+codex_before="$(codex_probe)"
+assert_eq "continue:reality-checker deny continue continue " "$codex_before" \
+  "codex lookup: index agent and built-ins continue, unknown agent_type is denied"
+mv "$codex_repo" "${codex_repo}-moved"
+assert_eq "$codex_before" "$(codex_probe)" "codex lookup: renaming the repo does not change the installed hook"
+RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
+  "${codex_repo}-moved/scripts/install.sh" --no-interactive --tool codex --uninstall-lookup 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "codex lookup: --uninstall-lookup exits 0"
+assert_eq 0 "$([[ -e "$codex_dir" ]] && echo 1 || echo 0)" "codex lookup: --uninstall-lookup removes the installed copy"
+assert_eq 0 "$(cat "$home/.codex/config.toml" 2>/dev/null | grep -c 'neogo-codex-maestro-lookup')" \
+  "codex lookup: --uninstall-lookup removes the config.toml block"
+
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then

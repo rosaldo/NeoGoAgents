@@ -1,18 +1,14 @@
-# Exemplo de ~/.codex/config.toml apos registro pelo instalador generico B.3.
-# Arquivo de documento apenas: nenhum HOME real foi escrito nesta task.
+# Exemplo de ~/.codex/config.toml apos o registro pelo instalador (documento, nao instalacao).
+# @NEOGO_INSTALL_DIR@ vira o diretorio da copia instalada (~/.codex/neogo-maestro-lookup).
 
 # <!-- BEGIN neogo-codex-maestro-lookup -->
-# Superficie confirmada: SessionStart. Sem paridade de enforcement por decisao com PreToolUse/tool.execute.before.
-# Indice unico: catalog/agents.index.json (somente ponteiro; conteudo nunca copiado).
-[[hooks.SessionStart]]
-prompt = """
-# Regra de Lookup de Agentes
+# Lookup do Maestro: spawn_agent so delega para agente do indice (agent_type exato) ou built-in do Codex.
+[[hooks.PreToolUse]]
+matcher = "^spawn_agent$"
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
-
-CLI (caminho relativo a NeoGoAgents/): uvx python scripts/agent-lookup.py --query <consulta>
-"""
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'node "/home/<usuario>/.codex/neogo-maestro-lookup/hook.mjs"'
+timeout = 30
+statusMessage = "Maestro: lookup do agente no indice"
 # <!-- END neogo-codex-maestro-lookup -->

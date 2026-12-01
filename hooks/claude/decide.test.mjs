@@ -17,6 +17,7 @@ import { runLookup as realLookup, loadProfile } from "./hook.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
 const PROFILE = loadProfile()
+const CODEX = parseHarnessProfile(readFileSync(new URL("../codex/harness.json", import.meta.url), "utf8"))
 const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
 
 const EVENT = (toolInput = { subagent_type: "Observed From Cli", prompt: "rode os testes" }) => ({
@@ -83,7 +84,7 @@ test("built-ins sao DADO do harness (harness.json), nao codigo do nucleo", () =>
   const core = ["decide.mjs", "intercept.mjs", "hook.mjs"]
     .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"))
     .join("\n")
-  for (const name of PROFILE.builtin_agents) {
+  for (const name of [...PROFILE.builtin_agents, ...CODEX.builtin_agents]) {
     assert.ok(!core.includes(`"${name}"`), `nome de harness embutido no codigo: ${name}`)
   }
   assert.throws(() => parseHarnessProfile("{}"), /formato inesperado/)
@@ -103,6 +104,22 @@ test("mesma lista vazia: o built-in passa a ser consultado no indice (e negado)"
   const { result, payload } = await streamHook(EVENT({ subagent_type: "Explore" }), { runLookup: realLookup, profile: empty })
   assert.equal(result.outcome, "deny")
   assert.match(payload.hookSpecificOutput.permissionDecisionReason, /agente desconhecido/)
+})
+
+test("Codex (harness.json proprio): agent_type, built-in, desconhecido e agente do indice", async () => {
+  const codexEvent = (toolInput) => ({ ...EVENT(toolInput), tool_name: "spawn_agent" })
+  for (const input of [{ agent_type: "explorer", message: "x" }, { message: "sem tipo" }]) {
+    const { result, payload } = await streamHook(codexEvent(input), { runLookup: neverCalled, profile: CODEX })
+    assert.equal(result.outcome, "allow")
+    assert.deepEqual(payload, {}, "Codex: built-in segue sem saida de decisao")
+  }
+  const unknown = await streamHook(codexEvent({ agent_type: "Nao Existe" }), { runLookup: realLookup, profile: CODEX })
+  assert.equal(unknown.result.outcome, "deny")
+  assert.equal(unknown.payload.hookSpecificOutput.permissionDecision, "deny")
+  const known = await streamHook(codexEvent({ agent_type: "Reality Checker", subagent_type: "Explore" }), { runLookup: realLookup, profile: CODEX })
+  assert.equal(known.result.outcome, "allow")
+  assert.equal(known.payload.hookSpecificOutput.permissionDecision, undefined, "Codex: allow exige updatedInput; so contexto")
+  assert.deepEqual(JSON.parse(known.payload.hookSpecificOutput.additionalContext).matches.map((m) => m.slug), ["reality-checker"])
 })
 
 test("buildLookupArgv usa --name com o valor como UM argumento, sem shell", () => {

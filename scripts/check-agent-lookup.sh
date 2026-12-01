@@ -1411,15 +1411,17 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
                     ok(f"{label(path)}: entry de plugin aponta para o adapter declarado")
     elif suffix == ".toml" and parsed is not None:
         hooks = parsed.get("hooks") if isinstance(parsed, dict) else None
-        has_session = isinstance(hooks, dict) and any("SessionStart" in key for key in hooks)
-        pointers = "scripts/agent-lookup.py" in text and "catalog/agents.index.json" in text
-        if not has_session or not pointers:
-            fail(f"{label(path)}: entry hooks.SessionStart/pontoes do CLI-indice ausente")
-            show_diff(f"{label(path)} hook SessionStart",
-                      b"hooks.SessionStart\nscripts/agent-lookup.py\ncatalog/agents.index.json\n",
-                      dump_json(hooks))
+        groups = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
+        commands = [h.get("command", "") for g in (groups or []) if isinstance(g, dict)
+                    for h in (g.get("hooks") or []) if isinstance(h, dict)]
+        installed = [c for c in commands if "neogo-maestro-lookup/hook.mjs" in c]
+        # Instalacao autocontida: o hook aponta para a copia, nunca para o repo.
+        if len(installed) != 1 or str(ROOT) in text or "scripts/agent-lookup.py" in text:
+            fail(f"{label(path)}: hooks.PreToolUse da copia instalada ausente ou com referencia ao repo")
+            show_diff(f"{label(path)} hook PreToolUse",
+                      b"hooks.PreToolUse -> node <install-dir>/hook.mjs\n", dump_json(hooks))
         else:
-            ok(f"{label(path)}: hook SessionStart aponta para CLI/indice corretos")
+            ok(f"{label(path)}: hook PreToolUse aponta para a copia instalada")
 
 for _name, path in CONVENTIONS:
     if path.is_file() and has_rule_block(path):

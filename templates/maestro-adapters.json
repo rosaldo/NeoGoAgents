@@ -18,7 +18,7 @@
     "modo": "hook-capable",
     "alvo": "~/.codex/config.toml",
     "escopo": "user",
-    "verificação": "Registro evidenciado: [[hooks.SessionStart]] em hooks/codex/registration.block injeta apenas a regra e o CLI. Sem PreToolUse equivalente comprovado; sem paridade de enforcement."
+    "verificação": "PreToolUse (^spawn_agent$) registrado em hooks/codex/registration.block: agent_type resolvido pelo nome exato no indice, built-ins do Codex em hooks/codex/harness.json; desconhecido = deny. Copia autocontida em ~/.codex/neogo-maestro-lookup."
   },
   {
     "id": "hermes",
