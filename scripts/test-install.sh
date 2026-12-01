@@ -1074,6 +1074,33 @@ assert_eq 0 "$RUN_STATUS" "opencode lookup: --uninstall-lookup exits 0"
 assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc -l | tr -d ' ')" \
   "opencode lookup: --uninstall-lookup removes the plugin and its companions"
 
+# Case: global acceptance (owner, 2026-12-01) — every harness, both scopes,
+# installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: nothing the
+# installer writes references the repo (absolute path, folder name or the
+# repo-relative CLI/index paths), and moving the repo changes nothing installed.
+all_repo="$(sandbox all-lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$all_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$all_repo" -xf -
+home="$(sandbox all-lookup-home)"
+project="$(sandbox all-lookup-pwd)"
+for all_scope in user project; do
+  RUN_OUT="$(cd "$project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u CODEX_HOME HOME="$home" \
+    "$all_repo/scripts/install.sh" --no-interactive --scope "$all_scope" 2>&1)"; RUN_STATUS=$?
+  assert_eq 0 "$RUN_STATUS" "global lookup: --scope $all_scope install of every tool exits 0"
+done
+all_refs="$(grep -rnF -e "$all_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
+  -e "scripts/agent-lookup.py" -e "catalog/agents.index.json" "$home" "$project" 2>/dev/null | wc -l | tr -d ' ')"
+assert_eq 0 "$all_refs" "global lookup: grep finds 0 repo references in everything installed (HOME and project)"
+all_snapshot() { (cd "$1" && find . -type f -exec sha256sum {} + | sort); }
+all_before="$(all_snapshot "$home"; all_snapshot "$project")"
+mv "$all_repo" "${all_repo}-moved"
+assert_eq "$all_before" "$(all_snapshot "$home"; all_snapshot "$project")" \
+  "global lookup: moving the repo changes nothing installed"
+assert_eq "deny" "$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Nao Existe"}}' \
+  | (cd "$project" && HOME="$home" timeout 30 node "$home/.claude/neogo-maestro-lookup/hook.mjs") \
+  | uvx python -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecision"])')" \
+  "global lookup: installed Claude hook still denies after the repo moved"
+
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then

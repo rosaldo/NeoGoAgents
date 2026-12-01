@@ -1,0 +1,4 @@
+# Copia autocontida do lookup instalada em install-dir (origem relativa ao repo -> nome no alvo).
+scripts/agent-lookup.py agent-lookup.py
+catalog/agents.index.json agents.index.json
+VERSION VERSION

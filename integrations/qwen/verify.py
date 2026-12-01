@@ -27,7 +27,7 @@ NAMES_BEGIN = "<!-- BEGIN neogo-" + "agent-names -->"
 NAMES_END = "<!-- END neogo-" + "agent-names -->"
 INDEX_TOKEN = "agents.index" + ".json"
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
-CLI = "uvx python scripts/agent-lookup.py"
+CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "repo:.qwen/agents/maestro.md"
 EXIT_DRIFT = 3
 
@@ -56,7 +56,7 @@ def bad_pointers(text: str) -> list[str]:
             r"[A-Za-z0-9_./~-]+\.(?:py|sh|json|jsonl)", text))):
         low = token.lower()
         if low.endswith((".py", ".sh")):
-            allowed = (low == "scripts/agent-lookup.py"
+            allowed = (low.endswith("agent-lookup.py")
                        or low.endswith("/scripts/agent-lookup.py")
                        or low == "integrations/qwen/verify.py")
         elif low.endswith((".json", ".jsonl")) and (
@@ -111,7 +111,7 @@ if not errors:
           "com BEGIN/END intactos")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python scripts/agent-lookup.py --query <consulta>'")
+          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
 
     no_choice_hook = any(phrase in reg_text.lower() for phrase in (
         "sem hook de escolha comprovado", "não há hook de escolha comprovado"))

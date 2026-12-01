@@ -26,7 +26,7 @@ OUT_END = "<!-- END neogo-" + "gemini-cli-maestro-lookup -->"
 NAMES_BEGIN = "<!-- BEGIN neogo-" + "agent-names -->"
 INDEX_TOKEN = "agents.index" + ".json"  # evita token literal que o gate confundiria com ponteiro
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
-CLI = "uvx python scripts/agent-lookup.py"
+CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "repo:.gemini/agents/maestro.md"
 EXIT_DRIFT = 3
 
@@ -85,7 +85,7 @@ if not errors:
           "copie templates/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python scripts/agent-lookup.py --query <consulta>'")
+          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
     check("instruction-driven" in reg_text,
           "modo instruction-driven declarado no modelo do alvo",
           "declare explicitamente o modo no conteudo do registration.block")

@@ -12,6 +12,6 @@ Modo: `instruction-driven` (classe (b): convenção). Superfície: skill de usu�
 - Falha do lookup bloqueia a delegação; sem fallback.
 <!-- END neogo-agent-lookup-rule -->
 
-CLI único (caminho relativo a `NeoGoAgents/`): `uvx python scripts/agent-lookup.py --query "<consulta>"`.
-Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para esta skill. Sem staging em `hooks/`; o registro vive em `integrations/osaurus/`.
+CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
+Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para esta skill.
 <!-- END neogo-osaurus-maestro-lookup -->

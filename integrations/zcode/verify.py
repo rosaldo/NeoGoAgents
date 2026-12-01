@@ -17,7 +17,7 @@ HERE = ROOT / "integrations" / "zcode"
 RULE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "templates" / "maestro-adapters.json"
 TOOLS = ROOT / "tools.json"
-INSTALL = ROOT / "scripts" / ("install-maestro-" + "lookup" + chr(46) + "sh")
+INSTALL = ROOT / "scripts" / ("install" + chr(46) + "sh")
 
 # Montado aos pedaços: o verificador não conterá marcadores literais do gate.
 RULE_BEGIN = "<!-- BEGIN neogo-" + "agent-lookup-rule -->"
@@ -30,7 +30,7 @@ HARNESS_NAME = "verify-" + "sandbox" + chr(46) + "py"
 SELF_NAME = "integrations/zcode/" + "verify" + chr(46) + "py"
 HARNESS_PATH = "integrations/zcode/" + HARNESS_NAME
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
-CLI = "uvx python scripts/agent-lookup.py"
+CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "repo:.zcode/agents/maestro.md"
 EXIT_DRIFT = 3
 
@@ -59,7 +59,7 @@ def bad_pointers(text: str) -> list[str]:
             r"[A-Za-z0-9_./~-]+\.(?:py|sh|json|jsonl)", text))):
         low = token.lower()
         if low.endswith((".py", ".sh")):
-            allowed = (low == "scripts/agent-lookup.py"
+            allowed = (low.endswith("agent-lookup.py")
                        or low.endswith("/scripts/agent-lookup.py")
                        or low == SELF_NAME
                        or low == HARNESS_PATH)
@@ -82,7 +82,7 @@ def marker_counts(path: Path) -> dict[str, int]:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md", HERE / HARNESS_NAME, INSTALL):
+             HERE / "README.md", INSTALL):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -114,7 +114,7 @@ if not errors:
           "copie templates/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python scripts/agent-lookup.py --query <consulta>'")
+          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
 
     no_choice_hook = any(phrase in reg_text.lower() for phrase in (
         "sem hook de escolha comprovado", "não há hook de escolha comprovado"))
@@ -167,8 +167,6 @@ if not errors:
     check("install-maestro-" + "lookup" not in readme and not bad_pointers(readme),
           "README sem ponteiro para instalador/CLI divergente",
           "cite apenas scripts/agent-lookup.py como CLI; remova outros caminhos de script")
-    check(HARNESS_NAME in readme, "README aponta para o harness de sandbox",
-          f"mencione {HARNESS_PATH} no README do adapter")
 
     target_line = (HERE / "target").read_text(encoding="utf-8").strip()
     check(target_line == EXPECTED_TARGET, "target repo-scope com repo:.zcode/... esperado",
@@ -199,7 +197,7 @@ if not errors:
               "restaure as entradas da tabela a partir dos ids de tools.json")
 
     install_text = INSTALL.read_text(encoding="utf-8", errors="replace")
-    check('splice_text(existing, item["block"]' in install_text
+    check('splice_text(existing, block' in install_text
           and "style = style_for(destination)" in install_text
           and 'lines[:b_lines[0]]' in install_text
           and 'lines[e_lines[0] + 1:]' in install_text,

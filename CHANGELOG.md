@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.8** (2026-12-01) · `fix` — install the lookup CLI and index next to every instruction adapter and point its block at that copy with --name; the installer refuses repo references in every block, no exemption
 - **v2.37.7** (2026-12-01) · `fix` — drop source_path from the installed lookup index (nothing installed consumes it); the CLI accepts the installed shape and no longer tie-breaks on it
 - **v2.37.6** (2026-12-01) · `fix` — resolve the OpenCode lookup plugin by the exact input.agent, allow OpenCode built-ins from its harness.json, block names outside the index
 - **v2.37.5** (2026-12-01) · `fix` — turn the Codex lookup adapter into a PreToolUse hook on spawn_agent: agent_type resolved by exact name, Codex built-ins from its harness.json, self-contained install

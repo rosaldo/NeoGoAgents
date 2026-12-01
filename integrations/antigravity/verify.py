@@ -26,7 +26,7 @@ OUT_END = "<!-- END neogo-" + "antigravity-maestro-lookup -->"
 NAMES_BEGIN = "<!-- BEGIN neogo-" + "agent-names -->"
 INDEX_TOKEN = "agents.index" + ".json"
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
-CLI = "uvx python scripts/agent-lookup.py"
+CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "~/.gemini/config/skills/agency-maestro-lookup/SKILL.md"
 EXIT_DRIFT = 3
 
@@ -55,7 +55,7 @@ def bad_pointers(text: str) -> list[str]:
             r"[A-Za-z0-9_./~-]+\.(?:py|sh|json|jsonl)", text))):
         low = token.lower()
         if low.endswith((".py", ".sh")):
-            allowed = (low == "scripts/agent-lookup.py"
+            allowed = (low.endswith("agent-lookup.py")
                        or low.endswith("/scripts/agent-lookup.py")
                        or low == "integrations/antigravity/verify.py")
         elif low.endswith((".json", ".jsonl")) and (
@@ -103,7 +103,7 @@ if not errors:
           "copie templates/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python scripts/agent-lookup.py --query <consulta>'")
+          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
 
     honesty = ("hook-capable" in reg_text and "registro evidenciado" in reg_text.lower()
                and "pre-tool comprovado" in reg_text.lower()

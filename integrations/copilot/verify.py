@@ -23,7 +23,7 @@ RULE_END = "<!-- END neogo-" + "agent-lookup-rule -->"
 OUT_BEGIN = "<!-- BEGIN neogo-" + "copilot-maestro-lookup -->"
 OUT_END = "<!-- END neogo-" + "copilot-maestro-lookup -->"
 NAMES_BEGIN = "<!-- BEGIN neogo-" + "agent-names -->"
-CLI = "uvx python scripts/agent-lookup.py"
+CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "repo:.github/agents/maestro-lookup.md"
 
 errors: list[str] = []
@@ -67,7 +67,7 @@ if not errors:
           "copie templates/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python scripts/agent-lookup.py --query <consulta>'")
+          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
     check("instruction-driven" in reg_text,
           "modo instruction-driven declarado no modelo do alvo",
           "declare explicitamente o modo no conteudo do registration.block")

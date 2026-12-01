@@ -2953,19 +2953,21 @@ def install_dir_of(directory):
         error(EXIT_FAIL_CLOSED, "install-dir invalido em adapter %s" % directory.name,
               "o arquivo install-dir deve conter exatamente uma linha nao vazia")
     scope, relative = spec_parts(lines[0], directory.name)
-    if scope != "user":
-        error(EXIT_FAIL_CLOSED, "install-dir de %s fora do HOME: %s" % (directory.name, lines[0]),
-              "use um caminho relativo ao HOME, por exemplo ~/.claude/neogo-maestro-lookup")
-    base = HOME / relative
+    base = (PROJECT if scope == "repo" else HOME) / relative
     if any(char in str(base) for char in "\"'\\\n\r\t"):
-        error(EXIT_FAIL_CLOSED, "HOME com aspas, barra invertida ou controle: %s" % HOME,
-              "instale com um HOME sem esses caracteres (o caminho vai literal no registro)")
+        error(EXIT_FAIL_CLOSED, "caminho de instalacao com aspas, barra invertida ou controle: %s" % base,
+              "instale com HOME/diretorio do projeto sem esses caracteres (o caminho vai literal no registro)")
     return base
+
+
+def install_dir_text(base, scope):
+    """Como o registro cita a copia: relativo a raiz do projeto (portavel) ou absoluto no HOME."""
+    return base.relative_to(PROJECT).as_posix() if scope == "repo" else str(base)
 
 
 def repo_reference_patterns():
     """Toda forma de referencia ao checkout proibida na copia instalada e no registro."""
-    patterns = {str(ROOT), ROOT.as_posix(), "%s/%s" % (ROOT.parent.name, ROOT.name)}
+    patterns = {str(ROOT), ROOT.as_posix(), "%s/%s" % (ROOT.parent.name, ROOT.name), ROOT.name + "/"}
     for path in (CLI, INDEX, RULE, TOOLS, ADAPTERS_TABLE):
         patterns.add(path.relative_to(ROOT).as_posix())
     for base in ADAPTER_ROOTS:
@@ -2990,11 +2992,9 @@ def render_block(item):
         error(EXIT_FAIL_CLOSED, "%s e install-dir devem vir juntos" % label,
               "declare install-dir e use %s no bloco, ou nenhum dos dois" % INSTALL_DIR_PLACEHOLDER)
     if base is not None:
-        block = block.replace(INSTALL_DIR_PLACEHOLDER, str(base))
-    # Adapter com copia instalada (install-dir/resource) e autocontido; os
-    # adapters so de instrucao ainda apontam para o CLI do repo (pendente).
-    if base is not None or (item["directory"] / "resource").is_file():
-        assert_no_repo_reference(block, label)
+        block = block.replace(INSTALL_DIR_PLACEHOLDER, install_dir_text(base, item["entry"]["escopo"]))
+    # Vale para todo adapter: nada do que o instalador escreve cita o repo.
+    assert_no_repo_reference(block, label)
     return block
 
 
