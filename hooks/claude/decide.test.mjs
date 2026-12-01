@@ -6,18 +6,36 @@ import assert from "node:assert/strict"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 import { readFileSync } from "node:fs"
-import {
-  decideInterception,
-  buildLookupArgv,
-  parseHarnessProfile,
-  parseLookupResult,
-} from "./decide.mjs"
-import { processHookStream } from "./intercept.mjs"
-import { runLookup as realLookup, loadProfile } from "./hook.mjs"
+import * as decide from "./decide.mjs"
+import * as intercept from "./intercept.mjs"
+import * as hook from "./hook.mjs"
+
+// Namespace + api(): num codigo antigo sem a funcao, o teste falha por ASSERCAO
+// (canario honesto), nunca por erro de import.
+function api(module, name) {
+  return (...args) => {
+    assert.equal(typeof module[name], "function", `API ausente: ${name}`)
+    return module[name](...args)
+  }
+}
+const decideInterception = api(decide, "decideInterception")
+const buildLookupArgv = api(decide, "buildLookupArgv")
+const parseHarnessProfile = api(decide, "parseHarnessProfile")
+const parseLookupResult = api(decide, "parseLookupResult")
+const processHookStream = api(intercept, "processHookStream")
+const realLookup = api(hook, "runLookup")
+const loadProfile = api(hook, "loadProfile")
+const orNull = (load) => {
+  try {
+    return load()
+  } catch {
+    return null
+  }
+}
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
-const PROFILE = loadProfile()
-const CODEX = parseHarnessProfile(readFileSync(new URL("../codex/harness.json", import.meta.url), "utf8"))
+const PROFILE = orNull(() => loadProfile())
+const CODEX = orNull(() => parseHarnessProfile(readFileSync(new URL("../codex/harness.json", import.meta.url), "utf8")))
 const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
 
 const EVENT = (toolInput = { subagent_type: "Observed From Cli", prompt: "rode os testes" }) => ({
@@ -80,6 +98,7 @@ test("subagent_type ausente ou vazio = general-purpose (built-in)", () => {
 })
 
 test("built-ins sao DADO do harness (harness.json), nao codigo do nucleo", () => {
+  assert.ok(PROFILE && CODEX, "harness.json do Claude e do Codex legiveis")
   assert.deepEqual([...PROFILE.builtin_agents], ["general-purpose", "Explore", "Plan", "web-fetch", "claude-code-guide"])
   const core = ["decide.mjs", "intercept.mjs", "hook.mjs"]
     .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"))
@@ -100,6 +119,7 @@ test("perfil ilegivel ou invalido = deny explicito", async () => {
 })
 
 test("mesma lista vazia: o built-in passa a ser consultado no indice (e negado)", async () => {
+  assert.ok(PROFILE, "harness.json do Claude legivel")
   const empty = parseHarnessProfile(JSON.stringify({ ...PROFILE, builtin_agents: [] }))
   const { result, payload } = await streamHook(EVENT({ subagent_type: "Explore" }), { runLookup: realLookup, profile: empty })
   assert.equal(result.outcome, "deny")

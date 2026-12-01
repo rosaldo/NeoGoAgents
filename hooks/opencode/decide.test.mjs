@@ -4,18 +4,34 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import {
-  SUBAGENT_TOOL,
-  LOOKUP_HEADER,
-  buildLookupArgv,
-  parseHarnessProfile,
-  composePrompt,
-  injectRule,
-} from "./decide.mjs"
-import { makeBeforeHandler } from "./intercept.mjs"
-import plugin, { runLookup as realLookup, loadProfile } from "./index.mjs"
+import * as decide from "./decide.mjs"
+import * as intercept from "./intercept.mjs"
+import * as entry from "./index.mjs"
 
-const PROFILE = loadProfile()
+// Namespace + api(): num codigo antigo sem a funcao, o teste falha por ASSERCAO
+// (canario honesto), nunca por erro de import.
+function api(module, name) {
+  return (...args) => {
+    assert.equal(typeof module[name], "function", `API ausente: ${name}`)
+    return module[name](...args)
+  }
+}
+const { SUBAGENT_TOOL, LOOKUP_HEADER } = decide
+const buildLookupArgv = api(decide, "buildLookupArgv")
+const parseHarnessProfile = api(decide, "parseHarnessProfile")
+const composePrompt = api(decide, "composePrompt")
+const injectRule = api(decide, "injectRule")
+const makeBeforeHandler = api(intercept, "makeBeforeHandler")
+const realLookup = api(entry, "runLookup")
+const loadProfile = api(entry, "loadProfile")
+const plugin = entry.default
+
+let PROFILE = null
+try {
+  PROFILE = loadProfile()
+} catch {
+  PROFILE = null
+}
 const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
 const EVENT = (input = { agent: "observed-from-cli", prompt: "rode os testes" }) => ({ tool: SUBAGENT_TOOL, input })
 const neverCalled = async () => {
@@ -24,6 +40,7 @@ const neverCalled = async () => {
 const handlerWith = (runLookup, profile = PROFILE) => makeBeforeHandler({ runLookup, loadProfile: () => profile })
 
 test("perfil do OpenCode vem do harness.json: campo agent e built-ins general/explore", () => {
+  assert.ok(PROFILE, "harness.json do OpenCode legivel")
   assert.equal(PROFILE.agent_field, "agent")
   assert.equal(PROFILE.default_agent, null)
   assert.deepEqual([...PROFILE.builtin_agents], ["general", "explore"])
@@ -108,4 +125,20 @@ test("context injeta somente a regra portatil, nunca o indice", () => {
 
 test("composePrompt nao inventa conteudo alem do stdout observado", () => {
   assert.equal(composePrompt("prompt original", OBSERVED), `prompt original\n\n${LOOKUP_HEADER}\n${OBSERVED}\n`)
+})
+
+test("plugin real (ctx falso): agente do indice consulta, desconhecido bloqueia, built-in segue", async () => {
+  let before = null
+  await plugin.setup({
+    tool: { hook: async (_name, callback) => { before = callback } },
+    session: { hook: async () => {} },
+  })
+  assert.equal(typeof before, "function")
+  const known = { tool: SUBAGENT_TOOL, input: { agent: "reality-checker", prompt: "x" } }
+  assert.equal((await before(known)).changed, true)
+  assert.match(known.input.prompt, /"slug":"reality-checker"/)
+  await assert.rejects(() => before({ tool: SUBAGENT_TOOL, input: { agent: "nao-existe", prompt: "x" } }))
+  const builtin = { tool: SUBAGENT_TOOL, input: { agent: "explore", prompt: "x" } }
+  assert.equal((await before(builtin)).changed, false)
+  assert.equal(builtin.input.prompt, "x")
 })

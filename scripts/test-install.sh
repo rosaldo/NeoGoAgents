@@ -1095,7 +1095,20 @@ for all_scope in user project; do
 done
 all_refs="$(grep -rnF -e "$all_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
   -e "scripts/agent-lookup.py" -e "catalog/agents.index.json" "$home" "$project" 2>/dev/null | wc -l | tr -d ' ')"
-assert_eq 0 "$all_refs" "global lookup: grep finds 0 repo references in everything installed (HOME and project)"
+# Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
+# zero referencias numa instalacao parcial nao prova nada.
+all_missing=0
+for all_spec_file in "$all_repo"/hooks/*/install-dir "$all_repo"/integrations/*/install-dir; do
+  all_spec="$(tr -d '\n' < "$all_spec_file")"
+  case "$all_spec" in
+    "~/"*)   all_dir="$home/${all_spec#\~/}" ;;
+    repo:*)  all_dir="$project/${all_spec#repo:}" ;;
+    *)       all_dir="" ;;
+  esac
+  [[ -n "$all_dir" && -f "$all_dir/VERSION" ]] || all_missing=$((all_missing + 1))
+done
+assert_eq "0 refs, 0 missing" "$all_refs refs, $all_missing missing" \
+  "global lookup: grep finds 0 repo references in a COMPLETE install of every adapter (HOME and project)"
 assert_eq "" "$(git -C "$all_repo" status --porcelain)" \
   "global lookup: installing every tool leaves the repo clean (git status --porcelain empty)"
 all_snapshot() { (cd "$1" && find . -type f -exec sha256sum {} + | sort); }

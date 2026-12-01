@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.14** (2026-12-01) · `test` — harden the lookup tests: the global no-repo-reference check only passes over a complete install, and the decide canaries fail by assertion (namespace imports), plus a real OpenCode plugin behaviour test
 - **v2.37.13** (2026-12-01) · `fix` — block when the lookup hook exits 0 without a JSON decision: the registered command requires one JSON-object line, and the hook decides when invoked through a symlink
 - **v2.37.12** (2026-12-01) · `fix` — installing no longer dirties the repo: the Hermes converter writes its README inside the generated plugin, and the generated router data is no longer tracked
 - **v2.37.11** (2026-12-01) · `fix` — track the openclaw adapter's install-dir and resource (they were hidden by .gitignore, so a clean checkout aborted the user-scope install)
