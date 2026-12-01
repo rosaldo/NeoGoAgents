@@ -3,8 +3,9 @@
 # test-artifacts.sh — deterministic regression tests for scripts/artifacts.sh.
 #
 # Every case runs in a managed sandbox (NEOGO_ARTIFACT_ROOT). Standalone runs
-# bootstrap an ephemeral root with mktemp -d; gate runs inherit the root set by
-# the caller. Nothing is written to the real HOME; no Python is used.
+# create an ephemeral root under $TMPDIR and remove it on exit; gate runs
+# inherit the root set by the caller. Nothing is written to the real HOME; no
+# Python is used.
 #
 # Usage: ./scripts/test-artifacts.sh
 # Exit: 0 all cases pass, 1 otherwise.
@@ -20,18 +21,52 @@ pass() { printf '  ok   %s\n' "$1"; passed=$(( passed + 1 )); }
 fail() { printf '  FAIL %s\n' "$1"; failed=$(( failed + 1 )); }
 assert() { if [[ "$2" == 1 ]]; then pass "$1"; else fail "$1"; fi; }
 
-info="$("$A" sandbox --label test-artifacts --purpose "artifact policy sandbox")"
-IFS=$'\t' read -r MAIN_ID ROOT ROOT_PATH OWNED <<< "$info"
-export NEOGO_ARTIFACT_ROOT="$ROOT_PATH"
+tmp_dir() { mktemp -d "${TMPDIR:-/tmp}/neogo-artifacts-test.XXXXXX"; }
+
+# with_timeout N cmd… — bounds a call that could deadlock (rc 124 on expiry).
+# shortcut: without timeout/gtimeout (stock macOS) the call runs unbounded.
+TIMEOUT_BIN="$(command -v timeout || command -v gtimeout || true)"
+with_timeout() {
+  local secs="$1"; shift
+  if [[ -n "$TIMEOUT_BIN" ]]; then "$TIMEOUT_BIN" "$secs" "$@"; else "$@"; fi
+}
+
+TEST_ROOT=''
+MAIN_ID=''
+OWNED=0
+ROOT_PATH=''
 cleanup() {
-  "$A" end "$MAIN_ID" >/dev/null 2>&1 || true
-  "$A" protect "$MAIN_ID" --ttl 0 >/dev/null 2>&1 || true
-  "$A" reap --older-than 0 --id "$MAIN_ID" >/dev/null 2>&1 || true
-  if [[ "$OWNED" == 1 ]]; then rm -rf -- "$ROOT_PATH"; fi
+  if [[ -n "$MAIN_ID" ]]; then
+    "$A" end "$MAIN_ID" >/dev/null 2>&1 || true
+    "$A" protect "$MAIN_ID" --ttl 0 >/dev/null 2>&1 || true
+    "$A" reap --older-than 0 --id "$MAIN_ID" >/dev/null 2>&1 || true
+  fi
+  if [[ "$OWNED" == 1 && -n "$ROOT_PATH" ]]; then rm -rf -- "$ROOT_PATH"; fi
+  if [[ -n "$TEST_ROOT" ]]; then rm -rf -- "$TEST_ROOT"; fi
 }
 trap cleanup EXIT
 
+if [[ -z "${NEOGO_ARTIFACT_ROOT:-}" ]]; then
+  TEST_ROOT="$(tmp_dir)" || { echo 'FAIL: cannot create a test root under $TMPDIR' >&2; exit 1; }
+  export NEOGO_ARTIFACT_ROOT="$TEST_ROOT"
+fi
+
 echo "artifacts.sh"
+
+info="$(with_timeout 5 "$A" sandbox --label test-artifacts --purpose "artifact policy sandbox")"; rc=$?
+if [[ -n "$TIMEOUT_BIN" ]]; then
+  assert 'sandbox returns under timeout 5 (no lock deadlock)' "$([[ $rc -ne 124 ]] && echo 1 || echo 0)"
+else
+  printf '  skip sandbox deadlock case (no timeout/gtimeout)\n'
+fi
+if [[ $rc -ne 0 ]]; then
+  printf 'FAIL: sandbox bootstrap failed (rc=%s)\n' "$rc" >&2
+  exit 1
+fi
+# sandbox prints six fields: id, path, root, owned, tool, plan.
+IFS=$'\t' read -r MAIN_ID ROOT ROOT_PATH OWNED SB_TOOL SB_PLAN <<< "$info"
+assert 'sandbox prints six fields (owned is 0 or 1)' "$([[ "$OWNED" == [01] && -n "$SB_TOOL" && -n "$SB_PLAN" ]] && echo 1 || echo 0)"
+export NEOGO_ARTIFACT_ROOT="$ROOT_PATH"
 
 for sub in cache scratch sandbox evidence; do
   if [[ -d "$ROOT_PATH" ]]; then pass "init: root exists ($ROOT_PATH)"; else fail "init: root exists"; fi
@@ -96,7 +131,7 @@ out="$("$A" audit --check-orphans 2>&1)"; rc=$?
 assert 'audit passes again after cleanup' "$([[ $rc -eq 0 ]] && echo 1 || echo 0)"
 
 # fail closed: never reap outside the root -----------------------------------
-OTHER="$(mktemp -d)"
+OTHER="$(tmp_dir)"
 OTHER_ROOT="$OTHER/root"
 mkdir -p "$OTHER_ROOT" "$OTHER/outside"
 NEOGO_ARTIFACT_ROOT="$OTHER_ROOT" "$A" init > /dev/null
@@ -107,6 +142,18 @@ out="$(NEOGO_ARTIFACT_ROOT="$OTHER_ROOT" "$A" reap --older-than 0 --id bogus 2>&
 assert 'reap fails closed on a path outside the root' "$([[ $rc -ne 0 && "$out" == *'fail closed'* ]] && echo 1 || echo 0)"
 assert 'reap leaves the outside directory intact' "$([[ -d "$OTHER/outside" ]] && echo 1 || echo 0)"
 rm -rf -- "$OTHER"
+
+# path traversal: tool/plan '..' must be rejected before anything is created --
+TRAV="$(tmp_dir)"
+TRAV_ROOT="$TRAV/a/b/root"
+mkdir -p "$TRAV_ROOT"
+out="$(NEOGO_ARTIFACT_ROOT="$TRAV_ROOT" with_timeout 5 "$A" begin --tool .. --plan .. \
+  --kind scratch --owner test-artifacts --purpose 'traversal case' 2>&1)"; rc=$?
+assert 'begin rejects --tool .. --plan ..' "$([[ $rc -ne 0 && $rc -ne 124 ]] && echo 1 || echo 0)"
+escaped="$(find "$TRAV" -mindepth 1 ! -path "$TRAV/a" ! -path "$TRAV/a/b" \
+  ! -path "$TRAV_ROOT" ! -path "$TRAV_ROOT/*" -print)"
+assert 'begin creates nothing outside the root on traversal' "$([[ -z "$escaped" ]] && echo 1 || echo 0)"
+rm -rf -- "$TRAV"
 
 # env -----------------------------------------------------------------------
 env_out="$(NEOGO_ARTIFACT_ROOT="$ROOT_PATH" "$A" env)"
