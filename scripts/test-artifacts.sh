@@ -107,12 +107,24 @@ mkdir -p "$pr_path/logs"; printf 'detail\n' > "$pr_path/logs/detail.log"
 printf 'drop\n' > "$pr_path/data.txt"
 pout="$("$A" promote "$pr_id" --to evidence --keep logs-only)"
 ev_path="${pout#*$'\t'}"
-assert 'promote moves the entry to evidence/' "$([[ "$ev_path" == "$ROOT_PATH/evidence/$pr_id" && ! -e "$pr_path" ]] && echo 1 || echo 0)"
+assert 'promote moves the entry to <tool>/<plan>/evidence/' "$([[ "$ev_path" == "${pr_path%/scratch/*}/evidence/$pr_id" && ! -e "$pr_path" ]] && echo 1 || echo 0)"
 assert 'logs-only keeps logs' "$([[ -f "$ev_path/run.log" && -f "$ev_path/logs/detail.log" ]] && echo 1 || echo 0)"
 assert 'logs-only drops other files' "$([[ ! -e "$ev_path/data.txt" ]] && echo 1 || echo 0)"
 assert 'promoted entry is protected evidence' "$("$A" status | awk -F '\t' -v i="$pr_id" '$1 == i && $2 == "evidence" && $8 == 1 && $9 == "promoted" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
 "$A" protect "$pr_id" --ttl 0 > /dev/null
 "$A" reap --older-than 0 --id "$pr_id" > /dev/null
+
+# promote --keep all: no evidence/<id>/<id> nesting, stays inside the layout --
+line="$("$A" begin --kind scratch --owner test-artifacts --purpose 'promote all case' --ttl 3600)"
+pa_id="${line%%$'\t'*}"; pa_path="${line#*$'\t'}"
+printf 'keep\n' > "$pa_path/data.txt"
+pa_ev="${pa_path%/scratch/*}/evidence/$pa_id"
+"$A" promote "$pa_id" --to evidence --keep all > /dev/null
+assert 'keep all puts files at <tool>/<plan>/evidence/<id>/<file>' "$([[ -f "$pa_ev/data.txt" && ! -e "$pa_ev/$pa_id" && ! -e "$pa_path" ]] && echo 1 || echo 0)"
+out="$("$A" audit --check-orphans 2>&1)"; rc=$?
+assert 'keep all leaves no tool=evidence tree and audit clean' "$([[ $rc -eq 0 && ! -e "$ROOT_PATH/evidence" ]] && echo 1 || echo 0)"
+"$A" protect "$pa_id" --ttl 0 > /dev/null
+"$A" reap --older-than 0 --id "$pa_id" > /dev/null
 
 # preflight -----------------------------------------------------------------
 out="$("$A" preflight --min-free 1M 2>&1)"; rc=$?

@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.33.4** (2026-12-01) · `fix` — promote evidence into <tool>/<plan>/evidence/<id> without nesting so audit no longer sees an evidence tool
 - **v2.33.3** (2026-12-01) · `test` — read all six sandbox fields, keep the test root under TMPDIR, and cover tool/plan traversal and sandbox lock deadlock
 - **v2.33.2** (2026-12-01) · `fix` — export tool and plan from sandbox; harden audit for tool/plan/kind layout
 - **v2.33.1** (2026-12-01) · `fix` — remove conteúdo embutido dos agentes e sanitiza referências a arquivos no adapter hermes

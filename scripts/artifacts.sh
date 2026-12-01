@@ -336,9 +336,13 @@ _cmd_promote() {
   src="$(_row_field "$row" 5)"
   _path_safe "$src" || _die "invalid registry path for $id: $src"
   [[ -d "$src" ]] || _die "source path is gone for $id: $src"
-  dest="$_ART_ROOT/evidence/$id"
-  mkdir -p "$dest" || _die "cannot create $dest"
+  # src is <tool>/<plan>/<kind>/<id>; evidence lives beside it in the same tool/plan.
+  dest="${src%/*}"; dest="${dest%/*}/evidence/$id"
+  [[ "$dest" != "$src" ]] || _die "entry $id is already evidence: $src"
+  [[ ! -e "$dest" ]] || _die "evidence path already exists for $id: $dest"
+  mkdir -p "${dest%/*}" || _die "cannot create ${dest%/*}"
   if [[ "$keep" == 'logs-only' ]]; then
+    mkdir -p "$dest" || _die "cannot create $dest"
     while IFS= read -r rel; do
       local parent='.'
       [[ "$rel" == */* ]] && parent="${rel%/*}"
