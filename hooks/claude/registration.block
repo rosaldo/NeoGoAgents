@@ -7,7 +7,7 @@
       "hooks": [
         {
           "type": "command",
-          "command": "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && case \"$out\" in \"{\"*\"}\") printf \"%s\\n\" \"$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }"
+          "command": "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && [ -n \"$out\" ] && res=$(printf \"%s\" \"$out\" | node -e 'const s=require(\"fs\").readFileSync(0,\"utf8\"),h=JSON.parse(s).hookSpecificOutput;if(h.hookEventName!==\"PreToolUse\"||![\"allow\",\"deny\"].includes(h.permissionDecision))process.exit(2);process.stdout.write(s)') && [ \"$res\" = \"$out\" ] && printf \"%s\\n\" \"$out\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }"
         }
       ]
     }

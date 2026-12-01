@@ -939,6 +939,19 @@ case "$RUN_OUT" in
   *) fail "opencode project scope reports the adapter scope mismatch" "missing PENDENTE line" ;;
 esac
 
+# registered_command <claude|codex> <install-dir> — the command the repo block
+# registers, with the placeholder resolved to the installed copy.
+registered_command() {
+  uvx python - "$REPO_ROOT/hooks/$1/registration.block" "$2" <<'PY'
+import json, sys, tomllib
+text = open(sys.argv[1]).read()
+if sys.argv[1].endswith("claude/registration.block"):
+    command = json.loads("{" + text + "}")["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+else:
+    command = tomllib.loads(text)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+print(command.replace("@NEOGO_INSTALL_DIR@", sys.argv[2]))
+PY
+}
 # Case: the Claude lookup install is a self-contained copy (owner, 2026-12-01).
 # Installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: the installed
 # tree and settings.json carry no reference to the repo, renaming the repo does
@@ -959,7 +972,7 @@ assert_eq "$(cat "$REPO_ROOT/VERSION")" "$(cat "$lookup_dir/VERSION" 2>/dev/null
   "lookup: installed copy pins the repo VERSION"
 assert_eq 0 "$(grep -c '"source_path"' "$lookup_dir/agents.index.json" 2>/dev/null)" \
   "lookup: installed index carries no source_path (nothing installed consumes it)"
-assert_eq "out=\$(node \"$lookup_dir/hook.mjs\") && case \"\$out\" in \"{\"*\"}\") printf \"%s\\n\" \"\$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }" "$(uvx python - "$home/.claude/settings.json" <<'PY'
+assert_eq "$(registered_command claude "$lookup_dir")" "$(uvx python - "$home/.claude/settings.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 print(" | ".join(h["command"] for e in data["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e
@@ -1004,7 +1017,7 @@ RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
   "$codex_repo/scripts/install.sh" --no-interactive --tool codex 2>&1)"; RUN_STATUS=$?
 assert_eq 0 "$RUN_STATUS" "codex lookup: install exits 0"
 codex_dir="$home/.codex/neogo-maestro-lookup"
-assert_eq "out=\$(node \"$codex_dir/hook.mjs\") && case \"\$out\" in \"{\"*\"}\") printf \"%s\\n\" \"\$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
+assert_eq "$(registered_command codex "$codex_dir")|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
 import sys, tomllib
 groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse", [])
 print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
@@ -1152,6 +1165,15 @@ fc_event='{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"sub
 for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
   (cd "$fc_project" && printf '%s' "$fc_event" | PATH="$fc_fake:$PATH" HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
   assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node exits 0 with no output"
+done
+# Exit 0 com saida que nao e a decisao JSON esperada ({lixo}) tambem bloqueia: um
+# segundo node faz o parse (dono: falha bloqueia, sem fallback).
+fc_lixo="$(sandbox failclosed-lixo-hook)"
+printf 'console.log("{lixo}")\n' > "$fc_lixo/hook.mjs"
+for fc_pair in "claude:${fc_claude//"$fc_home/.claude/neogo-maestro-lookup"/$fc_lixo}" \
+               "codex:${fc_codex//"$fc_home/.codex/neogo-maestro-lookup"/$fc_lixo}"; do
+  (cd "$fc_project" && printf '%s' "$fc_event" | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
+  assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when the hook exits 0 with {lixo}"
 done
 for fc_dir in "$fc_home/.claude/neogo-maestro-lookup" "$fc_home/.codex/neogo-maestro-lookup"; do
   printf 'throw new Error("broken")\n' > "$fc_dir/intercept.mjs"

@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.16** (2026-12-01) · `fix` — block when the lookup hook exits 0 with output that is not the expected JSON decision: a second node parses it and the registered command exits 2 on {lixo}
 - **v2.37.15** (2026-12-01) · `fix` — compare repo references by exact path (a HOME or root that only starts with the repo path is not the repo) in the installer and the lookup checker
 - **v2.37.14** (2026-12-01) · `test` — harden the lookup tests: the global no-repo-reference check only passes over a complete install, and the decide canaries fail by assertion (namespace imports), plus a real OpenCode plugin behaviour test
 - **v2.37.13** (2026-12-01) · `fix` — block when the lookup hook exits 0 without a JSON decision: the registered command requires one JSON-object line, and the hook decides when invoked through a symlink

@@ -29,8 +29,12 @@ pela doc oficial, handlers `prompt` são ignorados.
 A doc oficial (https://learn.chatgpt.com/docs/hooks) diz: "You can also use exit
 code `2` and write the blocking reason to `stderr`", e o exemplo de `command` usa
 sintaxe de shell. O comando registrado é
-`out=$(node "<install-dir>/hook.mjs") && case "$out" in "{"*"}") printf ... ;; *) false ;; esac || { echo ... >&2; exit 2; }`: se o `node` não
-iniciar, quebrar ou sair sem uma linha JSON-objeto, o Codex recebe exit 2 e bloqueia. O hook só emite campos
+`out=$(node "<install-dir>/hook.mjs") && [ -n "$out" ] && res=$(printf "%s" "$out" | node -e '<valida>') && [ "$res" = "$out" ] && printf "%s\n" "$out" || { echo ... >&2; exit 2; }`.
+Um segundo `node`, que não é o hook, faz o parse da saída e só a repassa se ela for
+uma das decisões que o hook emite no Codex: `{}` (built-in), ou `hookSpecificOutput`
+de `PreToolUse` com `permissionDecision = "deny"` ou só com `additionalContext`
+(texto). Se o `node` não iniciar, quebrar, sair vazio, com algo que não é JSON
+(ex.: `{lixo}`) ou com outro JSON, o Codex recebe exit 2 e bloqueia. O hook só emite campos
 documentados (a doc avisa que campo não suportado marca a execução como falha e
 deixa a chamada seguir).
 

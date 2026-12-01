@@ -44,8 +44,10 @@ test("comando do hook aponta so para a copia instalada, sem caminho do repo", ()
   const parsed = JSON.parse(`{\n${readFileSync(BLOCK, "utf8")}}`)
   const command = parsed.hooks.PreToolUse[0].hooks[0].command
   // Falha do node (nao iniciou, quebrou) vira exit 2: bloqueio documentado do PreToolUse.
-  // Exit 0 com uma linha JSON-objeto segue; falha do node, saida vazia ou invalida = exit 2.
-  assert.equal(command, "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && case \"$out\" in \"{\"*\"}\") printf \"%s\\n\" \"$out\" ;; *) false ;; esac || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }")
+  // Exit 0 so segue se um segundo node (nao o hook) fizer o parse e achar hookSpecificOutput
+  // de PreToolUse com permissionDecision allow|deny; falha do node, saida vazia, nao-JSON
+  // ou sem essa decisao = exit 2.
+  assert.equal(command, "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && [ -n \"$out\" ] && res=$(printf \"%s\" \"$out\" | node -e 'const s=require(\"fs\").readFileSync(0,\"utf8\"),h=JSON.parse(s).hookSpecificOutput;if(h.hookEventName!==\"PreToolUse\"||![\"allow\",\"deny\"].includes(h.permissionDecision))process.exit(2);process.stdout.write(s)') && [ \"$res\" = \"$out\" ] && printf \"%s\\n\" \"$out\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }")
   assert.equal(/`/.test(command), false, "sem crase")
   assert.match(readFileSync(INSTALL_DIR, "utf8"), /^~\/\.claude\/[A-Za-z0-9._-]+\n$/)
 })
