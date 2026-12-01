@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.33.1** (2026-12-01) · `fix` — remove conteúdo embutido dos agentes e sanitiza referências a arquivos no adapter hermes
 - **v2.33.0** (2026-12-01) · `feat` — add managed artifact root, registry and safe reaper policy
 - **v2.32.0** (2026-11-30) · `refactor` — absorb conversion into install and drop convert.sh
 - **v2.31.7** (2026-11-30) · `fix` — decode convention bytes before rule marker check
