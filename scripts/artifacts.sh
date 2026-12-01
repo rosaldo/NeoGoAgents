@@ -25,13 +25,14 @@
 #                                     tagged NEOGO_ART_ID may end only its own session's entries
 #   protect ID --ttl N                keep an entry until now+N seconds
 #   promote ID --to evidence --keep logs-only|all    keep selected files as evidence
-#   status                            print the registry table
-#   reap [--older-than N] [--id ID]   reclaim ended entries, and expired or dead-harness ones
-#                                     that have no live owner (harness PID or tagged process)
+#   status [--json]                   print the registry table
+#   reap [--older-than N] [--id ID] [--json]   reclaim ended entries, and expired or
+#                                     dead-harness ones that have no live owner (harness PID
+#                                     and start time, or tagged process)
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
-#   procs --id S[/A]                  list processes tagged NEOGO_ART_ID=S[/A] (Linux /proc)
+#   procs --id S[/A] [--json]         list processes tagged NEOGO_ART_ID=S[/A] (Linux /proc)
 #   audit --check-orphans             fail if unregistered or missing paths exist
 #   session-begin --session S [--harness-pid PID]   scratch (TMPDIR) for a harness session
 #   agent-begin --session S --agent A               scratch (TMPDIR) for one subagent
@@ -39,8 +40,15 @@
 #                                     TERM the tagged processes (KILL after NEOGO_KILL_GRACE=5 s)
 #                                     (tool/plan via --tool/--plan or NEOGO_TOOL/NEOGO_PLAN)
 #
-# Registry columns 11-13 (session, agent, harness_pid) are empty on rows written
-# before they existed; readers address columns by index, so old rows stay valid.
+# Registry columns 11-14 (session, agent, harness_pid, harness_start) are empty on rows
+# written before they existed; readers address columns by index, so old rows stay valid.
+# harness_start is /proc/<pid>/stat field 22: a harness counts as alive only while both
+# PID and start time match (a reused PID does not); rows without it trust the PID alone.
+#
+# --json prints a JSON array (status, procs: one object per row, every value a string) or
+# {"reaped":N,"removed":[{"id","path"}]} (reap). Exit codes: 0 ok, 1 error, 2 usage,
+# 3 fail closed (corrupt registry row or path; nothing deleted), 4 registry lock busy
+# after NEOGO_LOCK_WAIT seconds (default 10).
 #
 # ttl_seconds is an absolute expiry time (Unix epoch seconds): protection and
 # promotion move it forward. `flock` serialises registry writes when available;
@@ -55,6 +63,8 @@ _ART_FROM_ENV=0
 [[ -n "${NEOGO_ARTIFACT_ROOT:-}" ]] && _ART_FROM_ENV=1
 
 _die() { printf 'artifacts: %s\n' "$*" >&2; exit 1; }
+# Exit 3: the registry is not trustworthy, so nothing was deleted (fail closed).
+_fail_closed() { printf 'artifacts: %s\n' "$*" >&2; exit 3; }
 _warn() { printf 'artifacts: warning: %s\n' "$*" >&2; }
 
 # _norm <path> — lexical absolute path, resolving '.'/'..' without realpath(1).
@@ -112,10 +122,40 @@ fi
 
 _KINDS='cache scratch sandbox evidence'
 _PROC="${NEOGO_PROC_DIR:-/proc}"
-_HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes	session	agent	harness_pid'
+_HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes	session	agent	harness_pid	harness_start'
 
 # _clean <text> — registry fields are TSV: no tabs, CR or LF.
 _clean() { printf '%s' "$1" | tr '\n\r\t' '   '; }
+
+# _tsv_json KEY… — stdin TSV rows to a JSON array of objects with string values. Escapes
+# '"', '\' and every control byte (\u00XX); LC_ALL=C keeps the walk byte-wise.
+_tsv_json() {
+  LC_ALL=C awk -F '\t' -v keys="$*" '
+    function esc(s,   o, i, c, n) {
+      o = ""; n = length(s)
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") o = o "\\\\"; else if (c == "\"") o = o "\\\""
+        else if (c in ctl) o = o ctl[c]; else o = o c
+      }
+      return "\"" o "\""
+    }
+    BEGIN { for (i = 1; i < 32; i++) ctl[sprintf("%c", i)] = sprintf("\\u%04x", i); ctl["\177"] = "\\u007f"
+            nk = split(keys, k, " "); printf "[" }
+    { printf "%s{", (NR > 1 ? "," : "")
+      for (i = 1; i <= nk; i++) printf "%s%s:%s", (i > 1 ? "," : ""), esc(k[i]), esc($i)
+      printf "}" }
+    END { print "]" }'
+}
+
+# _start_of PID — the process start time (/proc/<pid>/stat field 22), empty when unreadable.
+_start_of() {
+  local st
+  { IFS= read -r st; } 2>/dev/null < "$_PROC/$1/stat" || return 0
+  st="${st##*) }"   # comm may hold spaces and ')': field 3 starts after the last ') '
+  set -f; set -- $st; set +f
+  printf '%s' "${20:-}"
+}
 
 _init_tree() {
   mkdir -p "$_ART_ROOT" || _die "cannot create root $_ART_ROOT"
@@ -131,20 +171,29 @@ _init_tree() {
 _lock_acquire() {
   mkdir -p "$_ART_ROOT" || _die "cannot create root $_ART_ROOT"
   exec 9>"$_LOCK_FILE" || _die 'cannot open artifact lock'
+  local wait="${NEOGO_LOCK_WAIT:-10}" i
+  [[ "$wait" =~ ^[0-9]+(\.[0-9]+)?$ ]] || _die "invalid NEOGO_LOCK_WAIT '$wait' (seconds, e.g. 10 or 0.5)"
   if command -v flock >/dev/null 2>&1; then
-    flock -x 9 || _die 'cannot acquire artifact lock'
+    flock -x -w "$wait" 9 || _lock_busy "$wait"
     _LOCK_MODE='flock'
     return 0
   fi
-  local i
-  for (( i = 0; i < 100; i++ )); do
+  # mkdir fallback polls every 50 ms; whole seconds only (bash has no float math).
+  for (( i = 0; i <= ${wait%.*} * 20; i++ )); do
     if mkdir "$_ART_ROOT/.lock.d" 2>/dev/null; then
       _LOCK_MODE='mkdir'
       return 0
     fi
     sleep 0.05
   done
-  _die 'cannot acquire artifact lock (mkdir fallback timed out)'
+  _lock_busy "$wait"
+}
+
+# Exit 4: another artifacts.sh holds the registry lock.
+_lock_busy() {
+  printf 'artifacts: registry lock busy after %ss (%s held by another artifacts.sh) — retry, or raise NEOGO_LOCK_WAIT\n' \
+    "$1" "$_LOCK_FILE" >&2
+  exit 4
 }
 
 _lock_release() {
@@ -194,7 +243,7 @@ _path_safe() {
     "$_ART_ROOT"/*) ;;
     *) return 1 ;;
   esac
-  rest="${p#$_ART_ROOT/}"
+  rest="${p#"$_ART_ROOT"/}"
   [[ "$rest" == */* ]] || return 1
   [[ "$rest" != */../* && "$rest" != ../* ]] || return 1
   cur="$_ART_ROOT"
@@ -219,7 +268,7 @@ _row_field() { printf '%s\n' "$1" | awk -F '\t' -v n="$2" '{ print $n }'; }
 
 _row_set_field() {
   local row="$1" n="$2" value="$3" out='' i f
-  for (( i = 1; i <= 13; i++ )); do
+  for (( i = 1; i <= 14; i++ )); do
     if [[ "$i" == "$n" ]]; then f="$value"; else f="$(_row_field "$row" "$i")"; fi
     if [[ -n "$out" ]]; then out="$out	$f"; else out="$f"; fi
   done
@@ -286,6 +335,7 @@ _cmd_begin() {
   [[ -z "$agent" ]] || _valid_id "$agent" || _die "invalid --agent '$agent' (use letters, digits, . _ -)"
   [[ -z "$agent" || -n "$session" ]] || _die '--agent requires --session'
   [[ -z "$hpid" || "$hpid" =~ ^[0-9]+$ ]] || _die "invalid --harness-pid '$hpid' (must be a PID)"
+  local hstart=''; [[ -z "$hpid" ]] || hstart="$(_start_of "$hpid")"
   _init_tree
   _lock_acquire
   trap _lock_release EXIT
@@ -296,9 +346,10 @@ _cmd_begin() {
     if [[ -n "$row" ]]; then
       id="$(_row_field "$row" 1)"
       # A restarted harness reuses its session id: record the new PID, not the dead one.
-      if [[ -n "$hpid" && "$hpid" != "$(_row_field "$row" 13)" ]]; then
-        _reg_write_row "$id" "$(_row_set_field "$row" 13 "$hpid")"
-        _log_event "begin-update id=$id harness_pid=$hpid"
+      if [[ -n "$hpid" && ( "$hpid" != "$(_row_field "$row" 13)" || "$hstart" != "$(_row_field "$row" 14)" ) ]]; then
+        row="$(_row_set_field "$row" 13 "$hpid")"
+        _reg_write_row "$id" "$(_row_set_field "$row" 14 "$hstart")"
+        _log_event "begin-update id=$id harness_pid=$hpid harness_start=$hstart"
       fi
       printf '%s\t%s\n' "$id" "$(_row_field "$row" 5)"
       return 0
@@ -310,7 +361,7 @@ _cmd_begin() {
   mkdir -p "$path" || _die "cannot create $path"
   created="$(date +%s)"; expiry=$(( created + ttl ))
   owner="$(_clean "$owner")"; purpose="$(_clean "$purpose")"
-  row="$id	$kind	$owner	$purpose	$path	$created	$expiry	0	active	0	$session	$agent	$hpid"
+  row="$id	$kind	$owner	$purpose	$path	$created	$expiry	0	active	0	$session	$agent	$hpid	$hstart"
   printf '%s\n' "$row" >> "$_REG" || _die 'cannot append registry row'
   _log_event "begin id=$id kind=$kind owner=$owner ttl=$expiry path=$path"
   printf '%s\t%s\n' "$id" "$path"
@@ -322,7 +373,7 @@ _end_row() {
   row="$(_row "$id")"; [[ -n "$row" ]] || _die "unknown id '$id'"
   _check_owner "$row"
   path="$(_row_field "$row" 5)"
-  _path_safe "$path" || _die "invalid registry path for $id: $path"
+  _path_safe "$path" || _fail_closed "invalid registry path for $id: $path (fail closed)"
   size="$(_size_of "$path")"
   row="$(_row_set_field "$row" 10 "$size")"
   row="$(_row_set_field "$row" 9 'ended')"
@@ -420,7 +471,7 @@ _tagged_pids() {
   local id="$1" f pid
   _PIDS=''
   for f in "$_PROC"/[0-9]*/environ; do
-    pid="${f#$_PROC/}"; pid="${pid%/environ}"
+    pid="${f#"$_PROC"/}"; pid="${pid%/environ}"
     [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] || continue
     _proc_tag "$pid"
     [[ "$_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || continue
@@ -485,19 +536,27 @@ _stop_tagged() {
   return 0
 }
 
-# _harness_of ROW — the harness PID recorded on the row, else on its session row.
+# _harness_of ROW — sets _HP/_HS to the harness PID and start time recorded on the row,
+# else on its session row.
 _harness_of() {
-  local hp; hp="$(_row_field "$1" 13)"
-  [[ -n "$hp" ]] || hp="$(awk -F '\t' -v s="$(_row_field "$1" 11)" \
-    '$0 !~ /^#/ && $11 == s && $12 == "" && $13 != "" { p = $13 } END { print p }' "$_REG")"
-  printf '%s' "$hp"
+  _HP="$(_row_field "$1" 13)"; _HS="$(_row_field "$1" 14)"
+  [[ -z "$_HP" ]] || return 0
+  IFS=$'\t' read -r _HP _HS < <(awk -F '\t' -v s="$(_row_field "$1" 11)" \
+    '$0 !~ /^#/ && $11 == s && $12 == "" && $13 != "" { p = $13; t = $14 } END { print p "\t" t }' "$_REG") || true
+}
+
+# _harness_alive — the _HP process runs and, when _HS is recorded, still has that start
+# time (a reused PID belongs to another process).
+_harness_alive() {
+  [[ "$_HP" =~ ^[0-9]+$ ]] && _alive "$_HP" || return 1
+  [[ -z "$_HS" || "$(_start_of "$_HP")" == "$_HS" ]]
 }
 
 # _owner_alive ROW — true while the owner of a tagged row lives (its harness runs, or a
 # process tagged session[/agent] runs); sets _WHY. Runs in this process, never in $(…).
 _owner_alive() {
-  local hp; hp="$(_harness_of "$1")"
-  if [[ "$hp" =~ ^[0-9]+$ ]] && _alive "$hp"; then _WHY="harness=$hp"; return 0; fi
+  _harness_of "$1"
+  if _harness_alive; then _WHY="harness=$_HP"; return 0; fi
   [[ -r "$_PROC/self/environ" ]] || return 1
   _tagged_pids "$(_row_tag "$1")"
   [[ -n "$_PIDS" ]] || return 1
@@ -516,7 +575,7 @@ _cmd_protect() {
   [[ -n "$id" && "$ttl" =~ ^[0-9]+$ ]] || _die 'protect requires an id and numeric --ttl'
   _init_tree; _lock_acquire; trap _lock_release EXIT
   row="$(_row "$id")"; [[ -n "$row" ]] || _die "unknown id '$id'"
-  _path_safe "$(_row_field "$row" 5)" || _die "invalid registry path for $id"
+  _path_safe "$(_row_field "$row" 5)" || _fail_closed "invalid registry path for $id (fail closed)"
   expiry=$(( $(date +%s) + ttl ))
   row="$(_row_set_field "$row" 8 '1')"
   row="$(_row_set_field "$row" 7 "$expiry")"
@@ -540,7 +599,7 @@ _cmd_promote() {
   _init_tree; _lock_acquire; trap _lock_release EXIT
   row="$(_row "$id")"; [[ -n "$row" ]] || _die "unknown id '$id'"
   src="$(_row_field "$row" 5)"
-  _path_safe "$src" || _die "invalid registry path for $id: $src"
+  _path_safe "$src" || _fail_closed "invalid registry path for $id: $src (fail closed)"
   [[ -d "$src" ]] || _die "source path is gone for $id: $src"
   # src is <tool>/<plan>/<kind>/<id>; evidence lives beside it in the same tool/plan.
   dest="${src%/*}"; dest="${dest%/*}/evidence/$id"
@@ -572,14 +631,31 @@ _cmd_promote() {
   printf '%s\t%s\n' "$id" "$dest"
 }
 
+# _json_flag ARGS… — sets _JSON=1 and _ARGS to ARGS without --json.
+_json_flag() {
+  _JSON=0; _ARGS=()
+  while (( $# )); do
+    if [[ "$1" == --json ]]; then _JSON=1; else _ARGS+=("$1"); fi
+    shift
+  done
+}
+
 _cmd_status() {
+  _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}
+  (( $# == 0 )) || _die "unknown status option '$1'"
   _init_tree
+  if (( _JSON )); then
+    local keys="${_HEADER#\# }"
+    _rows | _tsv_json ${keys//$'\t'/ }
+    return 0
+  fi
   printf '%s\n' "$_HEADER"
   _rows
 }
 
 _cmd_reap() {
-  local older=0 only_id='' now created expiry protected status path id row removed=0
+  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone=''
+  _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
       --older-than) older="${2:-}"; shift 2 ;;
@@ -590,6 +666,17 @@ _cmd_reap() {
   [[ "$older" =~ ^[0-9]+$ ]] || _die "invalid --older-than '$older'"
   _init_tree; _lock_acquire; trap _lock_release EXIT
   now="$(date +%s)"
+  # Validate every row in scope first: a bad row aborts the reap before any deletion.
+  while IFS= read -r row; do
+    [[ -n "$row" ]] || continue
+    id="$(_row_field "$row" 1)"
+    [[ -z "$only_id" || "$id" == "$only_id" ]] || continue
+    [[ "$(_row_field "$row" 6)" =~ ^[0-9]+$ && "$(_row_field "$row" 7)" =~ ^[0-9]+$ ]] \
+      || _fail_closed "corrupt registry row for '$id' in $_REG (fail closed: nothing reaped; fix or remove that line)"
+    path="$(_row_field "$row" 5)"
+    _path_safe "$path" \
+      || _fail_closed "invalid registry path for '$id': '$path' (fail closed: nothing reaped; fix or remove that line in $_REG)"
+  done < <(_rows)
   while IFS= read -r row; do
     [[ -n "$row" ]] || continue
     id="$(_row_field "$row" 1)"
@@ -599,9 +686,6 @@ _cmd_reap() {
     protected="$(_row_field "$row" 8)"
     status="$(_row_field "$row" 9)"
     path="$(_row_field "$row" 5)"
-    [[ "$created" =~ ^[0-9]+$ && "$expiry" =~ ^[0-9]+$ ]] \
-      || _die "corrupt registry row for '$id' (fail closed)"
-    _path_safe "$path" || _die "invalid registry path for '$id': '$path' (fail closed)"
     [[ -z "$only_id" ]] || _check_owner "$row"
     local eligible=0
     if [[ "$status" == 'ended' ]] && (( now - created >= older )); then
@@ -612,7 +696,7 @@ _cmd_reap() {
         if (( now >= expiry )); then _log_event "reap-skip-live id=$id $_WHY"; fi
         continue
       fi
-      [[ "$(_harness_of "$row")" =~ ^[0-9]+$ ]] && eligible=1   # harness recorded and dead
+      _harness_of "$row"; [[ "$_HP" =~ ^[0-9]+$ ]] && eligible=1   # harness recorded, dead or PID reused
       (( now < expiry )) || eligible=1
     elif (( now >= expiry )); then
       eligible=1
@@ -625,9 +709,15 @@ _cmd_reap() {
     rm -rf -- "$path" || _die "cannot remove $path"
     _reg_drop "$id"
     _log_event "reap id=$id status=$status path=$path"
+    gone="$gone$id"$'\t'"$path"$'\n'
     removed=$(( removed + 1 ))
   done < <(_rows)
-  printf 'reaped %d\n' "$removed"
+  if (( json )); then
+    # Registry paths hold no TAB/LF (_path_safe), so the TSV round trip is exact.
+    printf '{"reaped":%d,"removed":%s}\n' "$removed" "$(printf '%s' "$gone" | _tsv_json id path)"
+  else
+    printf 'reaped %d\n' "$removed"
+  fi
 }
 
 _cmd_preflight() {
@@ -717,7 +807,8 @@ EOF
 # (unlike pgrep -f). Output: pid<TAB>tag<TAB>comm. The scan uses only builtins, so no child
 # of this script carries the caller's tag; $$ itself is skipped.
 _cmd_procs() {
-  local id='' proc="$_PROC" pid comm
+  local id='' proc="$_PROC" pid comm out='' json
+  _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
       --id) id="${2:-}"; shift 2 ;;
@@ -734,8 +825,10 @@ _cmd_procs() {
   for pid in $_PIDS; do
     comm=''; { IFS= read -r comm; } 2>/dev/null < "$proc/$pid/comm" || true
     _proc_tag "$pid"
-    printf '%s\t%s\t%s\n' "$pid" "$_TAG" "${comm//[$'\t\r\n']/ }"
+    out="$out$pid"$'\t'"$_TAG"$'\t'"${comm//[$'\t\r\n']/ }"$'\n'
   done
+  # Printed only after the scan: the pipe's subshell carries the caller's tag.
+  if (( json )); then printf '%s' "$out" | _tsv_json pid tag comm; else printf '%s' "$out"; fi
 }
 
 _cmd_sandbox() {
@@ -787,7 +880,7 @@ _cmd_audit() {
     if ! _path_safe "$p"; then
       printf 'FAIL invalid registry path: %s\n' "$p" >&2
       rm -f "$tmp"
-      exit 1
+      exit 3   # fail closed
     fi
     if [[ ! -e "$p" ]]; then
       printf 'missing: %s\n' "$p" >&2

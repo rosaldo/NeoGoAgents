@@ -1112,7 +1112,8 @@ NEOGO_ARTIFACT_ROOT   default: ${XDG_STATE_HOME:-$HOME/.local/state}/neogo-artif
 ├── sandbox/          isolated test/install sandboxes (never the real HOME)
 ├── evidence/         promoted, protected results
 ├── registry.tsv      id, kind, owner, purpose, path, created_at, ttl_seconds,
-│                     protected, status, size_bytes, session, agent, harness_pid
+│                     protected, status, size_bytes, session, agent, harness_pid,
+│                     harness_start (/proc/<pid>/stat field 22)
 └── artifacts.log     one line per begin/end/protect/promote/reap
 ```
 
@@ -1130,6 +1131,7 @@ eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in th
 ./scripts/artifacts.sh session-end --session S         # end every entry of a session, stop its processes
 eval "$(./scripts/artifacts.sh env --session S --agent A)"  # also tags the shell: NEOGO_ART_ID=S/A
 ./scripts/artifacts.sh procs --id S                 # pid, tag, comm of S's tagged processes (Linux)
+./scripts/artifacts.sh status --json                # also reap --json, procs --id S --json
 ```
 
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
@@ -1144,7 +1146,15 @@ user's process, or a process tagged for another session; every kill and skip is 
 `*-end` only its own session's entries (exit 1 otherwise); untagged callers may end any.
 A tagged entry is reaped once it is ended, or once its harness PID is dead or its TTL
 has passed, and only while no process tagged with its session/agent and no harness
-PID is still alive. A repeated `session-begin --harness-pid` records the new PID.
+PID is still alive. A repeated `session-begin --harness-pid` records the new PID and its
+start time; a recorded harness counts as alive only while PID and start time both match,
+so a PID reused by another process does not keep entries forever (rows without a start
+time trust the PID alone).
+
+`--json` on `status`, `procs` and `reap` prints JSON (every registry value a string;
+reap: `{"reaped":N,"removed":[{"id","path"}]}`). Exit codes: 0 ok, 1 error, 2 usage,
+3 fail closed (corrupt registry row or path, nothing deleted), 4 registry lock busy
+after `NEOGO_LOCK_WAIT` seconds (default 10).
 
 `reap` only removes entries whose registered path is inside the root; it refuses
 to run at all on an invalid path, respects `protect` until its TTL expires, and

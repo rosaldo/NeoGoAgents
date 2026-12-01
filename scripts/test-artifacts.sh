@@ -357,6 +357,80 @@ else
   printf '  skip T6 process cases (needs /proc and timeout)\n'
 fi
 
+# T7: --json on status/procs/reap (hostile values escaped), exit codes 3 (fail closed) and 4 (lock)
+is_json() { node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; }
+if command -v node > /dev/null 2>&1; then
+  JS="$(tmp_dir)"; JR="$JS/r\"o\\o t"; mkdir -p "$JR"   # registry paths never hold TAB/LF
+  NEOGO_ARTIFACT_ROOT="$JR" "$A" begin --kind scratch --owner 'o"w\n' --purpose $'p"u\\r\npose' --ttl 0 > /dev/null 2>&1
+  out="$(NEOGO_ARTIFACT_ROOT="$JR" "$A" status --json 2>&1)"; rc=$?
+  assert 'status --json is valid JSON with hostile owner/purpose/root' "$([[ $rc -eq 0 ]] && printf '%s' "$out" | is_json \
+    && printf '%s' "$out" | node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.length === 1 && r[0].owner === "o\"w\\n" && r[0].purpose === "p\"u\\r pose" && r[0].kind === "scratch" ? 0 : 1)' && echo 1 || echo 0)"
+  out="$(NEOGO_ARTIFACT_ROOT="$JR" "$A" reap --json 2>&1)"; rc=$?
+  assert 'reap --json is valid JSON naming the reaped id and hostile path' "$([[ $rc -eq 0 ]] && printf '%s' "$out" | is_json \
+    && printf '%s' "$out" | JR="$JR" node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.reaped === 1 && r.removed.length === 1 && r.removed[0].path.startsWith(process.env.JR + "/") ? 0 : 1)' && echo 1 || echo 0)"
+  # Fake /proc: a tagged process whose comm carries a quote, a backslash and a control byte.
+  fk="$JS/proc"; mkdir -p "$fk/self" "$fk/4242"
+  printf 'NEOGO_ART_ID=j1\0' > "$fk/self/environ"; printf 'NEOGO_ART_ID=j1/a\0' > "$fk/4242/environ"
+  printf 'c"o\\m\001m\n' > "$fk/4242/comm"
+  out="$(NEOGO_PROC_DIR="$fk" "$A" procs --id j1 --json 2>&1)"; rc=$?
+  assert 'procs --json is valid JSON with a hostile comm' "$([[ $rc -eq 0 ]] && printf '%s' "$out" | is_json \
+    && printf '%s' "$out" | node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.length === 1 && r[0].pid === "4242" && r[0].tag === "j1/a" && r[0].comm === "c\"o\\m\u0001m" ? 0 : 1)' && echo 1 || echo 0)"
+  rm -rf -- "$JS"
+else
+  printf '  skip T7 --json cases (needs node)\n'
+fi
+# Exit 3: a corrupt registry row (non-numeric created_at) and a path outside the root.
+FC="$(tmp_dir)"; mkdir -p "$FC/root" "$FC/outside"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" init > /dev/null
+printf 'bad\tscratch\tx\tcorrupt\t%s\tNaN\t0\t0\tactive\t0\n' "$FC/root/sandbox/temp/scratch/bad" >> "$FC/root/registry.tsv"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" reap > /dev/null 2>&1; rc=$?
+assert 'reap exits 3 (fail closed) on a corrupt registry row' "$([[ $rc -eq 3 ]] && echo 1 || echo 0)"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" init > /dev/null
+printf '# id\n' > "$FC/root/registry.tsv"
+printf 'out\tscratch\tx\tforged\t%s\t1\t1\t0\tactive\t0\n' "$FC/outside" >> "$FC/root/registry.tsv"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" reap > /dev/null 2>&1; rc=$?
+assert 'reap exits 3 (fail closed) on a path outside the root, outside dir intact' "$([[ $rc -eq 3 && -d "$FC/outside" ]] && echo 1 || echo 0)"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" nosuchcmd > /dev/null 2>&1; rc=$?
+assert 'an unknown command exits 1 (plain error)' "$([[ $rc -eq 1 ]] && echo 1 || echo 0)"
+# Exit 4: registry lock held by another process; NEOGO_LOCK_WAIT bounds the wait.
+if [[ -n "$TIMEOUT_BIN" ]] && command -v flock > /dev/null 2>&1; then
+  LK="$FC/lk"; mkdir -p "$LK"; NEOGO_ARTIFACT_ROOT="$LK" "$A" init > /dev/null
+  # exec keeps one process (sleep) holding fd 9, so killing the timeout wrapper frees the lock.
+  "$TIMEOUT_BIN" 20 bash -c 'exec 9>"$1"; flock -x 9; exec sleep 15' _ "$LK/.artifacts.lock" & lk_pid=$!; PROC_PIDS+=("$lk_pid")
+  for (( i = 0; i < 30; i++ )); do flock -n "$LK/.artifacts.lock" true || break; sleep 0.1; done
+  out="$(NEOGO_ARTIFACT_ROOT="$LK" NEOGO_LOCK_WAIT=0.3 with_timeout 10 "$A" reap 2>&1)"; rc=$?
+  assert 'a held registry lock exits 4 with a retry hint' "$([[ $rc -eq 4 && "$out" == *'NEOGO_LOCK_WAIT'* ]] && echo 1 || echo 0)"
+  kill_procs
+else
+  printf '  skip T7 lock case (needs timeout and flock)\n'
+fi
+rm -rf -- "$FC"
+# Harness PID reuse: a live PID whose start time differs from the recorded one is a dead harness.
+if [[ -n "$TIMEOUT_BIN" && -r /proc/self/stat ]]; then
+  HR="$(tmp_dir)"; mkdir -p "$HR/root"
+  "$TIMEOUT_BIN" 60 sleep 300 & h_pid=$!; PROC_PIDS+=("$h_pid")   # untagged stand-in for a harness
+  live_line="$(NEOGO_ARTIFACT_ROOT="$HR/root" NEOGO_ARTIFACT_TTL=0 "$A" session-begin --session hr1 --harness-pid "$h_pid" 2>&1)"
+  live_path="${live_line#*$'\t'}"
+  assert 'session-begin records the harness start time (/proc stat field 22)' "$(NEOGO_ARTIFACT_ROOT="$HR/root" "$A" status \
+    | awk -F '\t' -v s="$(awk '{ sub(/.*\) /, ""); print $20 }' "/proc/$h_pid/stat")" '$11 == "hr1" && $14 == s && s != "" { f = 1 } END { print f + 0 }')"
+  # A row whose recorded start time is not the live PID's: that PID now belongs to another process.
+  reuse_line="$(NEOGO_ARTIFACT_ROOT="$HR/root" NEOGO_ARTIFACT_TTL=0 "$A" session-begin --session hr2 --harness-pid "$h_pid" 2>&1)"
+  reuse_id="${reuse_line%%$'\t'*}"; reuse_path="${reuse_line#*$'\t'}"
+  awk -F '\t' -v OFS='\t' -v i="$reuse_id" '$1 == i { $14 = "1" } { print }' "$HR/root/registry.tsv" > "$HR/reg" && cat "$HR/reg" > "$HR/root/registry.tsv"
+  # A legacy 13-column row (no start time) still trusts the PID alone.
+  legacy_line="$(NEOGO_ARTIFACT_ROOT="$HR/root" NEOGO_ARTIFACT_TTL=0 "$A" session-begin --session hr3 --harness-pid "$h_pid" 2>&1)"
+  legacy_id="${legacy_line%%$'\t'*}"; legacy_path="${legacy_line#*$'\t'}"
+  awk -F '\t' -v OFS='\t' -v i="$legacy_id" '$1 == i { NF = 13 } { print }' "$HR/root/registry.tsv" > "$HR/reg" && cat "$HR/reg" > "$HR/root/registry.tsv"
+  NEOGO_ARTIFACT_ROOT="$HR/root" "$A" reap > /dev/null 2>&1
+  assert 'reap removes an entry whose harness PID was reused (start time differs)' "$([[ -n "$reuse_path" && ! -e "$reuse_path" ]] && echo 1 || echo 0)"
+  assert 'reap keeps an entry whose harness PID and start time match' "$([[ -d "$live_path" ]] && echo 1 || echo 0)"
+  assert 'reap keeps a legacy entry without start time while its harness PID lives' "$([[ -d "$legacy_path" ]] && echo 1 || echo 0)"
+  kill_procs
+  rm -rf -- "$HR"
+else
+  printf '  skip T7 harness start-time cases (needs /proc and timeout)\n'
+fi
+
 if [[ "$failed" -ne 0 ]]; then
   printf 'FAIL: %s case(s) failed\n' "$failed" >&2
   exit 1
