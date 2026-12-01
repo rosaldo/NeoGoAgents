@@ -8,7 +8,7 @@ matcher = "^spawn_agent$"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = 'node "/home/<usuario>/.codex/neogo-maestro-lookup/hook.mjs"'
+command = 'node "/home/<usuario>/.codex/neogo-maestro-lookup/hook.mjs" || { echo "neogo-maestro-lookup: hook falhou; delegacao bloqueada" >&2; exit 2; }'
 timeout = 30
 statusMessage = "Maestro: lookup do agente no indice"
 # <!-- END neogo-codex-maestro-lookup -->

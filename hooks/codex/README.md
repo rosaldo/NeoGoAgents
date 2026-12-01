@@ -24,12 +24,15 @@ Fontes (openai/codex `rust-v0.170.0`, Codex CLI instalado 0.170.0):
 O registro anterior (`[[hooks.SessionStart]]` com `prompt = ...`) nunca rodou:
 pela doc oficial, handlers `prompt` são ignorados.
 
-## Limite conhecido
+## Fail-closed
 
-Pela doc, um hook `PreToolUse` que devolve campo não suportado é marcado como
-falho e a chamada **continua**; o comportamento de exit code diferente de 0/2 não
-é documentado. O hook só emite campos documentados, mas uma quebra do próprio
-`node` não é garantidamente fail-closed no Codex.
+A doc oficial (https://learn.chatgpt.com/docs/hooks) diz: "You can also use exit
+code `2` and write the blocking reason to `stderr`", e o exemplo de `command` usa
+sintaxe de shell. O comando registrado é
+`node "<install-dir>/hook.mjs" || { echo "..." >&2; exit 2; }`: se o `node` não
+iniciar ou quebrar, o Codex recebe exit 2 e bloqueia. O hook só emite campos
+documentados (a doc avisa que campo não suportado marca a execução como falha e
+deixa a chamada seguir).
 
 ## Instalação
 

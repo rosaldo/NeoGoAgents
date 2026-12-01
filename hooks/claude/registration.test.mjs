@@ -43,8 +43,9 @@ test("registration.block e um fragmento JSON valido com PreToolUse", () => {
 test("comando do hook aponta so para a copia instalada, sem caminho do repo", () => {
   const parsed = JSON.parse(`{\n${readFileSync(BLOCK, "utf8")}}`)
   const command = parsed.hooks.PreToolUse[0].hooks[0].command
-  assert.equal(command, 'node "@NEOGO_INSTALL_DIR@/hook.mjs"')
-  assert.equal(/[;&|$`><()]/.test(command), false, "commando sem metacaracteres de shell")
+  // Falha do node (nao iniciou, quebrou) vira exit 2: bloqueio documentado do PreToolUse.
+  assert.equal(command, 'node "@NEOGO_INSTALL_DIR@/hook.mjs" || { echo "neogo-maestro-lookup: hook falhou; delegacao bloqueada" >&2; exit 2; }')
+  assert.equal(/[`$()]/.test(command), false, "sem substituicao de comando ou variavel")
   assert.match(readFileSync(INSTALL_DIR, "utf8"), /^~\/\.claude\/[A-Za-z0-9._-]+\n$/)
 })
 

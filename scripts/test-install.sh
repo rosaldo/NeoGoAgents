@@ -959,7 +959,7 @@ assert_eq "$(cat "$REPO_ROOT/VERSION")" "$(cat "$lookup_dir/VERSION" 2>/dev/null
   "lookup: installed copy pins the repo VERSION"
 assert_eq 0 "$(grep -c '"source_path"' "$lookup_dir/agents.index.json" 2>/dev/null)" \
   "lookup: installed index carries no source_path (nothing installed consumes it)"
-assert_eq "node \"$lookup_dir/hook.mjs\"" "$(uvx python - "$home/.claude/settings.json" <<'PY'
+assert_eq "node \"$lookup_dir/hook.mjs\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }" "$(uvx python - "$home/.claude/settings.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
 print(" | ".join(h["command"] for e in data["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e
@@ -1004,7 +1004,7 @@ RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
   "$codex_repo/scripts/install.sh" --no-interactive --tool codex 2>&1)"; RUN_STATUS=$?
 assert_eq 0 "$RUN_STATUS" "codex lookup: install exits 0"
 codex_dir="$home/.codex/neogo-maestro-lookup"
-assert_eq "node \"$codex_dir/hook.mjs\"|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
+assert_eq "node \"$codex_dir/hook.mjs\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
 import sys, tomllib
 groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse", [])
 print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
@@ -1100,6 +1100,26 @@ assert_eq "deny" "$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent",
   | (cd "$project" && HOME="$home" timeout 30 node "$home/.claude/neogo-maestro-lookup/hook.mjs") \
   | uvx python -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecision"])')" \
   "global lookup: installed Claude hook still denies after the repo moved"
+
+# Case: a broken installed hook still blocks (owner rule: failure of the lookup
+# blocks the delegation). Claude Code and Codex both document exit 2 of a
+# PreToolUse command hook as a block; the registered command turns any node
+# failure into exit 2.
+fc_home="$(sandbox failclosed-home)"
+fc_project="$(sandbox failclosed-pwd)"
+RUN_OUT="$(cd "$fc_project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u CODEX_HOME HOME="$fc_home" \
+  "$REPO_ROOT/scripts/install.sh" --no-interactive --tool claude-code,codex 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "fail-closed: claude-code,codex install exits 0"
+fc_claude="$(uvx python -c 'import json,sys; d=json.load(open(sys.argv[1])); print([h["command"] for e in d["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e for h in e["hooks"]][0])' "$fc_home/.claude/settings.json")"
+fc_codex="$(uvx python -c 'import sys, tomllib; d=tomllib.load(open(sys.argv[1], "rb")); print([h["command"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"]][0])' "$fc_home/.codex/config.toml")"
+for fc_dir in "$fc_home/.claude/neogo-maestro-lookup" "$fc_home/.codex/neogo-maestro-lookup"; do
+  printf 'throw new Error("broken")\n' > "$fc_dir/intercept.mjs"
+done
+fc_event='{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Reality Checker","agent_type":"Reality Checker"}}'
+for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
+  (cd "$fc_project" && printf '%s' "$fc_event" | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
+  assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node fails"
+done
 
 # ---------------------------------------------------------------------------
 echo ""
