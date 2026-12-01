@@ -1,11 +1,13 @@
 #!/usr/bin/env -S uvx python
-"""Deterministic, offline lookup over catalog/agents.index.json.
+"""Deterministic, offline lookup over the agent index.
 
 Run (stdlib only, no network, no writes):
-    uvx python scripts/agent-lookup.py --name <slug|name>
-    uvx python scripts/agent-lookup.py --query "<texto>"
+    uvx python agent-lookup.py --name <slug|name>
+    uvx python agent-lookup.py --query "<texto>"
 
 The index is resolved relative to this script, never to the current directory.
+The installer rewrites the INDEX specifier below to the copy installed next to
+this script, so an installed copy never looks anywhere else.
 Nothing is inferred: only data present in the index is returned. An unknown
 --name is a hard error (exit 2), never a suggestion.
 """
@@ -16,10 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-_HERE = Path(__file__).resolve().parent
-_LOCAL_INDEX = _HERE / "neogo-maestro-lookup-agents.index.json"
-_REPO_INDEX = _HERE.parent / "catalog" / "agents.index.json"
-INDEX = _LOCAL_INDEX if _LOCAL_INDEX.is_file() else _REPO_INDEX
+INDEX = (Path(__file__).resolve().parent / "../catalog/agents.index.json").resolve()
 AGENT_FIELDS = (
     "slug",
     "name",

@@ -2,7 +2,7 @@
 
 Superfície: `PreToolUse` em `~/.claude/settings.json`. O matcher seleciona as
 ferramentas de delegação do harness (hoje escrito como `Agent|Task`) e executa
-um único comando fixes: `node <checkout>/hooks/claude/hook.mjs`. O adapter lê o
+um único comando fixo: `node "<install-dir>/hook.mjs"`, a cópia instalada. O adapter lê o
 payload do hook em stdin e devolve em stdout exatamente uma linha JSON:
 
 - **allow (índice)**: `hookSpecificOutput.permissionDecision = "allow"` e
@@ -55,18 +55,28 @@ máquina-legível; detalhes de erro não vazam stack trace.
 | `registration.test.mjs` | Contrato de registro do instalador do repo, sem instalar |
 | `registration.block` | Fragmento JSON marcado que o instalador do repo registra no alvo |
 | `target` | Caminho do alvo relativo a `$HOME` |
+| `install-dir` | Diretório da cópia instalada, relativo a `$HOME` |
+| `resource` | O que a cópia instalada leva (origem no repo → nome instalado) |
 
-## Registro (metadados apenas; instalação NÃO executada)
+## Instalação autocontida (repositório ≠ versão instalada)
 
-`target`: `.claude/settings.json`
+`./scripts/install.sh --tool claude-code` copia o hook e tudo de que ele depende
+em tempo de execução (`resource`: `hook.mjs`, `intercept.mjs`, `decide.mjs`,
+`harness.json`, o CLI de lookup, o índice e `VERSION`) para o diretório de
+`install-dir` (`~/.claude/neogo-maestro-lookup/`). Os specifiers relativos são
+reescritos para as cópias irmãs; o índice vai pronto. O bloco gerenciado do
+`settings.json` (`registration.block`, com `@NEOGO_INSTALL_DIR@` trocado pelo
+diretório instalado) roda só `node "<instalado>/hook.mjs"`. O instalador recusa
+qualquer referência ao repositório (caminho absoluto, `<pai>/<repo>` ou caminho
+relativo do repo) na cópia e no bloco: mexer, renomear ou apagar o repo não
+muda o hook instalado. Para trocar de versão, rode o instalador de novo.
 
-`registration.block`: marcadores `"BEGIN neogo-claude-maestro-lookup": ""` e
-`,"END neogo-claude-maestro-lookup": ""` envolvendo a chave `hooks` com o
-`PreToolUse`. O código permanece no repo; o bloco contém somente config.
-O bloco é um **fragmento** de membro de objeto JSON. O instalador do repo faz
-**merge estrutural** em JSON válido, preservando `BEGIN`/`END` como strings na
-entry `neogo` (1/1 por alvo, órfãos removidos, pela rotina de merge do instalador).
-Isso foi validado no QA da 4ª tentativa de C.2, sem tocar globais reais nessa validação.
+`./scripts/install.sh --tool claude-code --uninstall-lookup` remove o bloco do
+`settings.json` e a cópia instalada (com `--dry-run`, só mostra o plano).
+
+`target`: `.claude/settings.json`. O bloco é um **fragmento** de membro de objeto
+JSON, com marcadores `"BEGIN neogo-claude-maestro-lookup": ""` e
+`,"END neogo-claude-maestro-lookup": ""`; o instalador faz **merge estrutural**.
 
 **Honestidade sobre os matchers:** os nomes `Agent` e `Task` vêm da superfície
 declarada na spec e **seguem declarados, não observados em uma sessão real** do

@@ -54,6 +54,9 @@
 #   --convert-only        Regenerate integration files for the selected tools and
 #                         exit without installing anything
 #   --dry-run             Print the plan and exit without writing anything
+#   --uninstall-lookup    Remove the Maestro lookup adapter of the selected tools:
+#                         its registration block and its installed copy (with
+#                         --dry-run, only print what would be removed)
 #   --list [tools|teams|agents]   List and exit
 #   --parallel            Install tools in parallel (output buffered per tool)
 #   --jobs N              Max parallel jobs (default: nproc or 4)
@@ -400,6 +403,7 @@ FILTER_AGENTS=()         # --agent
 AGENTS_FILE=""           # --agents-file
 DRY_RUN=false            # --dry-run
 CONVERT_ONLY=false       # --convert-only
+UNINSTALL_LOOKUP=false   # --uninstall-lookup
 SELECTION_ACTIVE=false   # true once any agent-level filter is applied
 _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
@@ -2515,7 +2519,7 @@ PY
   fi
 }
 
-# maestro_sync <tool> <scope> <0=plan|1=apply> — rule/adapter/companion sync
+# maestro_sync <tool> <scope> <0=plan|1=apply|2=remove|3=plan-remove> — rule/adapter/companion sync
 # for exactly one (tool, scope) pair. The Python helper reads tools.json and
 # templates/maestro-adapters.json (single sources of truth), validates EVERY
 # target in memory before writing, and is the only installation path.
@@ -2531,8 +2535,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-# argv: <0=plan|1=apply> <repo-root> <home> <project-dir> <scope> <tool>
-SYNC = sys.argv[1] == "1"
+# argv: <0=plan|1=apply|2=remove|3=plan-remove> <repo-root> <home> <project-dir> <scope> <tool>
+MODE = sys.argv[1]
+SYNC = MODE in ("1", "2")
+REMOVE = MODE in ("2", "3")
 ROOT = Path(sys.argv[2]).resolve()
 HOME = Path(sys.argv[3]).resolve()
 PROJECT = Path(sys.argv[4]).resolve()
@@ -2925,9 +2931,71 @@ def discover_adapters(table):
             begin, end, block = block_contract(
                 read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
             found.append({"entry": entry, "directory": directory,
+                          "install_dir": install_dir_of(directory),
                           "destination": resolve_target(spec, directory.name),
                           "begin": begin, "end": end, "block": block})
     return found
+
+
+INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
+
+
+def install_dir_of(directory):
+    """Diretorio proprio da copia instalada (relativo a HOME), declarado em install-dir.
+
+    A copia instalada e autocontida: o registro aponta so para ela, nunca para o checkout."""
+    path = directory / "install-dir"
+    if not path.is_file():
+        return None
+    raw = decode(read_bytes(path, str(path)), str(path))
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if len(lines) != 1:
+        error(EXIT_FAIL_CLOSED, "install-dir invalido em adapter %s" % directory.name,
+              "o arquivo install-dir deve conter exatamente uma linha nao vazia")
+    scope, relative = spec_parts(lines[0], directory.name)
+    if scope != "user":
+        error(EXIT_FAIL_CLOSED, "install-dir de %s fora do HOME: %s" % (directory.name, lines[0]),
+              "use um caminho relativo ao HOME, por exemplo ~/.claude/neogo-maestro-lookup")
+    base = HOME / relative
+    if any(char in str(base) for char in "\"'\\\n\r\t"):
+        error(EXIT_FAIL_CLOSED, "HOME com aspas, barra invertida ou controle: %s" % HOME,
+              "instale com um HOME sem esses caracteres (o caminho vai literal no registro)")
+    return base
+
+
+def repo_reference_patterns():
+    """Toda forma de referencia ao checkout proibida na copia instalada e no registro."""
+    patterns = {str(ROOT), ROOT.as_posix(), "%s/%s" % (ROOT.parent.name, ROOT.name)}
+    for path in (CLI, INDEX, RULE, TOOLS, ADAPTERS_TABLE):
+        patterns.add(path.relative_to(ROOT).as_posix())
+    for base in ADAPTER_ROOTS:
+        if base.is_dir():
+            patterns.update(d.relative_to(ROOT).as_posix() + "/" for d in base.iterdir() if d.is_dir())
+    return sorted(p for p in patterns if p)
+
+
+def assert_no_repo_reference(text, label):
+    for pattern in repo_reference_patterns():
+        if pattern in text:
+            error(EXIT_FAIL_CLOSED,
+                  "%s contem referencia ao repositorio: '%s'" % (label, pattern),
+                  "a instalacao e autocontida: remova o caminho do repo do artefato")
+
+
+def render_block(item):
+    """Bloco de registro com o diretorio instalado no lugar do placeholder."""
+    block, base = item["block"], item["install_dir"]
+    label = "registration.block de %s" % item["directory"].name
+    if (INSTALL_DIR_PLACEHOLDER in block) != (base is not None):
+        error(EXIT_FAIL_CLOSED, "%s e install-dir devem vir juntos" % label,
+              "declare install-dir e use %s no bloco, ou nenhum dos dois" % INSTALL_DIR_PLACEHOLDER)
+    if base is not None:
+        block = block.replace(INSTALL_DIR_PLACEHOLDER, str(base))
+    # Adapter com copia instalada (install-dir/resource) e autocontido; os
+    # adapters so de instrucao ainda apontam para o CLI do repo (pendente).
+    if base is not None or (item["directory"] / "resource").is_file():
+        assert_no_repo_reference(block, label)
+    return block
 
 
 def rewrite_relative_specifiers(text, source_path, dest_dir, resource_map):
@@ -2977,7 +3045,7 @@ def assert_no_checkout_leak(text, label):
                   "reescreva para companion local ./<arquivo>")
 
 
-def companion_ops(directory, destination):
+def manifest_entries(directory):
     manifest = directory / "resource"
     if not manifest.is_file():
         return []
@@ -2995,12 +3063,19 @@ def companion_ops(directory, destination):
         if name.startswith(".") or "/" in name or "\\" in name:
             error(EXIT_FAIL_CLOSED, "nome de recurso invalido em %s: %s" % (manifest, name),
                   "use um nome de arquivo simples, sem barras ou ponto inicial")
-        source = (ROOT / src_rel).resolve()
-        if not source.is_file() or not source.is_relative_to(ROOT):
+        # Contencao lexica: um arquivo do repo pode ser symlink (fixture); ".." nao escapa.
+        lexical = Path(os.path.normpath(ROOT / src_rel))
+        source = lexical.resolve()
+        if not lexical.is_file() or not lexical.is_relative_to(ROOT):
             error(EXIT_FAIL_CLOSED, "recurso ausente/fora do checkout: %s" % src_rel,
                   "adicione %s dentro da raiz do repo" % source)
         entries.append((number, src_rel, name, source))
+    return entries
 
+
+def companion_ops(directory, destination, install_dir=None):
+    base = install_dir or destination.parent
+    entries = manifest_entries(directory)
     resource_map = {}
     for _, src_rel, name, source in entries:
         previous = resource_map.get(source)
@@ -3013,10 +3088,64 @@ def companion_ops(directory, destination):
     ops = []
     for _, src_rel, name, source in entries:
         rewritten = rewrite_relative_specifiers(
-            decode(read_bytes(source, src_rel), src_rel), source, destination.parent, resource_map)
+            decode(read_bytes(source, src_rel), src_rel), source, base, resource_map)
         assert_no_checkout_leak(rewritten, src_rel)
-        ops.append(("recurso %s" % name, destination.parent / name,
+        assert_no_repo_reference(rewritten, "recurso %s" % src_rel)
+        ops.append(("recurso %s" % name, base / name,
                     rewritten.encode("utf-8"), "copiar/reescrever"))
+    return ops
+
+
+def unregister(existing, item, style, label):
+    """Bytes do alvo sem o bloco do adapter; None quando nada mais resta no arquivo."""
+    text = decode(existing, label)
+    begin, end = item["begin"], item["end"]
+    if style == "json":
+        try:
+            base = json.loads(text) if text.strip() else {}
+        except json.JSONDecodeError as exc:
+            error(EXIT_FAIL_CLOSED, "JSON invalido em %s (linha %d)" % (label, exc.lineno),
+                  "corrija o JSON de %s antes de desinstalar" % label)
+        marker = json.loads("{" + begin.rstrip(",").lstrip(",") + "}")
+        begin_key = next(iter(marker))
+        end_key = next(iter(json.loads("{" + end.lstrip(",").rstrip(",") + "}")))
+        for key in (begin_key, end_key):
+            base.pop(key, None)
+        hooks = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
+        for holder, key in [(hooks, event) for event in list(hooks)] + [(base, "plugin"), (base, "plugins")]:
+            if not isinstance(holder, dict) or not isinstance(holder.get(key), list):
+                continue
+            kept = [entry for entry in holder[key]
+                    if not (isinstance(entry, dict) and begin_key in entry)]
+            if kept:
+                holder[key] = kept
+            else:
+                del holder[key]
+        if base.get("hooks") == {}:
+            del base["hooks"]
+        return (json.dumps(base, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    b_lines, e_lines = exact_lines(text, begin), exact_lines(text, end)
+    if not b_lines and not e_lines:
+        return existing
+    if len(b_lines) != 1 or len(e_lines) != 1 or b_lines[0] >= e_lines[0]:
+        error(EXIT_FAIL_CLOSED, "bloco parcial ou duplicado em %s" % label,
+              "restaure exatamente um par %s / %s antes de desinstalar" % (begin, end))
+    lines = text.splitlines(keepends=True)
+    rest = "".join(lines[:b_lines[0]]) + "".join(lines[e_lines[0] + 1:])
+    return rest.encode("utf-8") if rest.strip() else None
+
+
+def removal_ops(item):
+    entry, directory, destination = item["entry"], item["directory"], item["destination"]
+    ops = []
+    if destination.exists():
+        data = unregister(destination.read_bytes(), item, style_for(destination), str(destination))
+        ops.append(("registro %s" % entry["id"], destination, data,
+                    "remover bloco" if data is not None else "remover arquivo"))
+    base = item["install_dir"] or destination.parent
+    for _, _, name, _ in manifest_entries(directory):
+        if (base / name).exists():
+            ops.append(("recurso %s" % name, base / name, None, "remover arquivo"))
     return ops
 
 
@@ -3070,19 +3199,28 @@ try:
             print("PENDENTE\tadapter %s: alvo no escopo %s; nada escrito no escopo %s"
                   % (TOOL, entry["escopo"], SCOPE))
             continue
+        if REMOVE:
+            ops.extend(removal_ops(item))
+            continue
+        block = render_block(item)
         existing = destination.read_bytes() if destination.exists() else b""
         style = style_for(destination)
         if style == "json":
-            data, action = merge_json(existing, item["block"], str(destination))
+            data, action = merge_json(existing, block, str(destination))
         else:
-            data, action = splice_text(existing, item["block"], begin, end,
+            data, action = splice_text(existing, block, begin, end,
                                        str(destination), style)
+        # Copia antes do registro: o registro nunca aponta para arquivo ausente.
+        ops.extend(companion_ops(directory, destination, item["install_dir"]))
         ops.append(("adapter %s (%s via %s)" % (TOOL, entry["modo"],
                     directory.relative_to(ROOT).as_posix()), destination, data, action))
-        ops.extend(companion_ops(directory, destination))
 
+    if REMOVE:
+        # Regra e import sao do par (tool, escopo), nao do adapter: ficam.
+        ops = [op for op in ops if op[0].startswith(("registro ", "recurso "))]
     changed = [op for op in ops
-               if not (op[1].exists() and op[1].read_bytes() == op[2])]
+               if not (op[1].exists() and op[2] is not None and op[1].read_bytes() == op[2])
+               and (op[2] is not None or op[1].exists())]
     for label, target, data, action in changed:
         print("PLAN\t%s\t%s\t%s" % (label, target, action))
     if not SYNC:
@@ -3093,6 +3231,10 @@ try:
     for label, target, data, action in changed:
         tmp = None
         try:
+            if data is None:
+                target.unlink()
+                print("APPLY\t%s\t%s\t%s" % (label, target, action))
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(prefix=".neogo-lookup.", dir=str(target.parent))
             with os.fdopen(fd, "wb") as handle:
@@ -3105,6 +3247,12 @@ try:
             error(EXIT_IO, "nao foi possivel gravar %s (%s)" % (target, exc.strerror or exc),
                   "verifique permissao de escrita em %s" % target.parent)
         print("APPLY\t%s\t%s\t%s" % (label, target, action))
+    if REMOVE:
+        for item in selected:
+            base = item["install_dir"]
+            if base is not None and base.is_dir() and not any(base.iterdir()):
+                base.rmdir()
+                print("APPLY\tcopia instalada\t%s\tremover diretorio vazio" % base)
 except Fail as exc:
     print("ERRO [%d]: %s" % (exc.code, exc.message), file=sys.stderr)
     print("  Correcao: %s" % exc.fix, file=sys.stderr)
@@ -3118,7 +3266,7 @@ PY
   while IFS=$'\t' read -r kind label target action; do
     case "$kind" in
       PLAN)
-        if [[ "$apply" == 0 ]]; then
+        if [[ "$apply" == 0 || "$apply" == 3 ]]; then
           printf '      -> %s  (%s; %s)\n' "$target" "$label" "$action"
         fi
         ;;
@@ -3206,6 +3354,7 @@ main() {
       --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2 ;;
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
+      --uninstall-lookup) UNINSTALL_LOOKUP=true; interactive_mode="no"; shift ;;
       --list)            if [[ -z "${2:-}" || "${2:-}" == --* ]]; then list_what="all"; shift; else list_what="$2"; shift 2; fi ;;
       --interactive)     interactive_mode="yes"; shift ;;
       --no-interactive)  interactive_mode="no"; shift ;;
@@ -3326,6 +3475,15 @@ main() {
     printf "\n"
     dim "  Tip: use --tool <name> --scope user|project to pick one."
     dim "  Available: ${CATALOG_KEYS[*]}"
+    exit 0
+  fi
+
+  # --uninstall-lookup: only the lookup adapter's block and installed copy go.
+  if $UNINSTALL_LOOKUP; then
+    local _u
+    for _u in "${SELECTED_TOOLS[@]}"; do
+      maestro_sync "$_u" "$SCOPE" "$($DRY_RUN && echo 3 || echo 2)" || exit 1
+    done
     exit 0
   fi
 

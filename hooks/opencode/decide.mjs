@@ -1,6 +1,6 @@
 // Pure, I/O-free helpers for the OpenCode Maestro lookup adapter.
 // No agent slug, name, description or tool is stored here: every capability
-// fact comes from scripts/agent-lookup.py reading catalog/agents.index.json.
+// fact comes from the lookup CLI reading the agent index.
 // Node and Bun can import this module directly, so it is testable without
 // loading the plugin into a real OpenCode instance.
 
@@ -96,7 +96,7 @@ export function composePrompt(originalPrompt, stdout) {
   return `${base}\n\n${LOOKUP_HEADER}\n${result}\n`
 }
 
-/** Inject ONLY the portable rule from templates/maestro-agent-lookup.rule.md. */
+/** Inject ONLY the portable lookup rule. */
 export function injectRule(systemParts, ruleText) {
   const text = String(ruleText ?? "")
   if (!text.trim()) throw new Error("regra vazia; nada sera injetado no context")

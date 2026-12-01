@@ -939,6 +939,57 @@ case "$RUN_OUT" in
   *) fail "opencode project scope reports the adapter scope mismatch" "missing PENDENTE line" ;;
 esac
 
+# Case: the Claude lookup install is a self-contained copy (owner, 2026-12-01).
+# Installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: the installed
+# tree and settings.json carry no reference to the repo, renaming the repo does
+# not change the installed hook, and --uninstall-lookup removes block and copy.
+lookup_repo="$(sandbox lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$lookup_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$lookup_repo" -xf -
+home="$(sandbox lookup-home)"
+project="$(sandbox lookup-home-pwd)"
+RUN_OUT="$(cd "$project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME HOME="$home" \
+  "$lookup_repo/scripts/install.sh" --no-interactive --tool claude-code 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "lookup: claude-code install exits 0"
+lookup_dir="$home/.claude/neogo-maestro-lookup"
+for f in hook.mjs intercept.mjs decide.mjs harness.json agent-lookup.py agents.index.json VERSION; do
+  [[ -f "$lookup_dir/$f" ]] && pass "lookup: installed copy has $f" || fail "lookup: installed copy has $f" "missing"
+done
+assert_eq "$(cat "$REPO_ROOT/VERSION")" "$(cat "$lookup_dir/VERSION" 2>/dev/null)" \
+  "lookup: installed copy pins the repo VERSION"
+assert_eq "node \"$lookup_dir/hook.mjs\"" "$(uvx python - "$home/.claude/settings.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+print(" | ".join(h["command"] for e in data["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e
+                 for h in e["hooks"]))
+PY
+)" "lookup: settings.json runs only the installed copy"
+lookup_refs="$(grep -rlF -e "$lookup_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
+  "$lookup_dir" "$home/.claude/settings.json" 2>/dev/null | wc -l | tr -d ' ')"
+assert_eq 0 "$lookup_refs" "lookup: grep finds 0 repo references in the installed copy and settings.json"
+assert_eq 0 "$(find "$lookup_dir" \( -type l -o -name .git -o \( -type f -links +1 \) \) | wc -l | tr -d ' ')" \
+  "lookup: installed copy has no symlink, hardlink or .git"
+lookup_probe() {
+  local name decisions=""
+  for name in "Reality Checker" "Nao Existe" "Explore"; do
+    decisions+="$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"%s"}}' "$name" \
+      | (cd "$project" && HOME="$home" timeout 30 node "$lookup_dir/hook.mjs") \
+      | uvx python -c 'import json,sys; o=json.load(sys.stdin)["hookSpecificOutput"]; c=o.get("additionalContext"); print(o["permissionDecision"] + (":" + ",".join(m["slug"] for m in json.loads(c)["matches"]) if c else ""), end=" ")')"
+  done
+  printf '%s' "$decisions"
+}
+lookup_before="$(lookup_probe)"
+assert_eq "allow:reality-checker deny allow " "$lookup_before" \
+  "lookup: installed hook allows index agent and built-in, denies unknown name"
+mv "$lookup_repo" "${lookup_repo}-moved"
+assert_eq "$lookup_before" "$(lookup_probe)" "lookup: renaming the repo does not change the installed hook"
+RUN_OUT="$(cd "$project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME HOME="$home" \
+  "${lookup_repo}-moved/scripts/install.sh" --no-interactive --tool claude-code --uninstall-lookup 2>&1)"; RUN_STATUS=$?
+assert_eq 0 "$RUN_STATUS" "lookup: --uninstall-lookup exits 0"
+assert_eq 0 "$([[ -e "$lookup_dir" ]] && echo 1 || echo 0)" "lookup: --uninstall-lookup removes the installed copy"
+assert_eq 0 "$(grep -c 'neogo-claude-maestro-lookup' "$home/.claude/settings.json")" \
+  "lookup: --uninstall-lookup removes the settings.json block"
+
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then

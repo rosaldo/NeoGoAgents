@@ -6,9 +6,9 @@
 //   - ctx.tool.hook("execute.before", cb) can replace event.input.prompt.
 //   - ctx.session.hook("context", cb) can push parts into event.system.
 //
-// Only two files are read here: scripts/agent-lookup.py (executed) and
-// templates/maestro-agent-lookup.rule.md (injected). The index is never read
-// by the plugin and never injected into context.
+// Only two files are read here: the lookup CLI (executed) and the portable
+// rule (injected). The index is never read by the plugin and never injected
+// into context.
 
 import { spawn } from "node:child_process"
 import { readFile } from "node:fs/promises"

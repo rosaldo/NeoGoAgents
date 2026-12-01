@@ -7,7 +7,7 @@
       "hooks": [
         {
           "type": "command",
-          "command": "node /home/rosaldo/Projetos/desenvolvimento/IA/NeoGoEcoSystem/NeoGoAgents/hooks/claude/hook.mjs"
+          "command": "node \"@NEOGO_INSTALL_DIR@/hook.mjs\""
         }
       ]
     }

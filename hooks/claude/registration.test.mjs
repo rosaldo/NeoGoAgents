@@ -2,11 +2,13 @@
 // sem executar instalacao e sem tocar ~/.claude.
 import test from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
+import { readFileSync } from "node:fs"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 const BLOCK = new URL("./registration.block", import.meta.url)
 const TARGET = new URL("./target", import.meta.url)
+const INSTALL_DIR = new URL("./install-dir", import.meta.url)
+const RESOURCE = new URL("./resource", import.meta.url)
 const SOURCES = ["decide.mjs", "intercept.mjs", "hook.mjs"]
 
 const endsWithLf = (buf) => buf.length > 0 && buf[buf.length - 1] === 0x0a
@@ -38,16 +40,30 @@ test("registration.block e um fragmento JSON valido com PreToolUse", () => {
   assert.equal(entries[0].hooks[0].type, "command")
 })
 
-test("comando do hook e fixes, sem shell e aponta para o adapter do repo", () => {
-  const text = readFileSync(BLOCK, "utf8")
-  const match = text.match(/"command": "([^"]+)"/)
-  assert.ok(match, "bloco deve conter um commando fixes")
-  const command = match[1]
-  assert.match(command, /^node \//)
+test("comando do hook aponta so para a copia instalada, sem caminho do repo", () => {
+  const parsed = JSON.parse(`{\n${readFileSync(BLOCK, "utf8")}}`)
+  const command = parsed.hooks.PreToolUse[0].hooks[0].command
+  assert.equal(command, 'node "@NEOGO_INSTALL_DIR@/hook.mjs"')
   assert.equal(/[;&|$`><()]/.test(command), false, "commando sem metacaracteres de shell")
-  const modulePath = command.slice("node ".length)
-  assert.equal(existsSync(modulePath), true, `modulo inexistente: ${modulePath}`)
-  assert.ok(modulePath.endsWith("/hooks/claude/hook.mjs"))
+  assert.match(readFileSync(INSTALL_DIR, "utf8"), /^~\/\.claude\/[A-Za-z0-9._-]+\n$/)
+})
+
+test("resource cobre todo specifier relativo das fontes instaladas", () => {
+  const root = new URL("../../", import.meta.url)
+  const sources = new Map(readFileSync(RESOURCE, "utf8").split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .map((line) => line.split(/\s+/))
+    .map(([source, name]) => [fileURLToPath(new URL(source, root)), name]))
+  assert.ok([...sources.values()].includes("hook.mjs"))
+  for (const source of sources.keys()) {
+    if (!/\.(mjs|py)$/.test(source)) continue
+    const text = readFileSync(source, "utf8")
+    for (const [, spec] of text.matchAll(/["'](\.\.?\/[^"'\n]+)["']/g)) {
+      const resolved = fileURLToPath(new URL(spec, pathToFileURL(source)))
+      assert.ok(sources.has(resolved), `${source}: ${spec} fora do resource (a copia instalada quebraria)`)
+    }
+  }
 })
 
 test("target e um unico caminho seguro relativo a HOME", () => {

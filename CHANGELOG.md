@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.4** (2026-12-01) · `fix` — install the lookup adapters as self-contained copies with a pinned VERSION; settings point only to the copy, the installer refuses any repo reference, and --uninstall-lookup removes block and copy
 - **v2.37.3** (2026-12-01) · `fix` — move the lookup hook's harness facts (agent field, default agent, built-in list, sources) to a per-adapter harness.json; the shared PreToolUse core embeds no harness name
 - **v2.37.2** (2026-12-01) · `fix` — resolve the Claude lookup hook by exact subagent_type (slug or frontmatter name), deny names outside the index, allow a fixed built-in list; agent-lookup --name accepts name
 - **v2.37.1** (2026-12-01) · `fix` — recheck tag and start time before KILL, refuse TAB/LF roots, pass registry data to awk via ENVIRON, name the mkdir lock on exit 4, add exit 1/2/3 and PID 1 tests

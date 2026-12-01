@@ -36,9 +36,10 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
   assert.equal(text.includes("process.cwd"), false, "resolucao nao pode depender do cwd")
   assert.equal(text.includes("/home/rosaldo"), false, "checkout absoluto vazou no bloco")
   assert.match(text, /modulo acompanhante ausente/)
-  assert.match(text, /Correcao: reinstale o adapter opencode a partir da raiz do checkout/)
-  assert.ok(text.includes("scripts/agent-lookup.py"))
-  assert.ok(text.includes("catalog/agents.index.json"))
+  assert.match(text, /Correcao: reinstale o adapter opencode \(install.sh --tool opencode\)/)
+  // Instalacao autocontida (dono, 2026-12-01): nenhum caminho do repo no bloco.
+  assert.equal(text.includes("scripts/agent-lookup.py"), false)
+  assert.equal(text.includes("catalog/agents.index.json"), false)
 
   const tempRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir()
   const dir = mkdtempSync(join(tempRoot, "t3-registration-"))
