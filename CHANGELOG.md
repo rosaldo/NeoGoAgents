@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.35.0** (2026-12-01) · `feat` — tag agent processes with NEOGO_ART_ID from env --session/--agent and add procs --id, which reads /proc/<pid>/environ so it finds reparented orphans and never matches itself
 - **v2.34.0** (2026-12-01) · `feat` — add session/agent/harness_pid registry columns and session-begin/end, agent-begin/end with one scratch dir per session and subagent; lock promote guards with tests
 - **v2.33.4** (2026-12-01) · `fix` — promote evidence into <tool>/<plan>/evidence/<id> without nesting so audit no longer sees an evidence tool
 - **v2.33.3** (2026-12-01) · `test` — read all six sandbox fields, keep the test root under TMPDIR, and cover tool/plan traversal and sandbox lock deadlock

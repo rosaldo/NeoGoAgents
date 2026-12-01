@@ -27,8 +27,9 @@
 #   status                            print the registry table
 #   reap [--older-than N] [--id ID]   reclaim expired/ended entries inside the root
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
-#   env                               print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
-#                                     under the current tool/plan/cache/
+#   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
+#                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
+#   procs --id S[/A]                  list processes tagged NEOGO_ART_ID=S[/A] (Linux /proc)
 #   audit --check-orphans             fail if unregistered or missing paths exist
 #   session-begin --session S [--harness-pid PID]   scratch (TMPDIR) for a harness session
 #   agent-begin --session S --agent A               scratch (TMPDIR) for one subagent
@@ -515,7 +516,17 @@ _cmd_preflight() {
 
 _cmd_env() {
   # env requires tool+plan to write cache under tool/plan/cache/
-  local tool="${NEOGO_TOOL:-}" plan="${NEOGO_PLAN:-}"
+  local tool="${NEOGO_TOOL:-}" plan="${NEOGO_PLAN:-}" session='' agent=''
+  while (( $# )); do
+    case "$1" in
+      --session) session="${2:-}"; shift 2 ;;
+      --agent) agent="${2:-}"; shift 2 ;;
+      *) _die "unknown env option '$1'" ;;
+    esac
+  done
+  [[ -z "$session" ]] || _valid_id "$session" || _die "invalid --session '$session' (use letters, digits, . _ -)"
+  [[ -z "$agent" ]] || _valid_id "$agent" || _die "invalid --agent '$agent' (use letters, digits, . _ -)"
+  [[ -z "$agent" || -n "$session" ]] || _die '--agent requires --session'
   tool="${tool:-sandbox}"
   plan="${plan:-temp}"
   [[ -n "$tool" && -n "$plan" ]] || _die "env requires NEOGO_TOOL and NEOGO_PLAN"
@@ -555,6 +566,39 @@ GOMODCACHE|$cache_root/go-mod
 GOTMPDIR|$cache_root/go-tmp
 UV_CACHE_DIR|$cache_root/uv
 EOF
+  # Process tag: inherited by every child (also setsid/double-fork orphans), read back by procs.
+  [[ -z "$session" ]] || printf 'export NEOGO_ART_ID=%q\n' "$session${agent:+/$agent}"
+}
+
+# procs --id ID — tagged processes: NEOGO_ART_ID equal to ID, or under it (ID/<agent>)
+# when ID is a session. Reads the environment, not argv, so the query never matches itself
+# (unlike pgrep -f). Output: pid<TAB>tag<TAB>comm. The scan uses only builtins, so no child
+# of this script carries the caller's tag; $$ itself is skipped.
+_cmd_procs() {
+  local id='' proc="${NEOGO_PROC_DIR:-/proc}" f pid kv tag comm
+  while (( $# )); do
+    case "$1" in
+      --id) id="${2:-}"; shift 2 ;;
+      *) _die "unknown procs option '$1'" ;;
+    esac
+  done
+  [[ -n "$id" ]] || _die 'procs requires --id <session>[/<agent>]'
+  [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] \
+    || _die "invalid --id '$id' (use <session>[/<agent>])"
+  # shortcut: Linux /proc only (macOS `ps eww` is out of scope); fail, never report "none".
+  [[ -r "$proc/self/environ" ]] \
+    || _die "procs needs a readable $proc/<pid>/environ (Linux /proc); not available on this system"
+  for f in "$proc"/[0-9]*/environ; do
+    pid="${f#$proc/}"; pid="${pid%/environ}"
+    [[ "$pid" != "$$" ]] || continue
+    tag=''
+    { while IFS= read -r -d '' kv; do
+        case "$kv" in NEOGO_ART_ID=*) tag="${kv#NEOGO_ART_ID=}"; break ;; esac
+      done; } 2>/dev/null < "$f" || true
+    [[ "$tag" == "$id" || "$tag" == "$id"/* ]] || continue
+    comm=''; { IFS= read -r comm; } 2>/dev/null < "$proc/$pid/comm" || true
+    printf '%s\t%s\t%s\n' "$pid" "$tag" "$comm"
+  done
 }
 
 _cmd_sandbox() {
@@ -649,7 +693,7 @@ _cmd_audit() {
 
 _main() {
   local cmd="${1:-}"
-  [[ -n "$cmd" ]] || { sed -n '2,35p' "$0"; exit 2; }
+  [[ -n "$cmd" ]] || { sed -n '2,37p' "$0"; exit 2; }
   shift
   umask 077
   case "$cmd" in
@@ -662,6 +706,7 @@ _main() {
     reap)      _cmd_reap "$@" ;;
     preflight) _cmd_preflight "$@" ;;
     env)       _cmd_env "$@" ;;
+    procs)     _cmd_procs "$@" ;;
     audit)     _cmd_audit "$@" ;;
     sandbox)   _cmd_sandbox "$@" ;;
     session-begin) _cmd_scope_begin session-begin 0 "$@" ;;

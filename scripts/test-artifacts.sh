@@ -31,11 +31,23 @@ with_timeout() {
   if [[ -n "$TIMEOUT_BIN" ]]; then "$TIMEOUT_BIN" "$secs" "$@"; else "$@"; fi
 }
 
+# Tagged processes started by the procs cases; cleanup kills them all.
+PROC_PIDS=()
+kill_procs() {
+  local p i
+  for p in ${PROC_PIDS[@]+"${PROC_PIDS[@]}"}; do kill "$p" 2>/dev/null || true; done
+  for p in ${PROC_PIDS[@]+"${PROC_PIDS[@]}"}; do
+    for (( i = 0; i < 50; i++ )); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+  done
+  PROC_PIDS=()
+}
+
 TEST_ROOT=''
 MAIN_ID=''
 OWNED=0
 ROOT_PATH=''
 cleanup() {
+  kill_procs
   if [[ -n "$MAIN_ID" ]]; then
     "$A" end "$MAIN_ID" >/dev/null 2>&1 || true
     "$A" protect "$MAIN_ID" --ttl 0 >/dev/null 2>&1 || true
@@ -241,6 +253,37 @@ for var in TMPDIR GOCACHE GOMODCACHE GOTMPDIR UV_CACHE_DIR; do
 done
 assert 'env points every cache variable inside the root' "$shared"
 assert 'env keeps audit clean' "$("$A" audit --check-orphans > /dev/null 2>&1 && echo 1 || echo 0)"
+
+# procs: processes tagged with NEOGO_ART_ID (read from the environment, not argv)
+env_out="$("$A" env --session s9 --agent a1 2>&1)"
+assert 'env exports NEOGO_ART_ID=<session>/<agent>' "$(printf '%s\n' "$env_out" | grep -qx 'export NEOGO_ART_ID=s9/a1' && echo 1 || echo 0)"
+out="$(NEOGO_PROC_DIR=/nonexistent "$A" procs --id x 2>&1)"; rc=$?
+assert 'procs without /proc fails with a clear message (never an empty list)' "$([[ $rc -ne 0 && "$out" == *'/proc'* ]] && echo 1 || echo 0)"
+if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
+  tag="t5p$$"; pid_dir="$(tmp_dir)"; pidf="$pid_dir/reparented.pid"
+  NEOGO_ART_ID="$tag" "$TIMEOUT_BIN" 60 sleep 300 & p_direct=$!; PROC_PIDS+=("$p_direct")
+  NEOGO_ART_ID="${tag}x" "$TIMEOUT_BIN" 60 sleep 300 & p_other=$!; PROC_PIDS+=("$p_other")
+  # Double fork: the subshell exits at once, so sh (exec'd into timeout) is reparented to init.
+  ( NEOGO_ART_ID="$tag/sub" sh -c 'echo $$ > "$1"; exec "$2" 60 sleep 300' sh "$pidf" "$TIMEOUT_BIN" & )
+  for (( i = 0; i < 30; i++ )); do [[ -s "$pidf" ]] && break; sleep 0.1; done
+  p_orphan="$(cat "$pidf" 2>/dev/null)"; [[ -n "$p_orphan" ]] && PROC_PIDS+=("$p_orphan")
+  sleep 0.3
+  out="$(with_timeout 10 env NEOGO_ART_ID="$tag" "$A" procs --id "$tag" 2>&1)"; rc=$?
+  listed() { printf '%s\n' "$out" | awk -F '\t' -v p="$1" '$1 == p { f = 1 } END { exit !f }'; }
+  assert 'procs --id lists a tagged sleep' "$([[ $rc -eq 0 ]] && listed "$p_direct" && echo 1 || echo 0)"
+  assert 'procs --id lists a tagged process reparented to init' "$([[ -n "$p_orphan" && "$(ps -o ppid= -p "$p_orphan" | tr -d ' ')" != "$$" ]] && listed "$p_orphan" && echo 1 || echo 0)"
+  assert 'procs --id omits another tag' "$([[ $rc -eq 0 ]] && ! listed "$p_other" && echo 1 || echo 0)"
+  assert 'procs --id does not list itself' "$([[ $rc -eq 0 ]] && printf '%s\n' "$out" | awk -F '\t' 'NF && $3 != "timeout" && $3 != "sleep" { bad = 1 } END { exit bad }' && echo 1 || echo 0)"
+  kill_procs
+  for (( i = 0; i < 30; i++ )); do
+    out="$("$A" procs --id "$tag" 2>&1)$("$A" procs --id "${tag}x" 2>&1)"
+    [[ -z "$out" ]] && break; sleep 0.1
+  done
+  assert 'no tagged process survives (procs --id empty after kill)' "$([[ -z "$out" ]] && echo 1 || echo 0)"
+  rm -rf -- "$pid_dir"
+else
+  printf '  skip procs process cases (needs /proc and timeout)\n'
+fi
 
 if [[ "$failed" -ne 0 ]]; then
   printf 'FAIL: %s case(s) failed\n' "$failed" >&2

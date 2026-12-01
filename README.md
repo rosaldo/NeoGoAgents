@@ -1128,7 +1128,13 @@ inspect, reclaim and gate long runs:
 eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in the root
 ./scripts/artifacts.sh agent-begin --session S --agent A   # own scratch per subagent (prints id, path)
 ./scripts/artifacts.sh session-end --session S         # end every entry of a session
+eval "$(./scripts/artifacts.sh env --session S --agent A)"  # also tags the shell: NEOGO_ART_ID=S/A
+./scripts/artifacts.sh procs --id S                 # pid, tag, comm of S's tagged processes (Linux)
 ```
+
+`procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
+reparented to init and never matches its own command line (unlike `pgrep -f`).
+Without a readable `/proc` it exits 1 with a message instead of an empty list.
 
 `reap` only removes entries whose registered path is inside the root; it refuses
 to run at all on an invalid path, respects `protect` until its TTL expires, and
