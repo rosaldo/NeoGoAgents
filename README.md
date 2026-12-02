@@ -1168,6 +1168,23 @@ start time; a recorded harness counts as alive only while PID and start time bot
 so a PID reused by another process does not keep entries forever (rows without a start
 time trust the PID alone).
 
+**Launcher and wrappers.** A user-scope install copies the helper to
+`$HOME/bin/neogo-artifacts` and, for each selected harness, a wrapper
+`$HOME/bin/claude`, `$HOME/bin/opencode` or `$HOME/bin/codex` (copies, never links
+into this repository). The wrapper runs the real binary (the first one in `PATH`
+that is not itself, not in its directory and not another wrapper; none found:
+exit 127 with a message) as `neogo-artifacts exec -- <real> <args>`: reap at entry,
+then the harness runs as its own session (session scratch as `TMPDIR`, caches,
+`NEOGO_ART_ID`), and when it exits its tagged processes are stopped and the root is
+reaped. Inside an already tagged shell the wrapper runs the real binary directly.
+`$HOME/bin/.neogo-agents-bin` lists what the installer put there: a file of the same
+name that NeoGoAgents did not install is refused (exit 3), never overwritten, and
+`./scripts/install.sh --uninstall-artifacts` removes exactly the listed files.
+
+```bash
+neogo-artifacts exec -- bash -c 'sleep 300 & echo $TMPDIR'   # TMPDIR in the root; sleep dies at exit
+```
+
 `--json` on `status`, `procs` and `reap` prints JSON (every registry value a string;
 reap: `{"reaped":N,"removed":[{"id","path"}]}`). Exit codes: 0 ok, 1 error, 2 usage,
 3 fail closed (corrupt registry row or path, nothing deleted), 4 registry lock busy

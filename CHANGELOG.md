@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.40.0** (2026-12-02) · `feat` — install.sh copies neogo-artifacts and the claude/opencode/codex wrappers into $HOME/bin by default (user scope, manifest, foreign files refused, --uninstall-artifacts removes only ours); artifacts.sh exec launcher runs a command as its own session and stops its tagged processes and reaps when it exits
 - **v2.39.3** (2026-12-02) · `fix` — reap keeps an entry holding a bare git repository (HEAD beside objects/ and refs/, at any depth or at its top) with its own hint; header documents the known limit of a work tree whose git dir lives outside the entry
 - **v2.39.2** (2026-12-02) · `fix` — gate checks leave nothing in TMPDIR: read all six sandbox fields so the owned root is removed, and test-install gives OpenCode/bun a TMPDIR inside its sandbox
 - **v2.39.1** (2026-12-02) · `fix` — reap never rm -rf's an entry holding a .git below its top (nested worktree or clone, any kind); each kept reason carries its own hint; procs tests cover the lsof and no-ss/no-lsof paths

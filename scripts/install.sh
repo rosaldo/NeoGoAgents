@@ -54,6 +54,9 @@
 #   --convert-only        Regenerate integration files for the selected tools and
 #                         exit without installing anything
 #   --dry-run             Print the plan and exit without writing anything
+#   --uninstall-artifacts  Remove what the installer put in $HOME/bin (neogo-artifacts
+#                         and the claude/opencode/codex wrappers, as listed in
+#                         $HOME/bin/.neogo-agents-bin); with --dry-run, only print it
 #   --uninstall-lookup    Remove the Maestro lookup adapter of the selected tools:
 #                         its registration block and its installed copy (with
 #                         --dry-run, only print what would be removed)
@@ -63,7 +66,7 @@
 #   --help                Show this help
 #
 # Exit codes: 0 installed · 1 error · 2 usage · 3 installed, but a Claude Code
-#   skill was refused (a dir NeoGoAgents did not install holds its slug)
+#   skill or a $HOME/bin file was refused (a file NeoGoAgents did not install holds its name)
 #
 # Env: CLAUDE_CONFIG_DIR, COPILOT_AGENT_DIR, CURSOR_RULES_DIR, GEMINI_AGENTS_DIR,
 #      OPENCODE_AGENTS_DIR, OPENCLAW_DIR, QWEN_AGENTS_DIR, ZCODE_AGENTS_DIR,
@@ -407,6 +410,7 @@ AGENTS_FILE=""           # --agents-file
 DRY_RUN=false            # --dry-run
 CONVERT_ONLY=false       # --convert-only
 UNINSTALL_LOOKUP=false   # --uninstall-lookup
+UNINSTALL_ARTIFACTS=false   # --uninstall-artifacts
 SELECTION_ACTIVE=false   # true once any agent-level filter is applied
 _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
@@ -1942,11 +1946,58 @@ skill_is_published() {
   return "$rc"
 }
 
-# report_skill_refusals — end-of-run summary; exit 3 when any skill was refused.
+# report_skill_refusals — end-of-run summary; exit 3 when any skill or $HOME/bin file was refused.
 report_skill_refusals() {
-  [[ ${#SKILLS_REFUSED[@]} -gt 0 ]] || return 0
-  err "${#SKILLS_REFUSED[@]} skill(s) refused: ${SKILLS_REFUSED[*]} — see the [ERR] lines above. Move each away (or delete it, if it is an old NeoGoAgents install), then rerun."
-  exit 3
+  [[ ${#SKILLS_REFUSED[@]} -gt 0 ]] \
+    && err "${#SKILLS_REFUSED[@]} skill(s) refused: ${SKILLS_REFUSED[*]} — see the [ERR] lines above. Move each away (or delete it, if it is an old NeoGoAgents install), then rerun."
+  [[ ${#BIN_REFUSED[@]} -gt 0 ]] \
+    && err "${#BIN_REFUSED[@]} file(s) in $HOME/bin refused: ${BIN_REFUSED[*]} — see the [ERR] lines above."
+  [[ ${#SKILLS_REFUSED[@]} -eq 0 && ${#BIN_REFUSED[@]} -eq 0 ]] || exit 3
+}
+
+# The artifact launcher and the harness wrappers live in $HOME/bin (user scope): copies of
+# scripts/artifacts.sh and scripts/neogo-wrapper.sh, never links into the repository.
+# BIN_MANIFEST lists what this installer put there: only a listed (or byte-identical) file is
+# replaced, a foreign file of the same name is refused, and --uninstall-artifacts removes
+# exactly the listed files, so PATH falls back to the real binaries.
+BIN_MANIFEST=.neogo-agents-bin
+BIN_REFUSED=()
+bin_wrapper_name() { case "$1" in claude-code) echo claude ;; opencode|codex) echo "$1" ;; esac; }
+
+install_artifacts_bin() {
+  local bin="$HOME/bin" t name src names=(neogo-artifacts)
+  for t in "${SELECTED_TOOLS[@]}"; do
+    name="$(bin_wrapper_name "$t")"; [[ -z "$name" ]] || names+=("$name")
+  done
+  mkdir -p "$bin"
+  if [[ -e "$bin/$BIN_MANIFEST" && ! -f "$bin/$BIN_MANIFEST" ]]; then
+    err "$bin: nothing installed — $bin/$BIN_MANIFEST is not a regular file, so it is not the NeoGoAgents manifest. Move it away, then rerun."
+    BIN_REFUSED+=("$BIN_MANIFEST"); return 0
+  fi
+  for name in "${names[@]}"; do
+    src="$SCRIPT_DIR/neogo-wrapper.sh"; [[ "$name" != neogo-artifacts ]] || src="$SCRIPT_DIR/artifacts.sh"
+    if [[ -e "$bin/$name" || -L "$bin/$name" ]] && ! grep -qxF -- "$name" "$bin/$BIN_MANIFEST" 2>/dev/null \
+      && ! cmp -s "$src" "$bin/$name"; then
+      err "$bin/$name already exists and was not installed by NeoGoAgents (not listed in $bin/$BIN_MANIFEST) — not replaced. If it is the real $name, keep it: that harness then runs unmanaged; otherwise move it away and rerun."
+      BIN_REFUSED+=("$name"); continue
+    fi
+    cp "$src" "$bin/.$name.tmp" && chmod 755 "$bin/.$name.tmp" && mv -f "$bin/.$name.tmp" "$bin/$name"
+    grep -qxF -- "$name" "$bin/$BIN_MANIFEST" 2>/dev/null || printf '%s\n' "$name" >> "$bin/$BIN_MANIFEST"
+    ok "$bin/$name"
+  done
+}
+
+# uninstall_artifacts_bin — removes only the manifest's files (known names, never a path).
+uninstall_artifacts_bin() {
+  local bin="$HOME/bin" m="$HOME/bin/$BIN_MANIFEST" name
+  [[ -e "$m" ]] || { ok "nothing to remove: no $m (NeoGoAgents installed nothing in $bin)"; return 0; }
+  [[ -f "$m" ]] || { err "$m is not a regular file — not the NeoGoAgents manifest; remove nothing. Move it away, then rerun."; exit 1; }
+  while IFS= read -r name; do
+    case "$name" in neogo-artifacts|claude|opencode|codex) ;; *) continue ;; esac
+    [[ -e "$bin/$name" || -L "$bin/$name" ]] || continue
+    if $DRY_RUN; then dim "would remove $bin/$name"; else rm -f -- "$bin/$name"; ok "removed $bin/$name"; fi
+  done < "$m"
+  $DRY_RUN || rm -f -- "$m"
 }
 
 skill_unmark() {
@@ -3417,6 +3468,7 @@ main() {
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
       --uninstall-lookup) UNINSTALL_LOOKUP=true; interactive_mode="no"; shift ;;
+      --uninstall-artifacts) UNINSTALL_ARTIFACTS=true; interactive_mode="no"; shift ;;
       --list)            if [[ -z "${2:-}" || "${2:-}" == --* ]]; then list_what="all"; shift; else list_what="$2"; shift 2; fi ;;
       --interactive)     interactive_mode="yes"; shift ;;
       --no-interactive)  interactive_mode="no"; shift ;;
@@ -3428,6 +3480,7 @@ main() {
   done
 
   [[ -n "$list_what" ]] && { do_list "$list_what"; exit 0; }
+  if $UNINSTALL_ARTIFACTS; then uninstall_artifacts_bin; exit 0; fi
   build_selection
 
   check_integrations
@@ -3569,6 +3622,7 @@ main() {
       printf '    - %s\n' "$_t"
       tool_plan_operations "$_t" "$SCOPE"
       maestro_sync "$_t" "$SCOPE" 0 || exit 1
+      if [[ "$SCOPE" == user ]]; then printf '      %s/bin/neogo-artifacts%s\n' "$HOME" "$(n="$(bin_wrapper_name "$_t")"; [[ -z "$n" ]] || printf ' + %s (wrapper)' "$n")"; fi
       _cap="$(tool_cap "$_t")"
       [[ "$_cap" -gt 0 && "$agents" -gt "$_cap" ]] && \
         warn "$_t before $OPENCODE_QUIET_CAP_VERSION can silently skip ~$(( agents - _cap )) of $agents (anomalyco/opencode#27988)"
@@ -3625,6 +3679,9 @@ main() {
       (( installed++ )) || true
     done
   fi
+
+  # neogo-artifacts + harness wrappers in $HOME/bin: user-level, so user scope only.
+  if [[ "$SCOPE" == user ]]; then install_artifacts_bin; fi
 
   # Done box
   local msg="  Done!  Installed $installed tool(s)."

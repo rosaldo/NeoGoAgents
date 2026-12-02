@@ -48,6 +48,9 @@
 #   session-end --session S | agent-end --session S --agent A   mark those entries ended, then
 #                                     TERM the tagged processes (KILL after NEOGO_KILL_GRACE=5 s)
 #                                     (tool/plan via --tool/--plan or NEOGO_TOOL/NEOGO_PLAN)
+#   exec [--tool T] [--plan P] -- CMD [ARGS...]   launcher: reap, run CMD as its own session
+#                                     (session scratch as TMPDIR, caches, NEOGO_ART_ID), then stop
+#                                     its tagged processes and reap; exits with CMD's status
 #
 # Registry columns 11-14 (session, agent, harness_pid, harness_start) are empty on rows
 # written before they existed; readers address columns by index, so old rows stay valid.
@@ -923,6 +926,41 @@ _listen_ports() {
   fi
 }
 
+
+# exec [--tool T] [--plan P] -- CMD [ARGS…] — the launcher (Camada 0): reap at entry, run CMD
+# as a session of its own (scratch TMPDIR, caches, NEOGO_ART_ID; this launcher is its harness
+# PID), then stop every process still tagged with it and reap. Prints nothing of its own on
+# stdout; exits with CMD's status. A setup failure warns and runs CMD unmanaged.
+_cmd_exec() {
+  local tool="${NEOGO_TOOL:-sandbox}" plan="${NEOGO_PLAN:-temp}" sid line envs rc=0
+  while (( $# )); do
+    case "$1" in
+      --tool) tool="${2:-}"; shift 2 ;;
+      --plan) plan="${2:-}"; shift 2 ;;
+      --) shift; break ;;
+      *) _die "unknown exec option '$1' (usage: exec [--tool T] [--plan P] -- CMD [ARGS...])" ;;
+    esac
+  done
+  (( $# )) || _die 'exec requires a command after -- (e.g. neogo-artifacts exec -- claude)'
+  export NEOGO_TOOL="$tool" NEOGO_PLAN="$plan"
+  sid="x$$-$(date +%s)"
+  # --json: kept entries go to the log, not to the harness terminal on every start and exit.
+  ( _cmd_reap --json ) > /dev/null || _warn "entry reap failed (exit $?); continuing"
+  if ! line="$(_cmd_scope_begin session-begin 0 --session "$sid" --harness-pid "$$")" \
+    || ! envs="$(_cmd_env --session "$sid")"; then
+    _warn "cannot open a managed session under $_ART_ROOT — running '$1' unmanaged"
+    exec "$@"
+  fi
+  # A handler (not an ignore) is reset in the child: Ctrl-C reaches CMD, and cleanup still runs.
+  trap ':' INT TERM HUP
+  ( eval "$envs"; export TMPDIR="${line#*$'\t'}"; exec "$@" ) || rc=$?
+  trap - INT TERM HUP
+  ( unset NEOGO_ART_ID; _cmd_scope_end session-end 0 --session "$sid" ) > /dev/null \
+    || _warn "session-end $sid failed (exit $?)"
+  ( _cmd_reap --json ) > /dev/null || _warn "exit reap failed (exit $?)"
+  return "$rc"
+}
+
 _cmd_sandbox() {
   local label='' purpose='' owned=0
   tool='sandbox'
@@ -1015,7 +1053,7 @@ _cmd_audit() {
 
 _main() {
   local cmd="${1:-}"
-  [[ -n "$cmd" ]] || { sed -n '2,40p' "$0"; exit 2; }
+  [[ -n "$cmd" ]] || { sed -n '2,/^$/p' "$0"; exit 2; }
   shift
   umask 077
   case "$cmd" in
@@ -1031,6 +1069,7 @@ _main() {
     procs)     _cmd_procs "$@" ;;
     audit)     _cmd_audit "$@" ;;
     sandbox)   _cmd_sandbox "$@" ;;
+    exec)      _cmd_exec "$@" ;;
     session-begin) _cmd_scope_begin session-begin 0 "$@" ;;
     agent-begin)   _cmd_scope_begin agent-begin 1 "$@" ;;
     session-end)   _cmd_scope_end session-end 0 "$@" ;;

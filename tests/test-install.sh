@@ -901,8 +901,8 @@ assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-opencode-repo.before" \
   "opencode install leaves the source tree (outside integrations/) identical"
 changed_paths "$SANDBOX_ROOT/maestro-opencode-home.before" \
   "$SANDBOX_ROOT/maestro-opencode-home.after" > "$SANDBOX_ROOT/maestro-opencode-home.changed"
-foreign=$(grep -vE '^\.config/opencode/' "$SANDBOX_ROOT/maestro-opencode-home.changed" || true)
-assert_eq "" "$foreign" "opencode install writes no file outside ~/.config/opencode"
+foreign=$(grep -vE '^(\.config/opencode/|bin/(neogo-artifacts|opencode|\.neogo-agents-bin)$)' "$SANDBOX_ROOT/maestro-opencode-home.changed" || true)
+assert_eq "" "$foreign" "opencode install writes no file outside ~/.config/opencode (and its $HOME/bin launcher + wrapper)"
 for expected in \
   ".config/opencode/AGENTS.md" \
   ".config/opencode/plugin/neogo-maestro-lookup.mjs" \
@@ -1279,6 +1279,38 @@ for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
   (cd "$fc_project" && printf '%s' "$fc_event" | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
   assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node fails"
 done
+
+# T10: neogo-artifacts and the harness wrapper are copied to $HOME/bin; the launcher runs a
+# session and cleans it; the wrapper finds the real binary past itself; uninstall removes only ours.
+t10_home="$(sandbox t10-bin)"
+mkdir -p "$t10_home/bin" && printf 'mine\n' > "$t10_home/bin/alien"
+t10_before="$(ls -A "$t10_home/bin")"
+run_install "$t10_home" --tool claude-code
+assert_eq "0 1 1" "$RUN_STATUS $(cmp -s "$SCRIPT_DIR/artifacts.sh" "$t10_home/bin/neogo-artifacts" && [[ -x "$t10_home/bin/neogo-artifacts" && ! -L "$t10_home/bin/neogo-artifacts" ]] && echo 1 || echo 0) $([[ -x "$t10_home/bin/claude" && ! -L "$t10_home/bin/claude" ]] && echo 1 || echo 0)" \
+  "T10: install copies neogo-artifacts and the claude wrapper into \$HOME/bin (no symlink)"
+assert_eq "0" "$(grep -rlF "$REPO_ROOT" "$t10_home/bin" | wc -l | tr -d ' ')" "T10: nothing in \$HOME/bin refers to the repository"
+t10_out="$(env -u NEOGO_ART_ID timeout 30 "$t10_home/bin/neogo-artifacts" exec -- bash -c 'sleep 300 & echo "$TMPDIR $!"')"
+t10_pid="${t10_out##* }"; t10_tmp="${t10_out% *}"
+assert_eq "1" "$([[ "$t10_tmp" == "$ART_ROOT"/* && "$t10_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$t10_pid" 2>/dev/null && echo 1 || echo 0)" \
+  "T10: exec runs the command with a TMPDIR under the root, and its background sleep is dead when it returns"
+t10_real="$t10_home/real"; mkdir -p "$t10_real"
+printf '#!/bin/sh\nprintf "%%s|" "$@"; printf "id=%%s\\n" "$NEOGO_ART_ID"\n' > "$t10_real/claude"; chmod +x "$t10_real/claude"
+t10_out="$(env -u NEOGO_ART_ID PATH="$t10_home/bin:$t10_real:$PATH" timeout 30 "$t10_home/bin/claude" 'a b' '' -x)"
+assert_eq "1" "$([[ "$t10_out" == 'a b||-x|id='?* ]] && echo 1 || echo 0)" "T10: the wrapper passes the arguments intact to the real binary, which runs with NEOGO_ART_ID (got '$t10_out')"
+# No real binary: only the wrapper and a second copy of it in PATH (no /usr/bin) — clear error, no loop.
+t10_tools="$t10_home/tools" t10_copy="$t10_home/copy"; mkdir -p "$t10_tools" "$t10_copy"
+for t10_t in bash; do ln -s "$(command -v "$t10_t")" "$t10_tools/$t10_t"; done
+cp "$t10_home/bin/claude" "$t10_copy/claude"
+t10_err="$(timeout 10 env -u NEOGO_ART_ID PATH="$t10_copy:$t10_home/bin:$t10_tools" "$t10_home/bin/claude" 2>&1)"; t10_rc=$?
+assert_eq "127 1" "$t10_rc $([[ "$t10_err" == *'no real claude found in PATH'* ]] && echo 1 || echo 0)" "T10: without the real binary the wrapper fails with a clear message (exit 127, no loop)"
+run_install "$t10_home" --tool claude-code
+assert_eq "0 2" "$RUN_STATUS $(wc -l < "$t10_home/bin/.neogo-agents-bin" | tr -d ' ')" "T10: reinstall is idempotent (exit 0, manifest unchanged)"
+t10_foreign="$(sandbox t10-foreign)"; mkdir -p "$t10_foreign/bin" && printf 'mine\n' > "$t10_foreign/bin/claude"
+run_install "$t10_foreign" --tool claude-code
+assert_eq "3 mine 1" "$RUN_STATUS $(cat "$t10_foreign/bin/claude") $([[ "$RUN_OUT" == *"$t10_foreign/bin/claude already exists and was not installed by NeoGoAgents"* ]] && echo 1 || echo 0)" \
+  "T10: a foreign \$HOME/bin/claude is refused (exit 3), never overwritten"
+run_install "$t10_home" --uninstall-artifacts
+assert_eq "0 $t10_before 1" "$RUN_STATUS $(ls -A "$t10_home/bin") $([[ "$RUN_OUT" == *"removed $t10_home/bin/claude"* ]] && echo 1 || echo 0)" "T10: --uninstall-artifacts removes exactly what the installer put in \$HOME/bin"
 
 # Case: a HOME whose path merely starts with the repo path (".../NeoGoAgents-home")
 # is not a repo reference: the check compares the exact path, not a substring.
