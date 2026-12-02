@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.26** (2026-12-02) · `docs` — integrations/README adapter coverage in English, stating the Codex PreToolUse hook on spawn_agent (since v2.37.5)
 - **v2.37.25** (2026-12-01) · `fix` — installer output in English, dry-run plan included (it was Portuguese)
 - **v2.37.24** (2026-12-01) · `fix` — list kimi in install.sh --help; check-tools.sh fails when a tool has no --help line
 - **v2.37.23** (2026-12-01) · `test` — test-install: the repo-clean check compares git status before and after the install, so an untracked file of the caller's checkout no longer fails it

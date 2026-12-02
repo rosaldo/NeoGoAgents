@@ -160,24 +160,24 @@ Python, when needed, runs through `uvx python`.
 
 ### Adapter coverage (16 ids)
 
-| Modo | IDs | Superfície evidenciada |
+| Mode | IDs | Evidenced surface |
 |---|---|---|
-| `hook-capable` (8) | `claude-code`, `opencode`, `codex`, `hermes`, `openclaw`, `qwen`, `zcode`, `antigravity` | registro evidenciado; pre-tool comprovado apenas em `claude-code`/`opencode`; os demais não têm interceptação de escolha provada; `codex` cobre **apenas `SessionStart`** |
-| `instruction-driven` (8) | `copilot`, `gemini-cli`, `cursor`, `osaurus`, `aider`, `kimi`, `windsurf`, `vibe` | convenção fail-closed por regra, sem enforcement determinístico de runtime comprovado |
+| `hook-capable` (8) | `claude-code`, `opencode`, `codex`, `hermes`, `openclaw`, `qwen`, `zcode`, `antigravity` | registration evidenced; a pre-tool hook that decides the delegation exists in `claude-code` (`PreToolUse` on the `Agent`/`Task` tools), `opencode` (plugin `execute.before` hook on the subagent tool, by `input.agent`) and `codex` (`PreToolUse` on `spawn_agent`, since v2.37.5); the others have no proven interception of the agent choice |
+| `instruction-driven` (8) | `copilot`, `gemini-cli`, `cursor`, `osaurus`, `aider`, `kimi`, `windsurf`, `vibe` | fail-closed convention by rule, with no proven deterministic runtime enforcement |
 
-`hook-capable` **não** significa paridade de enforcement. Os 16 adapters foram
-validados em fixture; esta tabela descreve evidência de registro, não uma
-garantia de interceptação em runtime.
+`hook-capable` does **not** mean enforcement parity. The 16 adapters were
+validated against fixtures; this table describes registration evidence, not a
+guarantee of runtime interception.
 
 ### Known limitations (QA)
 
-- Marcadores em `.yaml` são textuais, **sem validação semântica**; marcadores
-  parciais/duplicados falham fechado antes de qualquer escrita.
-- Matchers reais do Claude e honramento de `deny` em sessão real **não foram
-  observados** (C.4 cobriu stdin/stdout simulado).
-- Existe paridade de núcleo/regra; **paridade de enforcement não foi comprovada**.
-- Incidências históricas de QA (incluindo gravações indevidas já restauradas)
-  ficam registradas no ledger em
+- Markers in `.yaml` are textual, **with no semantic validation**; partial or
+  duplicated markers fail closed before any write.
+- Claude's real matchers and `deny` being honored in a real session **were not
+  observed** (C.4 covered simulated stdin/stdout).
+- Core/rule parity exists; **enforcement parity was not proven**.
+- Historical QA incidents (including wrong writes that were already restored)
+  are recorded in the ledger at
   `project-docs/neogoagents-maestro-discovery-pipeline.md`.
 
 ---
