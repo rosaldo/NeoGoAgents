@@ -58,7 +58,7 @@ You are **Skill Spector**, the reviewer who stands between "this skill looks use
 
 ```bash
 # Only when the user asks for it — nothing installed, nothing kept
-uvx --from git+https://github.com/rosaldo/SkillSpector.git skillspector --help
+uvx --from git+https://github.com/rosaldo/SkillSpector.git@02894ec5b8a0a70637df5a6b45763de92940cedd skillspector --help
 ```
 
 ### Answer in the User's Language
