@@ -571,6 +571,23 @@ run_fixture_install "$home"
 assert_eq 0 "$([[ -e "$sk/fixture-skill/old.md" ]] && echo 1 || echo 0)" "a reinstall leaves no orphan file inside the skill"
 assert_eq 1 "$([[ -f "$sk/user-own/SKILL.md" ]] && echo 1 || echo 0)" "a reinstall never touches other skills"
 
+# A user's own skill that happens to share a slug with ours was not installed by
+# us: the installer refuses it loudly instead of deleting it.
+home="$(sandbox skill-homonym)"
+sk="$home/.claude/skills"
+mkdir -p "$sk/fixture-skill"; printf 'mine\n' > "$sk/fixture-skill/SKILL.md"
+run_fixture_install "$home"
+assert_eq 1 "$([[ "$(cat "$sk/fixture-skill/SKILL.md" 2>/dev/null)" == mine && "$RUN_OUT" == *fixture-skill*"not installed by NeoGoAgents"* ]] && echo 1 || echo 0)" \
+  "a user's skill with the same slug is never deleted; the installer refuses and says why"
+# An unlisted copy identical to ours (an install from before the manifest) is
+# adopted: replaced and listed, so later reinstalls own it.
+home="$(sandbox skill-legacy)"
+sk="$home/.claude/skills"
+mkdir -p "$sk"; cp -R "$FIXTURE_REPO/skills/fixture-skill" "$sk/fixture-skill"
+run_fixture_install "$home"
+assert_eq 1 "$(grep -qxF fixture-skill "$sk/.neogo-agents-skills" 2>/dev/null && echo 1 || echo 0)" \
+  "an unlisted skill identical to ours is adopted into the manifest"
+
 # A skill may name its owning agent (metadata: { agent: <slug> }); a selective
 # install then ships it with that agent instead of an agent named like the skill.
 mkdir -p "$FIXTURE_REPO/skills/owned-skill"

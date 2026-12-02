@@ -1898,6 +1898,21 @@ skill_owner() {
   printf '%s' "${owner:-$(basename "$(dirname "$1")")}"
 }
 
+# Skills this installer put in a skills dir are listed in its manifest, one slug
+# per line. Only a listed skill is ever removed or replaced: a user's own skill
+# that shares a slug with ours is refused, never deleted. A dir with no entry whose
+# content is identical to ours (an install from before the manifest) is adopted:
+# replacing it loses nothing.
+SKILLS_MANIFEST=.neogo-agents-skills
+skill_is_ours() { grep -qxF -- "$2" "$1/$SKILLS_MANIFEST" 2>/dev/null; }
+skill_mark_ours() { skill_is_ours "$1" "$2" || printf '%s\n' "$2" >> "$1/$SKILLS_MANIFEST"; }
+skill_unmark() {
+  local f="$1/$SKILLS_MANIFEST"
+  [[ -f "$f" ]] || return 0
+  grep -vxF -- "$2" "$f" > "$f.tmp" || true
+  mv -f "$f.tmp" "$f"
+}
+
 # A skill is its whole directory (SKILL.md plus scripts/, references/, ...):
 # copied recursively. The previous
 # install of that one skill is removed first so no stale file survives, and a
@@ -1915,6 +1930,11 @@ install_claude_code_skills() {
     [[ -n "$slug" ]] || continue
     # skip the skill when its owning agent was not selected
     slug_allowed "$(skill_owner "$skill/SKILL.md")" || continue
+    if [[ -e "$skills_dest/$slug" || -L "$skills_dest/$slug" ]] \
+      && ! skill_is_ours "$skills_dest" "$slug" && ! diff -rq "$skill" "$skills_dest/$slug" > /dev/null 2>&1; then
+      err "Claude Code: skill /$slug not installed — $skills_dest/$slug already exists and was not installed by NeoGoAgents (not listed in $skills_dest/$SKILLS_MANIFEST). Rename or move it away, then rerun. If it is a NeoGoAgents install from before this check, delete it and rerun."
+      continue
+    fi
     rm -rf "${skills_dest:?}/$slug"
     cp -R "$skill" "$skills_dest/$slug"
     # build junk (bytecode caches, test caches, Finder files) never ships
@@ -1922,9 +1942,11 @@ install_claude_code_skills() {
       -o \( -type f \( -name '*.py[co]' -o -name .DS_Store \) -exec rm -f {} + \)
     if ! install_skill_binary "$skills_dest/$slug"; then
       rm -rf "${skills_dest:?}/$slug"   # never leave a skill without its binary
+      skill_unmark "$skills_dest" "$slug"
       err "Claude Code: skill /$slug not installed (see above)"
       continue
     fi
+    skill_mark_ours "$skills_dest" "$slug"
     ok "Claude Code: skill /$slug -> $skills_dest/$slug"
   done
 }
