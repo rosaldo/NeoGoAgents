@@ -32,6 +32,7 @@
 #   zcode        -- ~/.zcode/agents/           (project: .zcode/agents/)
 #   codex        -- ~/.codex/agents/           (project: .codex/agents/)
 #   osaurus      -- ~/.osaurus/skills/
+#   kimi         -- ~/.config/kimi/agents/
 #   hermes       -- ~/.hermes/plugins/agency-agents-router/ and enable it
 #   vibe         -- ~/.vibe/agents/ + ~/.vibe/prompts/ (same paths under .vibe/ in project)
 #   all          -- Install every tool available in the selected scope (default)

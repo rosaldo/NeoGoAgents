@@ -8,6 +8,7 @@
 #   2. CONVERT_TOOLS in scripts/install.sh    (every converter tool must exist in tools.json)
 #   3. Every tools.json entry has id, label, kebab, format, installKind, dest
 #      (installKind is one of: per-agent | roster | plugin)
+#   4. Every tool has its own line in install.sh --help (the USAGE block)
 #
 # Add a tool: add an entry to tools.json, a convert_<tool> renderer and its
 # CONVERT_TOOLS entry in install.sh, and an install_<tool>, then run this script — it
@@ -75,6 +76,14 @@ while IFS= read -r t; do
     echo "$line" | grep -qE '"installKind":[[:space:]]*"(per-agent|roster|plugin)"' \
       || fail "tool '$t' in $JSON has an invalid installKind (must be per-agent|roster|plugin)"
   fi
+done < <(echo "$canon")
+
+# 4. --help lists every tool: one "#   <id>  -- <destination>" line in the USAGE block.
+usage_block="$(awk '/--- USAGE-START ---/{f=1; next} /--- USAGE-END ---/{f=0} f' scripts/install.sh)"
+while IFS= read -r t; do
+  [[ -n "$t" ]] || continue
+  grep -qE "^#   $t +-- " <<< "$usage_block" \
+    || fail "install.sh --help does not list tool '$t' — add a '#   $t  -- <destination>' line to its Tools section"
 done < <(echo "$canon")
 
 # --- result ----------------------------------------------------------------
