@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.20** (2026-12-01) · `test` — gate = CI: the gate runs the CI-only checks plus the lookup and Maestro checks (now also in CI); test_a3 no longer writes the real index or needs the umbrella dir; test-install pins XDG dirs inside its sandbox; test_t6 copies only tracked files
 - **v2.37.19** (2026-12-01) · `chore` — move the test-* scripts and the convert-outputs manifest to scripts/tests, fold the check-hermes-config-rewrite.sh wrapper into its .py, and update every caller
 - **v2.37.18** (2026-12-01) · `chore` — delete scripts/i18n: an unreferenced upstream zh-CN PowerShell localizer whose name map no longer matches the roster
 - **v2.37.17** (2026-12-01) · `fix` — commit.sh gate fails when a check is missing or not executable instead of skipping it in silence

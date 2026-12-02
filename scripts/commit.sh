@@ -40,8 +40,8 @@ run_check() {
 }
 
 # The gate runs BEFORE the bump: a broken commit never becomes a version, and a
-# version never becomes a tag. It mirrors CI's checks: a stale convert-outputs
-# manifest and a Python-tooling regression must fail locally, not only in CI.
+# version never becomes a tag. Gate = CI: every check a workflow runs runs here
+# too (and the lookup/Maestro checks run in both), so nothing fails only in CI.
 gate() {
   if [[ "${AGENCY_SKIP_GATE:-}" == 1 ]]; then
     echo "warning: gate skipped (AGENCY_SKIP_GATE=1)" >&2
@@ -61,7 +61,22 @@ gate() {
   run_check check-tools.sh
   run_check check-divisions.sh
   run_check check-context.sh --strict-core
+  run_check check-runbooks.sh
+  run_check check-agent-originality.sh
+  run_check check-hermes-plugin.py
+  run_check check-hermes-config-rewrite.py
+  run_check build-maestro-roster.py --check
+  # The lookup drift check reads installed conventions from a HOME: an empty one,
+  # as in CI, so the gate never depends on what this machine has installed.
+  EMPTY_HOME="$(mktemp -d)"
+  trap 'rmdir "$EMPTY_HOME" 2> /dev/null || true' EXIT
+  NEOGO_CHECK_HOME="$EMPTY_HOME" run_check check-agent-lookup.sh
   run_check tests/test-install.sh
+  run_check tests/test-agent-selection.sh
+  run_check tests/test-hermes-plugin.py
+  run_check tests/test_a3_discovery_lookup.py
+  run_check tests/test_convention_installed_bytes.py
+  run_check tests/test_t6_scope_diff.py
   run_check tests/test-artifacts.sh
   run_check tests/test-identity-reference.py
   run_check tests/test-convert-frontmatter.sh

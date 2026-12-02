@@ -56,6 +56,20 @@ def run_gate(repo: Path, scratch: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def copy_checkout(src: Path, dst: Path) -> None:
+    """Copy only the files git tracks: ignored outputs (integrations/*, caches) are
+    not part of the checkout, and without .git the gate would scan them."""
+    listed = subprocess.run(["git", "-C", str(src), "ls-files", "-z"],
+                            capture_output=True, check=True).stdout.split(b"\0")
+    for rel in filter(None, listed):
+        source = src / rel.decode()
+        if not source.exists() and not source.is_symlink():
+            continue  # deleted in the working tree
+        target = dst / rel.decode()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target, follow_symlinks=False)
+
+
 def mutate_once(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     count = text.count(old)
@@ -68,10 +82,7 @@ def main() -> None:
     scratch = Path(tempfile.mkdtemp(prefix="neogo-t6-"))
     try:
         repo = scratch / "repo"
-        shutil.copytree(
-            NG, repo,
-            ignore=shutil.ignore_patterns("__pycache__", ".git", "*.pyc"),
-        )
+        copy_checkout(NG, repo)
         installer = repo / "scripts" / "install.sh"
         original = installer.read_bytes()
 

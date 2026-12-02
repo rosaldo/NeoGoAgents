@@ -1,0 +1,37 @@
+name: Check Maestro Lookup
+
+# The lookup drift gate, the Maestro roster drift check and the lookup/Hermes
+# tests. scripts/commit.sh runs the same checks locally (gate = CI).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check-lookup:
+    name: lookup, roster and Hermes router stay in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Every Python step below runs through uvx; the runner does not ship uv.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Lookup drift gate (empty HOME, as in the local gate)
+        run: |
+          mkdir -p "$RUNNER_TEMP/empty-home"
+          NEOGO_CHECK_HOME="$RUNNER_TEMP/empty-home" ./scripts/check-agent-lookup.sh
+
+      - name: Maestro roster has no drift
+        run: ./scripts/build-maestro-roster.py --check
+
+      - name: Hermes router behavior
+        run: ./scripts/tests/test-hermes-plugin.py
+
+      - name: Lookup tests
+        run: |
+          ./scripts/tests/test_a3_discovery_lookup.py
+          ./scripts/tests/test_convention_installed_bytes.py
+          ./scripts/tests/test_t6_scope_diff.py

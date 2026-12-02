@@ -5,13 +5,13 @@ Scope: validates build-agent-index.py and agent-lookup.py (A.1/A.2) without
 modifying source files, the real index, persona, spec, tasklist, CATALOG.md,
 divisions.json, tools.json, global harness files, or any other repo file.
 
-Run (from NeoGoEcoSystem repo root or anywhere):
-    uvx python NeoGoAgents/scripts/tests/test_a3_discovery_lookup.py
+Run (from the repo root or anywhere; the clone may have any name):
+    uvx python scripts/tests/test_a3_discovery_lookup.py
 
 Stdlib only. No pip install, no background processes, no servers, no network.
-The test runs the generator/CLI in an isolated temp copy of required inputs and
-snapshots/restores the real catalog/agents.index.json in a finally block as a
-safety net (the real index should never be touched).
+The test runs the generator/CLI in an isolated temp copy of required inputs.
+It only READS the real catalog/agents.index.json, to prove the run left it
+byte-identical; it never writes or restores it.
 """
 from __future__ import annotations
 
@@ -24,8 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-NG = REPO_ROOT / "NeoGoAgents"
+NG = Path(__file__).resolve().parents[2]  # repo root: scripts/tests/<this>
 REAL_INDEX = NG / "catalog" / "agents.index.json"
 BUILD = NG / "scripts" / "build-agent-index.py"
 LOOKUP = NG / "scripts" / "agent-lookup.py"
@@ -61,15 +60,6 @@ def snapshot_real_index() -> bytes | None:
     if REAL_INDEX.exists():
         return REAL_INDEX.read_bytes()
     return None
-
-
-def restore_real_index(snapshot: bytes | None) -> None:
-    if snapshot is None:
-        if REAL_INDEX.exists():
-            REAL_INDEX.unlink()
-        return
-    REAL_INDEX.parent.mkdir(parents=True, exist_ok=True)
-    REAL_INDEX.write_bytes(snapshot)
 
 
 def copy_inputs(tmp: Path) -> Path:
@@ -226,11 +216,10 @@ def main() -> int:
             evidence.update(cli_ev)
             results.append("PASS cli_fixtures")
 
-        # Safety: real index must be byte-identical to snapshot after tests.
-        after = snapshot_real_index()
-        if after != snapshot:
-            restore_real_index(snapshot)
-            fail("real index changed during tests; restored from snapshot")
+        # The run works on a temp copy: the real index must be byte-identical.
+        if snapshot_real_index() != snapshot:
+            fail("real catalog/agents.index.json changed during the test — "
+                 "a step wrote outside its temp copy; restore it with git checkout")
         results.append("PASS real_index_unchanged")
 
     except TestFailure as exc:
@@ -245,13 +234,6 @@ def main() -> int:
             print(r)
         print(f"UNEXPECTED:{type(exc).__name__}:{exc}")
         return 1
-    finally:
-        try:
-            after = snapshot_real_index()
-            if after != snapshot:
-                restore_real_index(snapshot)
-        except Exception:
-            pass
 
     print("PASS")
     for r in results:

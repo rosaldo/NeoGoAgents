@@ -40,7 +40,7 @@ done
 while IFS= read -r c; do
   mkdir -p "$(dirname "$T/scripts/$c")"
   printf '#!/bin/sh\nexit 0\n' > "$T/scripts/$c"; chmod +x "$T/scripts/$c"
-done < <(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh")
+done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
 printf 'dist/\n' > "$T/.gitignore"
 printf '# demo\nbinary=demo\nurl=\n' > "$T/skills/demo/release.conf"
 cat > "$T/scripts/build-demo.sh" <<'EOF'

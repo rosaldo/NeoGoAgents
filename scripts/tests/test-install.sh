@@ -46,6 +46,18 @@ artifacts_cleanup() {
 }
 trap artifacts_cleanup EXIT
 
+# Hermetic XDG: uvx and OpenCode write data/state/cache under the XDG dirs, which
+# default to $HOME/... and would land inside a case's sandbox HOME. Pin all four
+# inside the sandbox root (never under a case HOME) so "writes nothing under HOME"
+# holds the same with or without XDG_* in the caller's environment. uv keeps the
+# caller's cache so its packages are not downloaded again for every run.
+UV_CACHE_DIR="${UV_CACHE_DIR:-$(uv cache dir 2>/dev/null || true)}"
+[[ -n "$UV_CACHE_DIR" ]] && export UV_CACHE_DIR || unset UV_CACHE_DIR
+for xdg in DATA STATE CONFIG CACHE; do
+  mkdir -p "$SANDBOX_ROOT/.xdg/$xdg"
+  export "XDG_${xdg}_HOME=$SANDBOX_ROOT/.xdg/$xdg"
+done
+
 pass() { printf '  ok   %s\n' "$1"; passed=$((passed + 1)); }
 fail() {
   printf '  FAIL %s\n' "$1"

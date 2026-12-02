@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import tempfile
 import types
 import unittest
 from enum import Enum
@@ -13,7 +14,18 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "integrations" / "hermes" / "agency-agents-router" / "__init__.py"
+BUILDER = ROOT / "scripts" / "build-hermes-plugin.py"
+PLUGIN: Path  # set by build_plugin(): the plugin is generated, never read from the tree
+
+
+def build_plugin(out: Path) -> Path:
+    """Generate the plugin from the current sources into <out> (a clean clone has none)."""
+    spec = importlib.util.spec_from_file_location("hermes_builder_under_test", BUILDER)
+    assert spec and spec.loader
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    builder.build(ROOT, out)
+    return out / builder.PLUGIN_NAME / "__init__.py"
 
 
 class State(str, Enum):
@@ -167,4 +179,6 @@ class DelegateBehaviorTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    with tempfile.TemporaryDirectory(prefix="hermes-plugin-test-") as tmp:
+        PLUGIN = build_plugin(Path(tmp) / "hermes")
+        unittest.main()

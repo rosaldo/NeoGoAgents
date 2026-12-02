@@ -43,10 +43,10 @@ stub_checks() {
   while IFS= read -r c; do
     mkdir -p "$(dirname "$1/scripts/$c")"
     printf '#!/bin/sh\nexit 0\n' > "$1/scripts/$c"; chmod +x "$1/scripts/$c"
-  done < <(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh")
+  done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
 }
 stub_checks "$T"
-first_check="$(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh" | head -1)"
+first_check="$(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh" | head -1)"
 git -C "$T" add scripts 2>/dev/null
 
 # commit_as <author> <subject> — one commit touching its own file.
