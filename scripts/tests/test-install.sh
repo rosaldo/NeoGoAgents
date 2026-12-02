@@ -493,26 +493,18 @@ run_install "$home" --tool definitely-not-a-tool
   || fail "unknown --tool exits non-zero" "exited 0"
 
 # ---------------------------------------------------------------------------
-# 6. --link and idempotency
+# 6. --link is refused (an installation never points into the repo); idempotency
 # ---------------------------------------------------------------------------
 echo ""
-echo "link + repeat runs"
+echo "link refused + repeat runs"
 
 home="$(sandbox link)"
 dest="$home/dest"
 run_install "$home" --tool claude-code --link --division engineering --path "$dest"
-links=$(find "$dest" -maxdepth 1 -type l | wc -l | tr -d ' ')
-assert_eq "$ENG_AGENTS" "$links" "--link creates symlinks, not copies"
-
-# A combined snapshot is unavoidable for a split agent (one .md cannot point
-# at two sources), but an agent without a .reference.md must stay a live link
-# to its source — that is the whole promise of --link.
-unsplit="engineering-ai-data-remediation-engineer"
-[[ -f "$REPO_ROOT/engineering/$unsplit.reference.md" ]] \
-  && fail "canary agent is split; pick another unsplit agent" \
-  || assert_eq "$REPO_ROOT/engineering/$unsplit.md" \
-     "$(readlink "$dest/$unsplit.md")" \
-     "--link keeps unsplit agents live-linked to their source"
+assert_eq 2 "$RUN_STATUS" "--link is refused with exit 2"
+assert_eq 1 "$(grep -q -- '--link was removed' <<< "$RUN_OUT" && echo 1 || echo 0)" \
+  "--link refusal says why and what to run instead"
+assert_eq 0 "$(find "$home" -mindepth 1 | wc -l | tr -d ' ')" "--link refusal writes nothing"
 
 home="$(sandbox idempotent)"
 dest="$home/dest"
@@ -578,11 +570,6 @@ printf 'stale\n' > "$sk/fixture-skill/old.md"
 run_fixture_install "$home"
 assert_eq 0 "$([[ -e "$sk/fixture-skill/old.md" ]] && echo 1 || echo 0)" "a reinstall leaves no orphan file inside the skill"
 assert_eq 1 "$([[ -f "$sk/user-own/SKILL.md" ]] && echo 1 || echo 0)" "a reinstall never touches other skills"
-
-run_fixture_install "$home" --link
-assert_eq 1 "$([[ -L "$sk/fixture-skill" ]] && echo 1 || echo 0)" "--link symlinks the skill directory"
-assert_eq 1 "$([[ -x "$sk/fixture-skill/scripts/x" && -f "$sk/fixture-skill/references/y.md" ]] && echo 1 || echo 0)" \
-  "--link exposes the whole skill tree"
 
 # A skill may name its owning agent (metadata: { agent: <slug> }); a selective
 # install then ships it with that agent instead of an agent named like the skill.

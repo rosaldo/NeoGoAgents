@@ -97,5 +97,5 @@ integrations/vibe/prompts/
 integrations/zcode/agents/
 graphify-out/
 
-# Prebuilt skill binaries land in bin/ (written into the repo under --link)
+# Prebuilt skill binaries land in bin/ and never go into git
 skills/*/bin/

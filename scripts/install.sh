@@ -44,8 +44,6 @@
 #                         ok (format and example: README.md, "Pick agents from a file")
 #
 # Mode:
-#   --link                Symlink instead of copy (updates propagate for unsplit
-#                         agents; split agents need a re-run after edits)
 #   --path <dir>          Override the destination (wins over scope defaults and
 #                         every per-tool env var; single shared destination)
 #
@@ -498,7 +496,6 @@ selected_agent_count_all() {
 # worker_flags — re-emit the active selection/mode flags for parallel workers.
 worker_flags() {
   local out=" --scope $SCOPE" d a
-  $USE_LINK && out="$out --link"
   [[ -n "$OVERRIDE_PATH" ]] && out="$out --path $OVERRIDE_PATH"
   for d in ${FILTER_DIVISIONS[@]+"${FILTER_DIVISIONS[@]}"}; do out="$out --division $d"; done
   for a in ${FILTER_AGENTS[@]+"${FILTER_AGENTS[@]}"}; do out="$out --agent $a"; done
@@ -515,14 +512,14 @@ validate_division() {
 }
 
 # ---------------------------------------------------------------------------
-# Install mechanics (copy vs symlink, path override, capacity guard)
+# Install mechanics (copy, path override, capacity guard). Everything is a copy:
+# an installation never points back into this repository (no --link mode).
 # ---------------------------------------------------------------------------
-USE_LINK=false        # --link
 OVERRIDE_PATH=""      # --path (single-destination override)
 
-# install_file <src> <dest> — copy, or symlink when --link is set.
+# install_file <src> <dest> — copy one file.
 install_file() {
-  if $USE_LINK; then ln -sf "$1" "$2"; else cp "$1" "$2"; fi
+  cp "$1" "$2"
 }
 
 # install_agent_md <src> <dest> — install one agent as a single self-contained
@@ -534,27 +531,13 @@ install_file() {
 install_agent_md() {
   local src="$1" dest="$2"
   # src ends in ".md"; the split reference is its sibling <stem>.reference.md.
-  local reference="${src%.md}.reference.md"
-  if $USE_LINK && [[ ! -f "$reference" ]]; then
-    # Nothing to inline: keep the original --link contract, edits propagate.
-    ln -sf "$src" "$dest"
-    return
-  fi
   # Preserve the frontmatter verbatim (name/description/color/emoji/vibe),
   # then append the body + reference produced by get_body. Do not regenerate
   # the frontmatter: quoting rules and values are owned by the source file.
   awk 'NR==1 && $0=="---"{fm=1; print; next} fm==1{print} fm==1 && $0=="---"{exit}' "$src" > "$dest.tmp"
   printf '\n' >> "$dest.tmp"
   get_body "$src" >> "$dest.tmp"
-  if $USE_LINK; then
-    # One .md cannot live-link two source files. A split agent therefore gets
-    # a combined snapshot; re-run install.sh after editing either source.
-    local cache="$dest.combined"
-    mv "$dest.tmp" "$cache"
-    ln -sf "$cache" "$dest"
-  else
-    mv "$dest.tmp" "$dest"
-  fi
+  mv "$dest.tmp" "$dest"
 }
 
 # resolve_dest <tool> <default> — --path > $ENV_VAR > default.
@@ -1743,27 +1726,22 @@ screen_review() {
   for (( i=0; i<${#TOOL_SEL[@]}; i++ )); do [[ "${TOOL_SEL[$i]}" == 1 ]] && tools+=("$(tool_simple_name "${ALL_TOOLS[$i]}")"); done
   for (( i=0; i<${#TEAM_SEL[@]}; i++ )); do [[ "${TEAM_SEL[$i]}" == 1 ]] && teams+=("${ALL_DIVISIONS[$i]}"); done
   agents=0; for (( i=0; i<${#TEAM_SEL[@]}; i++ )); do [[ "${TEAM_SEL[$i]}" == 1 ]] && agents=$(( agents + ${TEAM_COUNTS[$i]} )); done
-  local cur=0   # 0=Install 1=mode toggle
+  local cur=0   # 0=Install (the only action on this screen)
   while true; do
     local buf="" m
     # pager
     buf+="  ${C_BOLD}${C_CYAN}${BX_TL}${BX_H}${BX_H} The Agency · Installer  —  3/3 · Review $(repeat "$BX_H" 28)${BX_TR}${C_RESET}"$'\n'
     # description
     buf+="  ${C_DIM}Confirm your selection, then install.${C_RESET}"$'\n\n'
-    # content: the selections + the mode toggle
+    # content: the selections
     buf+="   ${C_BOLD}Tools${C_RESET} ${C_DIM}(${#tools[@]})${C_RESET}"$'\n'
     buf+="$(grid_2col 16 ${tools[@]+"${tools[@]}"})"$'\n'
     buf+="   ${C_BOLD}Teams${C_RESET} ${C_DIM}(${#teams[@]})${C_RESET}"$'\n'
     buf+="$(grid_2col 20 ${teams[@]+"${teams[@]}"})"$'\n\n'
-    $USE_LINK && m="symlink" || m="copy"
-    if (( cur==1 )); then buf+="   ${C_CYAN}${GLYPH_CUR}${C_RESET} Mode: ${C_BOLD}${m}${C_RESET}  ${C_DIM}(space toggles copy/symlink)${C_RESET}"$'\n'
-    else buf+="     Mode: ${m}  ${C_DIM}(space toggles copy/symlink)${C_RESET}"$'\n'; fi
-    buf+=$'\n'
     # summary
     buf+="  ${C_BOLD}Installing ${agents} agents · ${#teams[@]} teams · ${#tools[@]} tools${C_RESET}"$'\n'
     # navigation (Install is the action cursor target)
-    if (( cur==0 )); then buf+="  ${C_CYAN}${GLYPH_CUR}${C_RESET} ${C_BOLD}${C_GREEN}Install${C_RESET}   ${C_DIM}↑/↓ move · enter install · ← back · q quit${C_RESET}"$'\n'
-    else buf+="    ${C_GREEN}Install${C_RESET}   ${C_DIM}↑/↓ move · space toggle mode · ← back · q quit${C_RESET}"$'\n'; fi
+    buf+="  ${C_CYAN}${GLYPH_CUR}${C_RESET} ${C_BOLD}${C_GREEN}Install${C_RESET}   ${C_DIM}enter install · ← back · q quit${C_RESET}"$'\n'
     # warnings
     local cap; cap="$(tool_cap opencode)"
     if printf '%s\n' "${tools[@]}" | grep -qx "OpenCode" && [[ "$cap" -gt 0 && "$agents" -gt "$cap" ]]; then
@@ -1772,8 +1750,6 @@ screen_review() {
     draw_frame "$buf"
     local key; key="$(read_key)"
     case "$key" in
-      UP|DOWN|k|j|TAB) cur=$(( 1 - cur )) ;;
-      SPACE) (( cur==1 )) && { $USE_LINK && USE_LINK=false || USE_LINK=true; } ;;
       ENTER) if (( cur==0 )); then REVIEW_RESULT=install; return; fi ;;
       LEFT)  REVIEW_RESULT=back; return ;;
       q|Q|EOF) REVIEW_RESULT=quit; return ;;
@@ -1782,7 +1758,7 @@ screen_review() {
 }
 
 # interactive_wizard — drive the three screens; commit to SELECTED_TOOLS /
-# FILTER_DIVISIONS / USE_LINK. Returns 1 if no TTY (caller falls back).
+# FILTER_DIVISIONS. Returns 1 if no TTY (caller falls back).
 interactive_wizard() {
   init_ansi
   TEAM_COUNTS=(); local i
@@ -1922,7 +1898,7 @@ skill_owner() {
 }
 
 # A skill is its whole directory (SKILL.md plus scripts/, references/, ...):
-# copied recursively, or symlinked as one directory under --link. The previous
+# copied recursively. The previous
 # install of that one skill is removed first so no stale file survives, and a
 # copy drops build junk (__pycache__, .pyc, .pytest_cache, .DS_Store).
 install_claude_code_skills() {
@@ -1939,14 +1915,10 @@ install_claude_code_skills() {
     # skip the skill when its owning agent was not selected
     slug_allowed "$(skill_owner "$skill/SKILL.md")" || continue
     rm -rf "${skills_dest:?}/$slug"
-    if $USE_LINK; then
-      ln -s "$skill" "$skills_dest/$slug"
-    else
-      cp -R "$skill" "$skills_dest/$slug"
-      # build junk (bytecode caches, test caches, Finder files) never ships
-      find "$skills_dest/$slug" \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} + \) \
-        -o \( -type f \( -name '*.py[co]' -o -name .DS_Store \) -exec rm -f {} + \)
-    fi
+    cp -R "$skill" "$skills_dest/$slug"
+    # build junk (bytecode caches, test caches, Finder files) never ships
+    find "$skills_dest/$slug" \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} + \) \
+      -o \( -type f \( -name '*.py[co]' -o -name .DS_Store \) -exec rm -f {} + \)
     if ! install_skill_binary "$skills_dest/$slug"; then
       rm -rf "${skills_dest:?}/$slug"   # never leave a skill without its binary
       err "Claude Code: skill /$slug not installed (see above)"
@@ -2500,11 +2472,7 @@ install_hermes() {
     return 1
   fi
   rm -rf "$dest"
-  if $USE_LINK; then
-    ln -s "$src" "$dest"
-  else
-    cp -R "$src" "$dest"
-  fi
+  cp -R "$src" "$dest"
   ensure_hermes_plugin_enabled || warn "Hermes: plugin installed but config.yaml was not updated."
   local count
   count="$(uvx python - "$src/data/agents.json" <<'PY'
@@ -3367,7 +3335,10 @@ main() {
         done
         interactive_mode="no"; shift 2 ;;
       --agents-file)     AGENTS_FILE="${2:?'--agents-file requires a value'}"; interactive_mode="no"; shift 2 ;;
-      --link)            USE_LINK=true; shift ;;
+      --link)
+        err "--link was removed: an installation is a self-contained copy and never points back into the repository."
+        err "Run the same command without --link; re-run the installer after you edit the agents."
+        exit 2 ;;
       --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2 ;;
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
@@ -3517,7 +3488,7 @@ main() {
     else
       printf "  Teams:   all (%s)\n" "${#ALL_DIVISIONS[@]}"
     fi
-    printf "  Agents:  %s   Mode: %s\n" "$agents" "$($USE_LINK && echo symlink || echo copy)"
+    printf "  Agents:  %s   Mode: copy\n" "$agents"
     printf "  Plan (destinations from tools.json, --path/env applied):\n"
     local _t _cap
     for _t in "${SELECTED_TOOLS[@]}"; do
@@ -3551,7 +3522,6 @@ main() {
     [[ ${#FILTER_DIVISIONS[@]} -gt 0 ]] && printf "  Teams:      %s\n" "${FILTER_DIVISIONS[*]}"
     printf "  Agents:     %s of %s\n" "$(selected_agent_count)" "$(selected_agent_count_all)"
   fi
-  $USE_LINK && printf "  Mode:       ${C_CYAN}symlink${C_RESET} (--link)\n"
   if $use_parallel; then
     ok "Installing $n_selected tools in parallel (output buffered per tool)."
   fi
