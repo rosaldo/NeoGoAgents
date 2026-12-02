@@ -40,7 +40,8 @@
 #   --tool <a,b>          Only these tools (out-of-scope tools are warned and skipped)
 #   --division <a,b>      Only these teams/divisions (comma-separated)
 #   --agent <slug,slug>   Only these specific agents
-#   --agents-file <path>  Agents listed in a file (one slug/name per line, # comments ok)
+#   --agents-file <path>  Agents listed in a file, one slug/name per line, # comments
+#                         ok (format and example: README.md, "Pick agents from a file")
 #
 # Mode:
 #   --link                Symlink instead of copy (updates propagate for unsplit
