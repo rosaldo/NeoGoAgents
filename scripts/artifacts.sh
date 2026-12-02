@@ -11,7 +11,7 @@
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/scratch/
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/sandbox/
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/evidence/
-#   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/worktree/   (git worktree add <path> into a begun entry)
+#   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/worktree/   (the entry IS the worktree: git worktree add <entry path>)
 #
 # NEOGO_TOOL (opencode|claude-code|…) and NEOGO_PLAN (<identifier>) are
 # mandatory: they select the exact directory tree used by the caller.
@@ -31,7 +31,8 @@
 #                                     dead-harness ones that have no live owner (harness PID
 #                                     and start time, or tagged process); a worktree entry goes
 #                                     by `git worktree remove` only when clean, else it is kept
-#                                     and reported
+#                                     and reported; an entry of any kind holding a .git below
+#                                     its top (nested worktree or clone) is never removed
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
@@ -669,8 +670,42 @@ _cmd_status() {
   _rows
 }
 
+# _reap_git_guard PATH KIND — 0 when reap may rm -rf PATH; 1 with _KEEP_WHY/_KEEP_HINT when it must stay.
+# Any .git below the top (a nested worktree or clone) keeps the entry, of any kind; a .git at the top
+# keeps it unless KIND is worktree and `git worktree remove` (never --force) succeeds. No symlink is followed.
+_reap_git_guard() {
+  local path="$1" kind="$2" inner out
+  _KEEP_WHY=''; _KEEP_HINT=''
+  # A .git directory at the top is a full clone: kept below either way, so its objects are not scanned.
+  if [[ -d "$path" && ! -L "$path" && ! ( -d "$path/.git" && ! -L "$path/.git" ) ]]; then
+    if ! inner="$(find "$path" -mindepth 2 -name .git -print -quit 2>/dev/null)"; then
+      _KEEP_WHY="cannot scan $path for a nested .git"; _KEEP_HINT='make it readable, then reap again'; return 1
+    fi
+    if [[ -n "$inner" ]]; then
+      _KEEP_WHY="holds a git repository or worktree at $inner"
+      _KEEP_HINT='remove it with git (git worktree remove, or push and delete the clone), then reap again'; return 1
+    fi
+  fi
+  [[ -e "$path/.git" || -L "$path/.git" ]] || return 0
+  if [[ "$kind" != worktree ]]; then
+    _KEEP_WHY="is a git checkout (.git at its top) in a $kind entry"
+    _KEEP_HINT='save or remove the repository yourself, then reap again'; return 1
+  fi
+  if ! command -v git > /dev/null 2>&1; then
+    _KEEP_WHY='git not found'; _KEEP_HINT='install git, then reap again'; return 1
+  fi
+  out="$(LC_ALL=C git -C "$path" worktree remove "$path" 2>&1)" && return 0
+  _KEEP_WHY="${out:-git worktree remove failed}"
+  case "$out" in
+    *'modified or untracked'*) _KEEP_HINT='commit or discard its changes, then reap again' ;;
+    *locked*) _KEEP_HINT="run git worktree unlock $path once nothing uses it, then reap again" ;;
+    *) _KEEP_HINT='it is not a linked worktree this entry can remove: inspect it and remove it by hand' ;;
+  esac
+  return 1
+}
+
 _cmd_reap() {
-  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason
+  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason kind
   _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
@@ -722,15 +757,13 @@ _cmd_reap() {
       _log_event "reap-skip-protected id=$id until=$expiry"
       continue
     fi
-    if [[ "$(_row_field "$row" 2)" == worktree && -e "$path/.git" ]]; then
-      # git refuses a worktree with modified or untracked files: keep it and report why.
-      if ! reason="$(command -v git > /dev/null 2>&1 && LC_ALL=C git -C "$path" worktree remove "$path" 2>&1)"; then
-        reason="${reason:-git not found}"; reason="$(printf '%s' "$reason" | tr '\t\r\n' '   ')"
-        _log_event "reap-skip-worktree id=$id path=$path reason=$reason"
-        (( json )) || _warn "kept worktree $id at $path: $reason — commit or discard its changes, then reap again"
-        kept="$kept$id"$'\t'"$path"$'\t'"$reason"$'\n'
-        continue
-      fi
+    kind="$(_row_field "$row" 2)"
+    if ! _reap_git_guard "$path" "$kind"; then
+      reason="$(printf '%s' "$_KEEP_WHY" | tr '\t\r\n' '   ')"
+      _log_event "reap-skip-git id=$id kind=$kind path=$path reason=$reason"
+      (( json )) || _warn "kept $kind $id at $path: $reason — $_KEEP_HINT"
+      kept="$kept$id"$'\t'"$path"$'\t'"$reason"$'\n'
+      continue
     fi
     rm -rf -- "$path" || _die "cannot remove $path"
     _reg_drop "$id"

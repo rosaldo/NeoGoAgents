@@ -390,6 +390,21 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]] && command -v uvx > /dev/nul
   out="$("$A" procs --id "$ps8" 2>&1)"
   assert "procs lists the LISTEN port of a tagged uvx http.server (port ${port:-none})" "$([[ -n "$port" ]] && listening "$port" \
     && printf '%s\n' "$out" | awk -F '\t' -v p="$port" '{ n = split($4, a, ","); for (i = 1; i <= n; i++) if (a[i] == p) f = 1 } END { exit !f }' && echo 1 || echo 0)"
+  # Same listing with no ss on PATH (lsof path), then with neither (warning, no ports, exit 0).
+  nobin="$srv/bin"; mkdir -p "$nobin"; IFS=: read -ra pdirs <<< "$PATH"
+  for d in "${pdirs[@]}"; do [[ -d "$d" ]] && ln -s "$d"/* "$nobin"/ 2>/dev/null; done
+  rm -f "$nobin/ss"
+  if [[ -e "$nobin/lsof" ]]; then
+    out="$(PATH="$nobin" "$A" procs --id "$ps8" 2>&1)"
+    assert "procs lists the LISTEN port through lsof when ss is missing (port ${port:-none})" "$([[ -n "$port" ]] \
+      && printf '%s\n' "$out" | awk -F '\t' -v p="$port" '{ n = split($4, a, ","); for (i = 1; i <= n; i++) if (a[i] == p) f = 1 } END { exit !f }' && echo 1 || echo 0)"
+  else
+    printf '  skip procs lsof case (lsof not installed)\n'
+  fi
+  rm -f "$nobin/lsof"
+  out="$(PATH="$nobin" "$A" procs --id "$ps8" 2> "$srv/err")"; rc=$?
+  assert 'procs without ss and lsof: exit 0, warns, still lists the process without ports' "$([[ $rc -eq 0 && -n "$out" ]] \
+    && grep -q 'cannot list LISTEN ports' "$srv/err" && ! printf '%s\n' "$out" | awk -F '\t' '$4 != "" { f = 1 } END { exit !f }' && echo 1 || echo 0)"
   NEOGO_ART_ID="$ps8" "$A" agent-end --session "$ps8" --agent web > /dev/null 2>&1
   assert 'agent-end stops the tagged server: port closed, procs empty' "$([[ -n "$port" ]] && ! listening "$port" && [[ -z "$("$A" procs --id "$ps8" 2>&1)" ]] && echo 1 || echo 0)"
   kill_procs
@@ -414,7 +429,7 @@ if command -v git > /dev/null 2>&1; then
   out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap 2>&1)"; rc=$?
   assert 'reap removes a clean worktree (gone from disk and from git worktree list)' "$([[ $rc -eq 0 && -n "$c_path" && ! -e "$c_path" ]] \
     && ! git -C "$WT/repo" worktree list --porcelain | grep -qF "$c_id" && echo 1 || echo 0)"
-  assert 'reap keeps a dirty worktree, reports it and keeps its registry row' "$([[ -f "$d_path/untracked.txt" && "$out" == *"kept worktree $d_id"* ]] \
+  assert 'reap keeps a dirty worktree, reports it and keeps its registry row' "$([[ -f "$d_path/untracked.txt" && "$out" == *"kept worktree $d_id"*'commit or discard'* ]] \
     && NEOGO_ARTIFACT_ROOT="$WR" "$A" status | awk -F '\t' -v i="$d_id" '$1 == i { f = 1 } END { exit !f }' && echo 1 || echo 0)"
   if command -v node > /dev/null 2>&1; then
     out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap --json 2>/dev/null)"
@@ -426,6 +441,37 @@ if command -v git > /dev/null 2>&1; then
   rm -rf -- "$WT"
 else
   printf '  skip T9 worktree cases (needs git)\n'
+fi
+
+# T9: reap never rm -rf's an entry that holds a .git below its top, of any kind; each kept reason carries its own hint.
+if command -v git > /dev/null 2>&1; then
+  WT="$(tmp_dir)"; WR="$WT/root"; gitq() { git -c user.name=t -c user.email=t@t "$@"; }
+  begin_in() { NEOGO_ARTIFACT_ROOT="$WR" "$A" begin --kind "$1" --owner wt --purpose "$2" --ttl 3600 2>&1; }
+  gitq init -q "$WT/repo" && gitq -C "$WT/repo" commit -q --allow-empty -m init
+  l="$(begin_in worktree nested)"; n_id="${l%%$'\t'*}"; n_path="${l#*$'\t'}"
+  l="$(begin_in scratch clone)"; c_id="${l%%$'\t'*}"; c_path="${l#*$'\t'}"
+  l="$(begin_in worktree locked)"; k_id="${l%%$'\t'*}"; k_path="${l#*$'\t'}"
+  l="$(begin_in scratch link)"; s_id="${l%%$'\t'*}"; s_path="${l#*$'\t'}"
+  gitq -C "$WT/repo" worktree add -q "$n_path/sub" -b wt-nested 2>/dev/null && echo x > "$n_path/sub/uncommitted.txt"
+  gitq clone -q "$WT/repo" "$c_path/deep/clone" 2>/dev/null && echo y > "$c_path/deep/clone/wip.txt"
+  gitq -C "$WT/repo" worktree add -q "$k_path" -b wt-locked 2>/dev/null && git -C "$WT/repo" worktree lock "$k_path"
+  ln -s "$WT/repo" "$s_path/link"
+  for i in "$n_id" "$c_id" "$k_id" "$s_id"; do NEOGO_ARTIFACT_ROOT="$WR" "$A" end "$i" > /dev/null 2>&1; done
+  out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap 2>&1)"
+  line_of() { printf '%s\n' "$out" | grep -F "$1" | head -n 1; }
+  assert 'reap keeps a worktree entry whose worktree sits in a subfolder (uncommitted work survives)' \
+    "$([[ -f "$n_path/sub/uncommitted.txt" && "$(line_of "$n_id")" == *"kept worktree $n_id"*'.git'* ]] && echo 1 || echo 0)"
+  assert 'reap keeps an entry of any kind holding a cloned repo below its top' \
+    "$([[ -f "$c_path/deep/clone/wip.txt" && "$(line_of "$c_id")" == *"kept scratch $c_id"* ]] && echo 1 || echo 0)"
+  assert 'reap follows no symlink: an entry linking to a repo goes, the repo stays' \
+    "$([[ ! -e "$s_path" && -d "$WT/repo/.git" ]] && echo 1 || echo 0)"
+  assert 'a locked worktree is kept with an unlock hint, not "commit or discard"' \
+    "$([[ "$(line_of "$k_id")" == *unlock* && "$(line_of "$k_id")" != *'commit or discard'* && "$(line_of "$n_id")" != *'commit or discard'* ]] && echo 1 || echo 0)"
+  git -C "$WT/repo" worktree unlock "$k_path" 2>/dev/null
+  for i in "$k_path" "$n_path/sub"; do git -C "$WT/repo" worktree remove --force "$i" 2>/dev/null; done
+  rm -rf -- "$WT"
+else
+  printf '  skip T9 nested .git cases (needs git)\n'
 fi
 
 # T7: --json on status/procs/reap (hostile values escaped), exit codes 3 (fail closed) and 4 (lock)
