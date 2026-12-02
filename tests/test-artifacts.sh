@@ -469,6 +469,17 @@ if command -v git > /dev/null 2>&1; then
     "$([[ "$(line_of "$k_id")" == *unlock* && "$(line_of "$k_id")" != *'commit or discard'* && "$(line_of "$n_id")" != *'commit or discard'* ]] && echo 1 || echo 0)"
   git -C "$WT/repo" worktree unlock "$k_path" 2>/dev/null
   for i in "$k_path" "$n_path/sub"; do git -C "$WT/repo" worktree remove --force "$i" 2>/dev/null; done
+  # C1: a bare repository has no .git (HEAD + objects/ + refs/): kept below the top and at the top.
+  l="$(begin_in scratch bare)"; b_id="${l%%$'\t'*}"; b_path="${l#*$'\t'}"
+  l="$(begin_in sandbox baretop)"; t_id="${l%%$'\t'*}"; t_path="${l#*$'\t'}"
+  gitq clone -q --bare "$WT/repo" "$b_path/deep/remote.git" 2>/dev/null
+  gitq init -q --bare "$t_path" 2>/dev/null
+  for i in "$b_id" "$t_id"; do NEOGO_ARTIFACT_ROOT="$WR" "$A" end "$i" > /dev/null 2>&1; done
+  out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap 2>&1)"
+  assert 'reap keeps an entry holding a bare repository below its top, with its own hint' \
+    "$([[ -f "$b_path/deep/remote.git/HEAD" && "$(line_of "$b_id")" == *"kept scratch $b_id"*'bare git repository'*push* ]] && echo 1 || echo 0)"
+  assert 'reap keeps an entry that is itself a bare repository' \
+    "$([[ -f "$t_path/HEAD" && "$(line_of "$t_id")" == *"kept sandbox $t_id"*'bare git repository'* ]] && echo 1 || echo 0)"
   rm -rf -- "$WT"
 else
   printf '  skip T9 nested .git cases (needs git)\n'

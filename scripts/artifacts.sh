@@ -32,7 +32,11 @@
 #                                     and start time, or tagged process); a worktree entry goes
 #                                     by `git worktree remove` only when clean, else it is kept
 #                                     and reported; an entry of any kind holding a .git below
-#                                     its top (nested worktree or clone) is never removed
+#                                     its top (nested worktree or clone) or a bare repository
+#                                     (HEAD beside objects/ and refs/, at any depth) is never removed.
+#                                     Known limit: a work tree whose git dir lives outside the
+#                                     entry (core.worktree, --work-tree, GIT_WORK_TREE) has no
+#                                     marker inside it and is removed; its commits stay in that git dir
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
@@ -674,16 +678,28 @@ _cmd_status() {
 # Any .git below the top (a nested worktree or clone) keeps the entry, of any kind; a .git at the top
 # keeps it unless KIND is worktree and `git worktree remove` (never --force) succeeds. No symlink is followed.
 _reap_git_guard() {
-  local path="$1" kind="$2" inner out
+  local path="$1" kind="$2" found f bare=''
   _KEEP_WHY=''; _KEEP_HINT=''
   # A .git directory at the top is a full clone: kept below either way, so its objects are not scanned.
   if [[ -d "$path" && ! -L "$path" && ! ( -d "$path/.git" && ! -L "$path/.git" ) ]]; then
-    if ! inner="$(find "$path" -mindepth 2 -name .git -print -quit 2>/dev/null)"; then
+    # One walk finds both a nested .git and a bare repository (HEAD file beside objects/ and refs/).
+    if ! found="$(find "$path" -mindepth 1 \( -name .git -o \( -name HEAD -type f \) \) -print 2>/dev/null)"; then
       _KEEP_WHY="cannot scan $path for a nested .git"; _KEEP_HINT='make it readable, then reap again'; return 1
     fi
-    if [[ -n "$inner" ]]; then
-      _KEEP_WHY="holds a git repository or worktree at $inner"
-      _KEEP_HINT='remove it with git (git worktree remove, or push and delete the clone), then reap again'; return 1
+    while IFS= read -r f; do
+      case "$f" in
+        "$path/.git") ;;
+        */.git)
+          _KEEP_WHY="holds a git repository or worktree at $f"
+          _KEEP_HINT='remove it with git (git worktree remove, or push and delete the clone), then reap again'; return 1 ;;
+        */HEAD)
+          f="${f%/HEAD}"
+          [[ -n "$bare" || ! -d "$f/objects" || -L "$f/objects" || ! -d "$f/refs" || -L "$f/refs" ]] || bare="$f" ;;
+      esac
+    done <<< "$found"
+    if [[ -n "$bare" ]]; then
+      _KEEP_WHY="holds a bare git repository at $bare"
+      _KEEP_HINT='push its commits where they belong (or delete it yourself), then reap again'; return 1
     fi
   fi
   [[ -e "$path/.git" || -L "$path/.git" ]] || return 0
