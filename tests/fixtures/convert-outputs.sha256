@@ -1,5 +1,5 @@
 # convert-outputs manifest v2 — one line per agent (its output across every tool), one per tool
-# (non-agent files), one per contract. Platform-neutral hashes. Regenerate: scripts/tests/test-convert-outputs.sh --update
+# (non-agent files), one per contract. Platform-neutral hashes. Regenerate: tests/test-convert-outputs.sh --update
 agent	3d-scene-developer	ebe22f6dc0f9373e531d08f5e0df638a540e234d4f644b217c629a8c965b6b2f
 agent	accessibility-auditor	43b0ea55233d34606bf30fcc4af4e474814d534174ee76d0092f6d3deeff68c5
 agent	account-strategist	0f90d156e4e32dc84511bfc67db5592a919668bbf21217676665b0d3f5a82060

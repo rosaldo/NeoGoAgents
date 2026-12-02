@@ -19,7 +19,7 @@
 #                description carries no leaked quote character
 #
 # Layer B — drift (needs the committed manifest):
-#   scripts/tests/fixtures/convert-outputs.sha256 (v2) holds
+#   tests/fixtures/convert-outputs.sha256 (v2) holds
 #     agent  <slug>  <hash>   one line per roster agent: that agent's generated output
 #                             across every tool (its files, its section of the
 #                             accumulated aider/windsurf files, its hermes JSON entry)
@@ -37,10 +37,10 @@
 #   should always ship with --update so the tool line moves in the same commit.
 #
 # Usage:
-#   ./scripts/tests/test-convert-outputs.sh                   # generate into a temp dir, check everything
-#   ./scripts/tests/test-convert-outputs.sh --update          # ...and rewrite the manifest
-#   ./scripts/tests/test-convert-outputs.sh --drift=advisory  # drift is reported but does not fail (CI on PRs)
-#   ./scripts/tests/test-convert-outputs.sh --out=DIR         # check an already-generated DIR (no generation)
+#   ./tests/test-convert-outputs.sh                   # generate into a temp dir, check everything
+#   ./tests/test-convert-outputs.sh --update          # ...and rewrite the manifest
+#   ./tests/test-convert-outputs.sh --drift=advisory  # drift is reported but does not fail (CI on PRs)
+#   ./tests/test-convert-outputs.sh --out=DIR         # check an already-generated DIR (no generation)
 #
 # Exit 0 only when every invariant passes AND the manifest matches (or --update,
 # or --drift=advisory).
@@ -48,9 +48,9 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # scripts/
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-MANIFEST="$REPO_ROOT/scripts/tests/fixtures/convert-outputs.sha256"
+MANIFEST="$REPO_ROOT/tests/fixtures/convert-outputs.sha256"
 
 UPDATE=false; DIFF=false; OUT=""; DRIFT=strict
 for a in "$@"; do
@@ -441,7 +441,7 @@ for c in ("divisions.json", "tools.json", "strategy/runbooks.json"):
     p = os.path.join(R, c)
     rows.append(("contract", c, sha(norm_bytes(open(p, "rb").read())) if os.path.exists(p) else "MISSING"))
 new = ("# convert-outputs manifest v2 — one line per agent (its output across every tool), one per tool\n"
-       "# (non-agent files), one per contract. Platform-neutral hashes. Regenerate: scripts/tests/test-convert-outputs.sh --update\n"
+       "# (non-agent files), one per contract. Platform-neutral hashes. Regenerate: tests/test-convert-outputs.sh --update\n"
        + "".join(f"{k}\t{key}\t{h}\n" for k, key, h in rows))
 
 def drift_report(old_text):

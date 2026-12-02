@@ -7,10 +7,10 @@
 # nothing here touches this repository's history, tags or network. The bare origin is
 # how "commit.sh never pushes" is checked: it must still be empty at the end.
 #
-# Usage: ./scripts/tests/test-versioning.sh
+# Usage: ./tests/test-versioning.sh
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-versioning --purpose "release tooling sandbox")"
 IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
@@ -41,8 +41,8 @@ done
 stub_checks() {
   local c
   while IFS= read -r c; do
-    mkdir -p "$(dirname "$1/scripts/$c")"
-    printf '#!/bin/sh\nexit 0\n' > "$1/scripts/$c"; chmod +x "$1/scripts/$c"
+    mkdir -p "$(dirname "$1/$c")"
+    printf '#!/bin/sh\nexit 0\n' > "$1/$c"; chmod +x "$1/$c"
   done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
 }
 stub_checks "$T"
@@ -127,15 +127,15 @@ check "gate failure leaves VERSION and tags alone" '[[ "$(cat "$T/VERSION")" == 
 git -C "$T" rm -q --cached broken.sh; rm "$T/broken.sh"
 
 # A check that was moved or deleted must fail the gate, never empty it in silence.
-mv "$T/scripts/$first_check" "$WORK/stub"
+mv "$T/$first_check" "$WORK/stub"
 echo y > "$T/g-missing"; git -C "$T" add g-missing
 "$T/scripts/commit.sh" fix "missing check" > "$WORK/out" 2>&1
 check "a missing gate check blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]]'
 check "the error names the missing check" 'grep -q "$first_check" "$WORK/out" && grep -q "not found" "$WORK/out"'
-mv "$WORK/stub" "$T/scripts/$first_check"; chmod -x "$T/scripts/$first_check"
+mv "$WORK/stub" "$T/$first_check"; chmod -x "$T/$first_check"
 "$T/scripts/commit.sh" fix "check not executable" > "$WORK/out" 2>&1
 check "a non-executable gate check blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "chmod +x" "$WORK/out"'
-chmod +x "$T/scripts/$first_check"; git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
+chmod +x "$T/$first_check"; git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
 if command -v go > /dev/null; then
   # A committed engine with a data race: --gate stages nothing, so this only
   # fails if --gate tests the engine anyway and with -race.

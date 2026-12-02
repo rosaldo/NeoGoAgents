@@ -17,7 +17,7 @@ import json
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / "scripts" / "check-python-tooling.py"
 spec = importlib.util.spec_from_file_location("check_python_tooling", CHECK)
 checker = importlib.util.module_from_spec(spec)

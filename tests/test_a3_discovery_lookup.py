@@ -6,7 +6,7 @@ modifying source files, the real index, persona, spec, tasklist, CATALOG.md,
 divisions.json, tools.json, global harness files, or any other repo file.
 
 Run (from the repo root or anywhere; the clone may have any name):
-    uvx python scripts/tests/test_a3_discovery_lookup.py
+    uvx python tests/test_a3_discovery_lookup.py
 
 Stdlib only. No pip install, no background processes, no servers, no network.
 The test runs the generator/CLI in an isolated temp copy of required inputs.
@@ -24,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-NG = Path(__file__).resolve().parents[2]  # repo root: scripts/tests/<this>
+NG = Path(__file__).resolve().parents[1]  # repo root: tests/<this>
 REAL_INDEX = NG / "catalog" / "agents.index.json"
 BUILD = NG / "scripts" / "build-agent-index.py"
 LOOKUP = NG / "scripts" / "agent-lookup.py"

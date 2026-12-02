@@ -7,10 +7,10 @@
 # do. The checks: what lands in origin, what the Release would carry, and that every
 # refusal happens before anything is pushed or released.
 #
-# Usage: ./scripts/tests/test-push.sh
+# Usage: ./tests/test-push.sh
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-push --purpose "push regression sandbox")"
 IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
@@ -38,8 +38,8 @@ for s in commit.sh gen-changelog.sh lib-version.sh push.sh; do
 done
 # commit.sh fails on a missing gate check: a passing stub for each one it lists.
 while IFS= read -r c; do
-  mkdir -p "$(dirname "$T/scripts/$c")"
-  printf '#!/bin/sh\nexit 0\n' > "$T/scripts/$c"; chmod +x "$T/scripts/$c"
+  mkdir -p "$(dirname "$T/$c")"
+  printf '#!/bin/sh\nexit 0\n' > "$T/$c"; chmod +x "$T/$c"
 done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
 printf 'dist/\n' > "$T/.gitignore"
 printf '# demo\nbinary=demo\nurl=\n' > "$T/skills/demo/release.conf"

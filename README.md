@@ -688,7 +688,7 @@ We welcome contributions! Here's how you can help:
 
 Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `install.sh` and the Hermes builder inline into every integration.
 
-Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and `quant-engine/`. Every commit also runs `scripts/tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `scripts/tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
+Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and `quant-engine/`. Every commit also runs `tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
 
 The optional Go engine lives in [quant-engine/README.md](quant-engine/README.md). Release history: [CHANGELOG.md](CHANGELOG.md); generated agent catalog: [CATALOG.md](CATALOG.md).
 

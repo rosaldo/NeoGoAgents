@@ -32,7 +32,7 @@ JSON="divisions.json"
 # skills/ holds Claude Code skills (SKILL.md, e.g. /maestro) shipped by install.sh, not agents.
 # quant-engine/ is a Go library module (the public trading engine), not agents.
 # catalog/, hooks/, templates/ are rollout artifacts (index, hooks, templates), not agent divisions.
-NON_DIVISION_DIRS=(examples scripts integrations strategy skills quant-engine catalog hooks templates)
+NON_DIVISION_DIRS=(examples scripts tests integrations strategy skills quant-engine catalog hooks templates)
 
 errors=0
 fail() { echo "ERROR $*"; errors=$((errors + 1)); }

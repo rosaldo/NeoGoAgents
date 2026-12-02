@@ -28,24 +28,24 @@ jobs:
         run: uvx python scripts/check-hermes-plugin.py
 
       - name: Validate converted YAML frontmatter
-        run: bash scripts/tests/test-convert-frontmatter.sh
+        run: bash tests/test-convert-frontmatter.sh
 
       - name: Validate converted outputs (round-trip, strict parse, counts, drift)
         # Drift is advisory on pull requests (agent PRs always move their own manifest line;
         # maintainers regenerate at landing) and enforced on pushes to main.
-        run: bash scripts/tests/test-convert-outputs.sh ${{ github.event_name == 'pull_request' && '--drift=advisory' || '' }}
+        run: bash tests/test-convert-outputs.sh ${{ github.event_name == 'pull_request' && '--drift=advisory' || '' }}
 
       - name: Validate agent selection (install.sh --agent / --agents-file)
-        run: bash scripts/tests/test-agent-selection.sh
+        run: bash tests/test-agent-selection.sh
 
       - name: Enforce uvx-only Python tooling in every source area
         run: uvx python scripts/check-python-tooling.py
 
       - name: Regression-test the Python tooling guard
-        run: uvx python scripts/tests/test-python-tooling.py
+        run: uvx python tests/test-python-tooling.py
 
       # Task 17 split 167 bodies into <agent>.reference.md. Claude Code and
       # Copilot install one .md and Hermes stores one body string: without this
       # check they silently lose the reference half of the agent.
       - name: Validate full agent on all three identity paths
-        run: uvx python scripts/tests/test-identity-reference.py
+        run: uvx python tests/test-identity-reference.py

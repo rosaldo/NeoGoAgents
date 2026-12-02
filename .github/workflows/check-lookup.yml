@@ -28,10 +28,10 @@ jobs:
         run: ./scripts/build-maestro-roster.py --check
 
       - name: Hermes router behavior
-        run: ./scripts/tests/test-hermes-plugin.py
+        run: ./tests/test-hermes-plugin.py
 
       - name: Lookup tests
         run: |
-          ./scripts/tests/test_a3_discovery_lookup.py
-          ./scripts/tests/test_convention_installed_bytes.py
-          ./scripts/tests/test_t6_scope_diff.py
+          ./tests/test_a3_discovery_lookup.py
+          ./tests/test_convention_installed_bytes.py
+          ./tests/test_t6_scope_diff.py

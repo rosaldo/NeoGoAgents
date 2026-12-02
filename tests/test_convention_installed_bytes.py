@@ -10,7 +10,7 @@ empty, and check that installed evidence is still reported without weakening
 the negative cases. Nothing writes outside a temporary directory.
 
 Run:
-    uvx python scripts/tests/test_convention_installed_bytes.py
+    uvx python tests/test_convention_installed_bytes.py
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import re
 import tempfile
 from pathlib import Path
 
-CHECKER = Path(__file__).resolve().parents[1] / "check-agent-lookup.sh"
+CHECKER = Path(__file__).resolve().parents[1] / "scripts" / "check-agent-lookup.sh"
 HEREDOC_HEAD = "uvx python - \"$ROOT\" \"$HOME_DIR\" \"$WORK\" <<'PY'\n"
 FUNCTIONS = ("label", "fail", "read", "exact_lines", "has_rule_block", "convention_installed")
 

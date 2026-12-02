@@ -7,7 +7,7 @@ and the check still printed zero. This check walks every source area, including
 extensionless scripts, .reference.md files, skills/, integrations/, CI, the
 repository root, examples/, quant-engine/ and the PR template, and fails on any
 legacy invocation. It lives in the repo, runs in the commit gate, and has a
-versioned regression test (scripts/tests/test-python-tooling.py).
+versioned regression test (tests/test-python-tooling.py).
 
 Allowed: uvx <tool>, uvx python -m ..., uvx python@3.x -m ...,
 uvx -p/--python 3.x python -m ..., uvx --with <pkg> python -c "...".
@@ -88,8 +88,8 @@ FILLER = {
 # Detectors need to spell the forbidden tokens to recognize them. Skip their
 # own source and the versioned fixture test.
 DETECTORS = {
-    (ROOT / "scripts" / name).resolve()
-    for name in ("check-python-tooling.py", "tests/test-python-tooling.py", "lint-agents.sh")
+    (ROOT / name).resolve()
+    for name in ("scripts/check-python-tooling.py", "tests/test-python-tooling.py", "scripts/lint-agents.sh")
 }
 
 
@@ -212,6 +212,7 @@ def main() -> int:
     total += scan_area("skills (incl. extensionless scripts)",
                        text_files(ROOT / "skills", all_files=True))
     total += scan_area("scripts", text_files(ROOT / "scripts", all_files=True))
+    total += scan_area("tests", text_files(ROOT / "tests", all_files=True))
     total += scan_area("integrations", text_files(ROOT / "integrations", all_files=True))
     total += scan_area(".github (incl. PR template)",
                        text_files(ROOT / ".github", all_files=True))

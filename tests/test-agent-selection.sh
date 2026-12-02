@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # scripts/
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 INSTALLER="$SCRIPT_DIR/install.sh"
 ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-agent-selection --purpose "agents-file fixture")"

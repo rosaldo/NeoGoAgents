@@ -11,7 +11,7 @@ Nothing touches the real HOME or the real checkout. Python is only executed
 through uvx; no network, server, or background process is used.
 
 Run:
-    uvx python NeoGoAgents/scripts/tests/test_t6_scope_diff.py
+    uvx python tests/test_t6_scope_diff.py
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-NG = Path(__file__).resolve().parents[2]
+NG = Path(__file__).resolve().parents[1]
 SCOPE_SELECT = 'selected = [item for item in discovered if item["entry"]["id"] == TOOL]'
 FUSION_CALL = '  maestro_sync "$tool" "$scope" 1'
 RULE_BLOCK = (

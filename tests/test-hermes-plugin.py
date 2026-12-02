@@ -13,7 +13,7 @@ from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "scripts" / "build-hermes-plugin.py"
 PLUGIN: Path  # set by build_plugin(): the plugin is generated, never read from the tree
 

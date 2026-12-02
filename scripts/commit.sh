@@ -27,14 +27,14 @@ usage() {
   exit 2
 }
 
-# run_check <script> — runs a repo check quietly; on failure shows its output and stops.
+# run_check <path> — runs a repo check (path relative to the repo root) quietly; on failure shows its output and stops.
 # A missing or non-executable check FAILS the gate: a moved or deleted check must
 # never empty the gate in silence.
 run_check() {
-  local name="$1" script="$REPO_DIR/scripts/$1" out
+  local name="$1" script="$REPO_DIR/$1" out
   shift
-  [[ -f "$script" ]] || fail "gate check scripts/$name not found — restore it, or update its run_check line in scripts/commit.sh"
-  [[ -x "$script" ]] || fail "gate check scripts/$name is not executable — run: chmod +x scripts/$name"
+  [[ -f "$script" ]] || fail "gate check $name not found — restore it, or update its run_check line in scripts/commit.sh"
+  [[ -x "$script" ]] || fail "gate check $name is not executable — run: chmod +x $name"
   echo "-> gate: $name${*+ $*}"
   out="$("$script" "$@" 2>&1)" || { echo "$out"; fail "$name failed — fix it, then commit again"; }
 }
@@ -55,22 +55,22 @@ gate() {
     bash -n "$REPO_DIR/$sh" || fail "syntax error in $sh"
   done < <(git -C "$REPO_DIR" ls-files -co --exclude-standard '*.sh')
 
-  run_check lint-agents.sh
-  run_check check-python-tooling.py
+  run_check scripts/lint-agents.sh
+  run_check scripts/check-python-tooling.py
   run_check tests/test-python-tooling.py
-  run_check check-tools.sh
-  run_check check-divisions.sh
-  run_check check-context.sh --strict-core
-  run_check check-runbooks.sh
-  run_check check-agent-originality.sh
-  run_check check-hermes-plugin.py
-  run_check check-hermes-config-rewrite.py
-  run_check build-maestro-roster.py --check
+  run_check scripts/check-tools.sh
+  run_check scripts/check-divisions.sh
+  run_check scripts/check-context.sh --strict-core
+  run_check scripts/check-runbooks.sh
+  run_check scripts/check-agent-originality.sh
+  run_check scripts/check-hermes-plugin.py
+  run_check scripts/check-hermes-config-rewrite.py
+  run_check scripts/build-maestro-roster.py --check
   # The lookup drift check reads installed conventions from a HOME: an empty one,
   # as in CI, so the gate never depends on what this machine has installed.
   EMPTY_HOME="$(mktemp -d)"
   trap 'rmdir "$EMPTY_HOME" 2> /dev/null || true' EXIT
-  NEOGO_CHECK_HOME="$EMPTY_HOME" run_check check-agent-lookup.sh
+  NEOGO_CHECK_HOME="$EMPTY_HOME" run_check scripts/check-agent-lookup.sh
   run_check tests/test-install.sh
   run_check tests/test-agent-selection.sh
   run_check tests/test-hermes-plugin.py

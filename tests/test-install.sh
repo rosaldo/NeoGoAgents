@@ -16,12 +16,12 @@
 #     on demand, so no case depends on pre-generated output. The OpenCode cap
 #     cases below are --dry-run only and use a fake `opencode --version`.
 #
-# Usage: ./scripts/tests/test-install.sh [-v]
+# Usage: ./tests/test-install.sh [-v]
 #   -v  echo the installer's own output for failing cases
 
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # scripts/
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INSTALL="$SCRIPT_DIR/install.sh"
 # shellcheck source=scripts/lib.sh
