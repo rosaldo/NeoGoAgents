@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.28** (2026-12-02) · `fix` — quant-engine: gorilla/websocket to v1.5.4-0.20240701034025-d67f41855da4 (GO-2026-6278, reachable; no stable tag carries the fix), x/net v0.63.0, x/crypto v0.59.0, x/sys v0.50.0; go directive 1.26.0 required by the fixed x/* modules; govulncheck: no vulnerabilities
 - **v2.37.27** (2026-12-02) · `chore` — move the tests from scripts/tests to tests/ at the repo root: scripts/ keeps only tools; the gate lists checks by repo-relative path
 - **v2.37.26** (2026-12-02) · `docs` — integrations/README adapter coverage in English, stating the Codex PreToolUse hook on spawn_agent (since v2.37.5)
 - **v2.37.25** (2026-12-01) · `fix` — installer output in English, dry-run plan included (it was Portuguese)
