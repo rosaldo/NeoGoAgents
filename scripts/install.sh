@@ -1957,15 +1957,42 @@ report_skill_refusals() {
 
 # The artifact launcher and the harness wrappers live in $HOME/bin (user scope): copies of
 # scripts/artifacts.sh and scripts/neogo-wrapper.sh, never links into the repository.
-# BIN_MANIFEST lists what this installer put there: only a listed (or byte-identical) file is
-# replaced, a foreign file of the same name is refused, and --uninstall-artifacts removes
-# exactly the listed files, so PATH falls back to the real binaries.
+# BIN_MANIFEST lists what this installer put there, one "name<TAB>sha256" per line: a file is
+# ours only while its content still has that hash (or is byte-identical to what this version
+# installs; an old names-only line owns nothing else). Anything else — a foreign file of the
+# same name, or one the user changed — is refused on install and kept on --uninstall-artifacts,
+# which otherwise removes exactly our files, so PATH falls back to the real binaries.
 BIN_MANIFEST=.neogo-agents-bin
 BIN_REFUSED=()
 bin_wrapper_name() { case "$1" in claude-code) echo claude ;; opencode|codex) echo "$1" ;; esac; }
+bin_src() { if [[ "$1" == neogo-artifacts ]]; then echo "$SCRIPT_DIR/artifacts.sh"; else echo "$SCRIPT_DIR/neogo-wrapper.sh"; fi; }
+# bin_hash <file> — sha256 of a regular file (never through a symlink).
+bin_hash() {
+  local h
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  if command -v sha256sum >/dev/null; then h="$(sha256sum < "$1")"; else h="$(shasum -a 256 < "$1")"; fi || return 1
+  printf '%s' "${h%% *}"
+}
+# bin_ours <name> — $HOME/bin/<name> is a file NeoGoAgents installed and nobody changed since.
+bin_ours() {
+  local f="$HOME/bin/$1" listed h
+  [[ -f "$f" && ! -L "$f" ]] || return 1
+  cmp -s "$(bin_src "$1")" "$f" && return 0
+  listed="$(awk -F '\t' -v n="$1" '$1 == n { print $2; exit }' "$HOME/bin/$BIN_MANIFEST" 2>/dev/null)" || return 1
+  h="$(bin_hash "$f")" || return 1
+  [[ -n "$listed" && "$listed" == "$h" ]]
+}
+# bin_record <name> <hash> — sets the manifest line of name (atomic rewrite, unchanged when equal).
+bin_record() {
+  local m="$HOME/bin/$BIN_MANIFEST" tmp
+  [[ -f "$m" ]] && grep -qxF -- "$1"$'\t'"$2" "$m" && return 0
+  tmp="$(mktemp "$HOME/bin/.neogo-agents-bin.XXXXXX")" || return 1
+  { if [[ -f "$m" ]]; then awk -F '\t' -v n="$1" '$1 != n' "$m"; fi; printf '%s\t%s\n' "$1" "$2"; } > "$tmp" \
+    && mv -f "$tmp" "$m" || { rm -f -- "$tmp"; return 1; }
+}
 
 install_artifacts_bin() {
-  local bin="$HOME/bin" t name src names=(neogo-artifacts)
+  local bin="$HOME/bin" t name tmp h names=(neogo-artifacts)
   for t in "${SELECTED_TOOLS[@]}"; do
     name="$(bin_wrapper_name "$t")"; [[ -z "$name" ]] || names+=("$name")
   done
@@ -1975,27 +2002,32 @@ install_artifacts_bin() {
     BIN_REFUSED+=("$BIN_MANIFEST"); return 0
   fi
   for name in "${names[@]}"; do
-    src="$SCRIPT_DIR/neogo-wrapper.sh"; [[ "$name" != neogo-artifacts ]] || src="$SCRIPT_DIR/artifacts.sh"
-    if [[ -e "$bin/$name" || -L "$bin/$name" ]] && ! grep -qxF -- "$name" "$bin/$BIN_MANIFEST" 2>/dev/null \
-      && ! cmp -s "$src" "$bin/$name"; then
-      err "$bin/$name already exists and was not installed by NeoGoAgents (not listed in $bin/$BIN_MANIFEST) — not replaced. If it is the real $name, keep it: that harness then runs unmanaged; otherwise move it away and rerun."
+    if [[ -e "$bin/$name" || -L "$bin/$name" ]] && ! bin_ours "$name"; then
+      err "$bin/$name already exists and was not installed by NeoGoAgents (not listed in $bin/$BIN_MANIFEST, or changed since it was installed) — not replaced. If it is the real $name, keep it: that harness then runs unmanaged; otherwise move it away and rerun."
       BIN_REFUSED+=("$name"); continue
     fi
-    cp "$src" "$bin/.$name.tmp" && chmod 755 "$bin/.$name.tmp" && mv -f "$bin/.$name.tmp" "$bin/$name"
-    grep -qxF -- "$name" "$bin/$BIN_MANIFEST" 2>/dev/null || printf '%s\n' "$name" >> "$bin/$BIN_MANIFEST"
+    # mktemp: a fresh, unpredictable name created exclusively, so no pre-existing symlink is followed.
+    if ! tmp="$(mktemp "$bin/.$name.XXXXXX")" || ! cat "$(bin_src "$name")" > "$tmp" || ! chmod 755 "$tmp" \
+      || ! mv -f "$tmp" "$bin/$name" || ! h="$(bin_hash "$bin/$name")" || ! bin_record "$name" "$h"; then
+      [[ -z "${tmp:-}" ]] || rm -f -- "$tmp"
+      err "$bin/$name: could not install (check that $bin is writable)"; BIN_REFUSED+=("$name"); continue
+    fi
     ok "$bin/$name"
   done
 }
 
-# uninstall_artifacts_bin — removes only the manifest's files (known names, never a path).
+# uninstall_artifacts_bin — removes only the manifest's files (known names, never a path) that
+# still hold what NeoGoAgents installed; a changed one is kept and named.
 uninstall_artifacts_bin() {
   local bin="$HOME/bin" m="$HOME/bin/$BIN_MANIFEST" name
   [[ -e "$m" ]] || { ok "nothing to remove: no $m (NeoGoAgents installed nothing in $bin)"; return 0; }
   [[ -f "$m" ]] || { err "$m is not a regular file — not the NeoGoAgents manifest; remove nothing. Move it away, then rerun."; exit 1; }
-  while IFS= read -r name; do
+  while IFS=$'\t' read -r name _; do
     case "$name" in neogo-artifacts|claude|opencode|codex) ;; *) continue ;; esac
     [[ -e "$bin/$name" || -L "$bin/$name" ]] || continue
-    if $DRY_RUN; then dim "would remove $bin/$name"; else rm -f -- "$bin/$name"; ok "removed $bin/$name"; fi
+    if ! bin_ours "$name"; then
+      warn "$bin/$name kept: it changed since NeoGoAgents installed it (or is not a regular file) — remove it yourself if you do not need it"
+    elif $DRY_RUN; then dim "would remove $bin/$name"; else rm -f -- "$bin/$name"; ok "removed $bin/$name"; fi
   done < "$m"
   $DRY_RUN || rm -f -- "$m"
 }

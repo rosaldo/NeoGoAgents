@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.40.2** (2026-12-02) · `fix` — install.sh records the sha256 of each file it puts in $HOME/bin (.neogo-agents-bin: name<TAB>hash): a listed file the user changed is refused on reinstall (exit 3) and kept, with a warning, on --uninstall-artifacts; an old names-only manifest owns a file only when it is byte-identical; the copy goes through an exclusive mktemp file, never through a pre-existing .<name>.tmp symlink
 - **v2.40.1** (2026-12-02) · `fix` — exec prints one stderr line when its exit reap kept entries (count, and how to see why), so kept worktrees and repos never pile up unnoticed; stdout and the command's exit code stay untouched
 - **v2.40.0** (2026-12-02) · `feat` — install.sh copies neogo-artifacts and the claude/opencode/codex wrappers into $HOME/bin by default (user scope, manifest, foreign files refused, --uninstall-artifacts removes only ours); artifacts.sh exec launcher runs a command as its own session and stops its tagged processes and reaps when it exits
 - **v2.39.3** (2026-12-02) · `fix` — reap keeps an entry holding a bare git repository (HEAD beside objects/ and refs/, at any depth or at its top) with its own hint; header documents the known limit of a work tree whose git dir lives outside the entry

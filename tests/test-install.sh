@@ -1293,7 +1293,7 @@ t10_out="$(env -u NEOGO_ART_ID timeout 30 "$t10_home/bin/neogo-artifacts" exec -
 t10_pid="${t10_out##* }"; t10_tmp="${t10_out% *}"
 assert_eq "1" "$([[ "$t10_tmp" == "$ART_ROOT"/* && "$t10_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$t10_pid" 2>/dev/null && echo 1 || echo 0)" \
   "T10: exec runs the command with a TMPDIR under the root, and its background sleep is dead when it returns"
-t10_real="$t10_home/real"; mkdir -p "$t10_real"
+t10_real="$t10_home/real"; mkdir -p "$t10_real"; chmod 755 "$t10_real"
 printf '#!/bin/sh\nprintf "%%s|" "$@"; printf "id=%%s\\n" "$NEOGO_ART_ID"\n' > "$t10_real/claude"; chmod +x "$t10_real/claude"
 t10_out="$(env -u NEOGO_ART_ID PATH="$t10_home/bin:$t10_real:$PATH" timeout 30 "$t10_home/bin/claude" 'a b' '' -x)"
 assert_eq "1" "$([[ "$t10_out" == 'a b||-x|id='?* ]] && echo 1 || echo 0)" "T10: the wrapper passes the arguments intact to the real binary, which runs with NEOGO_ART_ID (got '$t10_out')"
@@ -1311,6 +1311,47 @@ assert_eq "3 mine 1" "$RUN_STATUS $(cat "$t10_foreign/bin/claude") $([[ "$RUN_OU
   "T10: a foreign \$HOME/bin/claude is refused (exit 3), never overwritten"
 run_install "$t10_home" --uninstall-artifacts
 assert_eq "0 $t10_before 1" "$RUN_STATUS $(ls -A "$t10_home/bin") $([[ "$RUN_OUT" == *"removed $t10_home/bin/claude"* ]] && echo 1 || echo 0)" "T10: --uninstall-artifacts removes exactly what the installer put in \$HOME/bin"
+
+# T10 (QA round 2): fail-open for any launcher failure before CMD starts (M1), PATH entries the
+# wrapper must not trust (M2, B3), a manifest that knows what it installed (B1), and a temp file
+# that never follows a pre-existing symlink (B2).
+fo_home="$(sandbox t10-failopen)"
+run_install "$fo_home" --tool claude-code
+fo_real="$fo_home/real"; mkdir -p "$fo_real"; chmod 755 "$fo_real"
+printf '#!/bin/sh\nprintf "x" >> "%s/runs"; printf "REAL:%%s|" "$@"; printf "\\n"; exit "${FO_EXIT:-0}"\n' "$fo_home" > "$fo_real/claude"
+chmod 755 "$fo_real/claude"
+# fo_run <PATH> [args...] — runs the installed wrapper from $fo_home/cwd; sets FO_OUT, FO_ERR, FO_RC.
+fo_run() {
+  local p="$1"; shift
+  : > "$fo_home/runs"
+  FO_OUT="$(cd "$fo_home/cwd" && env -u NEOGO_ART_ID PATH="$p" timeout 30 "$fo_home/bin/claude" "$@" 2>"$fo_home/err")"; FO_RC=$?
+  FO_ERR="$(cat "$fo_home/err")"
+}
+mkdir -p "$fo_home/cwd"
+fo_launcher="$fo_home/bin/neogo-artifacts"
+# B1: a listed file the user replaced is theirs: reinstall refuses it (exit 3), uninstall keeps it.
+printf '#!/bin/sh\necho mine\n' > "$fo_home/bin/claude"
+run_install "$fo_home" --tool claude-code
+assert_eq "3 mine" "$RUN_STATUS $("$fo_home/bin/claude")" "T10 B1: reinstall refuses a listed file whose content the user changed"
+run_install "$fo_home" --uninstall-artifacts
+assert_eq "0 mine 0 1" "$RUN_STATUS $("$fo_home/bin/claude") $([[ -e "$fo_launcher" ]] && echo 1 || echo 0) $([[ "$RUN_OUT" == *"$fo_home/bin/claude"*'kept'* ]] && echo 1 || echo 0)" \
+  "T10 B1: uninstall keeps (and names) a listed file the user changed, removes the rest"
+# B1 migration: an old manifest (names only) owns a file only when it is byte-identical to ours.
+fo_mig="$(sandbox t10-migrate)"; mkdir -p "$fo_mig/bin"
+cp "$SCRIPT_DIR/neogo-wrapper.sh" "$fo_mig/bin/claude"; printf 'mine\n' > "$fo_mig/bin/neogo-artifacts"
+printf 'neogo-artifacts\nclaude\n' > "$fo_mig/bin/.neogo-agents-bin"
+run_install "$fo_mig" --tool claude-code
+assert_eq "3 mine" "$RUN_STATUS $(cat "$fo_mig/bin/neogo-artifacts")" "T10 B1: an old names-only manifest does not own a changed file"
+run_install "$fo_mig" --uninstall-artifacts
+assert_eq "0 0 mine" "$RUN_STATUS $([[ -e "$fo_mig/bin/claude" ]] && echo 1 || echo 0) $(cat "$fo_mig/bin/neogo-artifacts")" \
+  "T10 B1: an old names-only manifest removes the identical file and keeps the changed one"
+# B2: a pre-existing $HOME/bin/.<name>.tmp symlink is never followed.
+fo_b2="$(sandbox t10-tmplink)"; mkdir -p "$fo_b2/bin" "$fo_b2/out"
+printf 'sensitive\n' > "$fo_b2/out/t2"; chmod 600 "$fo_b2/out/t2"
+ln -s "$fo_b2/out/t2" "$fo_b2/bin/.claude.tmp"; ln -s "$fo_b2/out/t2" "$fo_b2/bin/.neogo-artifacts.tmp"
+run_install "$fo_b2" --tool claude-code
+assert_eq "0 sensitive 600 0" "$RUN_STATUS $(cat "$fo_b2/out/t2") $(stat -c %a "$fo_b2/out/t2" 2>/dev/null || stat -f %Lp "$fo_b2/out/t2") $([[ -L "$fo_b2/bin/claude" ]] && echo 1 || echo 0)" \
+  "T10 B2: install never writes through a pre-existing .tmp symlink"
 
 # Case: a HOME whose path merely starts with the repo path (".../NeoGoAgents-home")
 # is not a repo reference: the check compares the exact path, not a substring.
