@@ -1149,7 +1149,14 @@ eval "$(./scripts/artifacts.sh env)"                # TMPDIR + tool caches in th
 eval "$(./scripts/artifacts.sh env --session S --agent A)"  # also tags the shell: NEOGO_ART_ID=S/A
 ./scripts/artifacts.sh procs --id S                 # pid, tag, comm of S's tagged processes (Linux)
 ./scripts/artifacts.sh status --json                # also reap --json, procs --id S --json
+echo "$CMD" | ./scripts/artifacts.sh policy --id S/A   # hook decision: exit 0 allow, exit 5 deny + one reason line
 ```
+
+`policy` is what the harness hooks ask before a shell command runs. It only allows or
+denies (it never returns a changed command). It denies `pgrep -f`/`pkill -f` inside a
+`while`/`until` loop (the pattern matches the loop itself; use `procs --id`), and an
+`rm -rf` whose target is, holds or lies inside an active path registered to another
+session or agent that is still alive. A session owns its agents' entries.
 
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
 reparented to init and never matches its own command line (unlike `pgrep -f`).

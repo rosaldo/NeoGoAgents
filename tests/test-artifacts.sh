@@ -594,6 +594,63 @@ else
   printf '  skip T7 harness start-time cases (needs /proc and timeout)\n'
 fi
 
+# T11: the deny policy lives in the core (`policy`, read by the harness hooks). It only allows
+# (exit 0, no output) or denies (exit 5, one "denied:" line), never prints a changed command.
+if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
+  PR="$(tmp_dir)"; mkdir -p "$PR/root"
+  pol() { NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" "$@"; }
+  # decide <id> <command> — sets P_RC and P_OUT.
+  decide() { P_OUT="$(printf '%s' "$2" | pol policy --id "$1")"; P_RC=$?; }
+  denied() { [[ "$P_RC" == 5 && "$P_OUT" == 'denied: '* && "$P_OUT" != *$'\n'* ]] && echo 1 || echo 0; }
+  allowed() { [[ "$P_RC" == 0 && -z "$P_OUT" ]] && echo 1 || echo 0; }
+  "$TIMEOUT_BIN" 60 sleep 300 & p_live=$!; PROC_PIDS+=("$p_live")   # untagged stand-in for a live harness
+  true & p_dead=$!; wait "$p_dead"
+  pol session-begin --session pa --harness-pid "$p_live" > /dev/null 2>&1
+  pa_x="$(pol agent-begin --session pa --agent x 2>&1)"; pa_x="${pa_x#*$'\t'}"
+  pb="$(pol session-begin --session pb --harness-pid "$p_dead" 2>&1)"; pb="${pb#*$'\t'}"
+  pc="$(pol session-begin --session pc --harness-pid "$p_dead" 2>&1)"; pc="${pc#*$'\t'}"
+  NEOGO_ART_ID=pc/w "$TIMEOUT_BIN" 60 sleep 300 & PROC_PIDS+=("$!")   # pc's harness died, its tagged work lives
+  sleep 0.2
+  decide pb 'while pgrep -f "node --test"; do sleep 1; done'
+  assert 'policy denies pgrep -f in a while loop and points to procs --id' "$([[ "$(denied)" == 1 && "$P_OUT" == *'neogo-artifacts procs --id pb'* ]] && echo 1 || echo 0)"
+  decide pb 'until ! pkill --full server >/dev/null; do :; done'
+  assert 'policy denies pkill --full in an until loop' "$(denied)"
+  decide pb 'pgrep -f "node --test"'
+  assert 'policy allows a plain pgrep -f (no loop)' "$(allowed)"
+  decide pb 'while true; do pgrep -x node; sleep 1; done'
+  assert 'policy allows pgrep without -f in a loop' "$(allowed)"
+  decide pa/x "rm -rf '$pa_x'/*"
+  assert 'policy allows rm -rf of the caller'"'"'s own scratch' "$(allowed)"
+  decide pb "rm -rf $pa_x"
+  assert 'policy denies rm -rf of the scratch of another live agent' "$([[ "$(denied)" == 1 && "$P_OUT" == *"'pa/x'"* ]] && echo 1 || echo 0)"
+  decide pb "cd / && rm -r -f ${pa_x%/*}/*"
+  assert 'policy denies rm -r -f of a directory holding a live agent'"'"'s scratch' "$(denied)"
+  decide pa "rm -rf $pb"
+  assert 'policy allows rm -rf of the scratch of another, dead session' "$(allowed)"
+  decide pa "rm -rf $pc"
+  assert 'policy denies rm -rf of a session whose harness died while its tagged work lives' "$(denied)"
+  decide pb "rm -r $pa_x"
+  assert 'policy allows rm without -f (the rule is rm -rf)' "$(allowed)"
+  # Passo 7: the decision path stays under 50 ms p95 over 60 runs of the mixed cases above.
+  if [[ -n "${EPOCHREALTIME:-}" ]]; then
+    p_cmds=('while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*")
+    p_ms=() p_bad=0
+    for (( i = 0; i < 60; i++ )); do
+      t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "${p_cmds[i % 6]}" | pol policy --id pb > /dev/null || [[ $? == 5 ]] || p_bad=1; t1="${EPOCHREALTIME/[.,]/}"
+      p_ms+=("$(( (t1 - t0) / 1000 ))")
+    done
+    p95="$(printf '%s\n' "${p_ms[@]}" | sort -n | awk '{ v[NR] = $1 } END { print v[int(NR * 0.95 + 0.999)] }')"
+    printf '  info policy p95 = %s ms over %s runs\n' "$p95" "${#p_ms[@]}"
+    assert "policy decision path p95 < 50 ms, every run a decision (got ${p95} ms)" "$([[ $p_bad == 0 && "$p95" =~ ^[0-9]+$ && "$p95" -lt 50 ]] && echo 1 || echo 0)"
+  else
+    printf '  skip policy latency case (needs bash 5 EPOCHREALTIME)\n'
+  fi
+  kill_procs
+  rm -rf -- "$PR"
+else
+  printf '  skip T11 policy cases (needs /proc and timeout)\n'
+fi
+
 if [[ "$failed" -ne 0 ]]; then
   printf 'FAIL: %s case(s) failed\n' "$failed" >&2
   exit 1

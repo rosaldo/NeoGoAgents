@@ -51,6 +51,9 @@
 #   exec [--tool T] [--plan P] -- CMD [ARGS...]   launcher: reap, run CMD as its own session
 #                                     (session scratch as TMPDIR, caches, NEOGO_ART_ID), then stop
 #                                     its tagged processes and reap; exits with CMD's status
+#   policy [--id S[/A]] [--cwd DIR] < CMD   hook decision on one shell command: exit 0 allow,
+#                                     exit 5 deny + one reason line (pgrep -f/pkill -f in a
+#                                     while/until loop; rm -rf reaching a live other session/agent)
 #
 # Registry columns 11-14 (session, agent, harness_pid, harness_start) are empty on rows
 # written before they existed; readers address columns by index, so old rows stay valid.
@@ -60,7 +63,7 @@
 # --json prints a JSON array (status, procs: one object per row, every value a string) or
 # {"reaped":N,"removed":[{"id","path"}],"kept":[{"id","path","reason"}]} (reap). Exit codes: 0 ok, 1 error, 2 usage,
 # 3 fail closed (corrupt registry row or path; nothing deleted), 4 registry lock busy
-# after NEOGO_LOCK_WAIT seconds (default 10).
+# after NEOGO_LOCK_WAIT seconds (default 10), 5 denied by policy.
 #
 # ttl_seconds is an absolute expiry time (Unix epoch seconds): protection and
 # promotion move it forward. `flock` serialises registry writes when available;
@@ -1002,6 +1005,90 @@ _cmd_exec() {
   return "$rc"
 }
 
+# _policy_alive TAG — the owner of TAG lives: its session's recorded harness runs (PID and
+# start time), or a process tagged TAG[/…] runs. Same rule as _owner_alive, but one grep over
+# /proc/*/environ instead of the bash loop (the hook budget is 50 ms; the loop takes ~200 ms).
+# The grep carries the caller's tag, never TAG (policy checks only others), so it cannot match itself.
+_policy_alive() {
+  local tag="$1"
+  IFS=$'\t' read -r _HP _HS < <(_AW_S="${tag%%/*}" awk -F '\t' 'BEGIN { s = ENVIRON["_AW_S"] }
+    $0 !~ /^#/ && $11 == s && $13 ~ /^[0-9]+$/ { p = $13; t = $14 } END { print p "\t" t }' "$_REG") || true
+  _harness_alive && return 0
+  [[ -r "$_PROC/self/environ" ]] || return 1
+  # -q: exit 0 on the first match even when other users' environ files are unreadable.
+  grep -Eqsz -e "^NEOGO_ART_ID=${tag//./\\.}(/|\$)" "$_PROC"/[0-9]*/environ 2> /dev/null
+}
+
+# policy [--id S[/A]] [--cwd DIR] — reads one shell command on stdin and decides for the
+# harness hooks (PreToolUse, execute.before): exit 0 allows and prints nothing; exit 5 denies
+# with one reason line on stdout. It never prints a changed command. Denied:
+#   (i)  pgrep -f / pkill -f (--full) in a command with an until/while loop: the pattern also
+#        matches the loop's own command line, so the loop waits forever or kills its caller;
+#   (ii) rm with -r and -f whose target is, holds or lies inside an active path registered to
+#        another session/agent that still lives (its harness runs, or a process tagged with it).
+# The caller is --id, else NEOGO_ART_ID; a session owns its agents' entries. --cwd resolves a
+# relative target (default: the current directory).
+# shortcut: words are split on shell operators with quotes dropped (no shell parser); a target
+# holding $ or ` or starting with ~ is not resolved and stays allowed. Upgrade to a real
+# tokenizer if a real command slips through.
+_cmd_policy() {
+  local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd s seg w loop=0 pf=0 targets='' segt mode r f eo t tag path
+  local -a words
+  while (( $# )); do
+    case "$1" in
+      --id) me="${2:-}"; shift 2 ;;
+      --cwd) cwd="${2:-}"; shift 2 ;;
+      *) _die "unknown policy option '$1' (usage: policy [--id S[/A]] [--cwd DIR] < command)" ;;
+    esac
+  done
+  IFS= read -r -d '' cmd || true
+  [[ "$cmd" == *pgrep* || "$cmd" == *pkill* || "$cmd" == *rm* ]] || return 0
+  s="${cmd//[\"\']/}"
+  s="${s//[;&|()\`\{\}]/$'\n'}"
+  while IFS= read -r seg; do
+    read -ra words <<< "$seg" || true
+    mode='' r=0 f=0 eo=0 segt=''
+    for w in ${words[@]+"${words[@]}"}; do
+      case "$w" in while|until) loop=1 ;; esac
+      if [[ "$mode" == rm ]]; then
+        if (( ! eo )) && [[ "$w" == -* ]]; then
+          case "$w" in
+            --) eo=1 ;;
+            --recursive) r=1 ;;
+            --force) f=1 ;;
+            --*) ;;
+            *) [[ "$w" != *[rR]* ]] || r=1; [[ "$w" != *f* ]] || f=1 ;;
+          esac
+        elif [[ "$w" != *[\$\`]* && "$w" != '~'* ]]; then
+          [[ "$w" == /* ]] || w="$cwd/$w"
+          t="${w%%[*?[]*}"; [[ "$t" == "$w" ]] || t="${t%/*}"   # a glob reaches its directory
+          segt="$segt$(_norm "${t:-/}")"$'\n'
+        fi
+      elif [[ "$mode" == pgrep ]]; then
+        [[ "$w" == --full || ( "$w" == -[!-]* && "$w" == *f* ) ]] && pf=1
+      else
+        case "${w##*/}" in rm) mode=rm ;; pgrep|pkill) mode=pgrep ;; esac
+      fi
+    done
+    (( ! r || ! f )) || targets="$targets$segt"
+  done <<< "$s"
+  if (( loop && pf )); then
+    printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
+    return 5
+  fi
+  [[ -n "$targets" && -f "$_REG" ]] || return 0
+  while IFS=$'\t' read -r tag path; do
+    [[ -n "$me" && ( "$tag" == "$me" || "$tag" == "$me"/* ) ]] && continue
+    _policy_alive "$tag" || continue
+    printf "denied: rm -rf reaches %s, registered to the live session/agent '%s' — remove only your own scratch (\$TMPDIR); see: neogo-artifacts status\n" "$path" "$tag"
+    return 5
+  done < <(_AW_T="$targets" awk -F '\t' 'BEGIN { n = split(ENVIRON["_AW_T"], t, "\n") }
+    $0 !~ /^#/ && $9 == "active" && $11 != "" { p = $5
+      for (i = 1; i <= n; i++) if (t[i] != "" && (t[i] == "/" || p == t[i] || index(p, t[i] "/") == 1 || index(t[i], p "/") == 1)) {
+        print $11 ($12 == "" ? "" : "/" $12) "\t" p; break } }' "$_REG")
+  return 0
+}
+
 _cmd_sandbox() {
   local label='' purpose='' owned=0
   tool='sandbox'
@@ -1115,6 +1202,7 @@ _main() {
     agent-begin)   _cmd_scope_begin agent-begin 1 "$@" ;;
     session-end)   _cmd_scope_end session-end 0 "$@" ;;
     agent-end)     _cmd_scope_end agent-end 1 "$@" ;;
+    policy)    _cmd_policy "$@" ;;
     *) _die "unknown command '$cmd'" ;;
   esac
 }

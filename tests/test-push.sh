@@ -41,6 +41,9 @@ while IFS= read -r c; do
   mkdir -p "$(dirname "$T/$c")"
   printf '#!/bin/sh\nexit 0\n' > "$T/$c"; chmod +x "$T/$c"
 done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
+# and a passing hook test: the gate runs hooks/*/*.test.mjs and fails when there is none.
+mkdir -p "$T/hooks/stub"
+printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$T/hooks/stub/stub.test.mjs"
 printf 'dist/\n' > "$T/.gitignore"
 printf '# demo\nbinary=demo\nurl=\n' > "$T/skills/demo/release.conf"
 cat > "$T/scripts/build-demo.sh" <<'EOF'

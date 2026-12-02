@@ -44,6 +44,9 @@ stub_checks() {
     mkdir -p "$(dirname "$1/$c")"
     printf '#!/bin/sh\nexit 0\n' > "$1/$c"; chmod +x "$1/$c"
   done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
+  # and a passing hook test: the gate runs hooks/*/*.test.mjs and fails when there is none.
+  mkdir -p "$1/hooks/stub"
+  printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$1/hooks/stub/stub.test.mjs"
 }
 stub_checks "$T"
 first_check="$(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh" | head -1)"
@@ -135,7 +138,15 @@ check "the error names the missing check" 'grep -q "$first_check" "$WORK/out" &&
 mv "$WORK/stub" "$T/$first_check"; chmod -x "$T/$first_check"
 "$T/scripts/commit.sh" fix "check not executable" > "$WORK/out" 2>&1
 check "a non-executable gate check blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "chmod +x" "$WORK/out"'
-chmod +x "$T/$first_check"; git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
+chmod +x "$T/$first_check"
+mv "$T/hooks" "$WORK/hooks"
+"$T/scripts/commit.sh" fix "no hook tests" > "$WORK/out" 2>&1
+check "no hooks/*/*.test.mjs blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "no hooks/" "$WORK/out"'
+printf 'import test from "node:test"\ntest("broken", () => { throw new Error("x") })\n' > "$WORK/hooks/stub/stub.test.mjs"; mv "$WORK/hooks" "$T/hooks"
+"$T/scripts/commit.sh" fix "failing hook test" > "$WORK/out" 2>&1
+check "a failing hook test blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "stub.test.mjs failed" "$WORK/out"'
+printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$T/hooks/stub/stub.test.mjs"
+git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
 if command -v go > /dev/null; then
   # A committed engine with a data race: --gate stages nothing, so this only
   # fails if --gate tests the engine anyway and with -race.
