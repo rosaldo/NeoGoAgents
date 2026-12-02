@@ -1098,6 +1098,9 @@ tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$all_repo" -xf -
 git -C "$all_repo" init -q
 git -C "$REPO_ROOT" ls-files -z | (cd "$all_repo" && xargs -0 git add -f --)
 git -C "$all_repo" -c user.name=test -c user.email=test@invalid -c commit.gpgsign=false commit -qm snapshot --no-verify
+# Untracked files of the caller's checkout come along in the tar: compare with
+# the status before the install, so only what the install writes counts.
+all_status_before="$(git -C "$all_repo" status --porcelain)"
 home="$(sandbox all-lookup-home)"
 project="$(sandbox all-lookup-pwd)"
 for all_scope in user project; do
@@ -1121,8 +1124,8 @@ for all_spec_file in "$all_repo"/hooks/*/install-dir "$all_repo"/integrations/*/
 done
 assert_eq "0 refs, 0 missing" "$all_refs refs, $all_missing missing" \
   "global lookup: grep finds 0 repo references in a COMPLETE install of every adapter (HOME and project)"
-assert_eq "" "$(git -C "$all_repo" status --porcelain)" \
-  "global lookup: installing every tool leaves the repo clean (git status --porcelain empty)"
+assert_eq "$all_status_before" "$(git -C "$all_repo" status --porcelain)" \
+  "global lookup: installing every tool leaves the repo clean (git status --porcelain unchanged)"
 all_snapshot() { (cd "$1" && find . -type f -exec sha256sum {} + | sort); }
 all_before="$(all_snapshot "$home"; all_snapshot "$project")"
 mv "$all_repo" "${all_repo}-moved"

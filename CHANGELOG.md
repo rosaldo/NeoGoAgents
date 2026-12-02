@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.23** (2026-12-01) · `test` — test-install: the repo-clean check compares git status before and after the install, so an untracked file of the caller's checkout no longer fails it
 - **v2.37.22** (2026-12-01) · `fix` — remove install.sh --link, which installed symlinks into the repo; --link now exits 2 and says why
 - **v2.37.21** (2026-12-01) · `docs` — document the --agents-file format in the README install section and drop scripts/agents-to-install.example
 - **v2.37.20** (2026-12-01) · `test` — gate = CI: the gate runs the CI-only checks plus the lookup and Maestro checks (now also in CI); test_a3 no longer writes the real index or needs the umbrella dir; test-install pins XDG dirs inside its sandbox; test_t6 copies only tracked files
