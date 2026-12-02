@@ -1329,6 +1329,44 @@ fo_run() {
 }
 mkdir -p "$fo_home/cwd"
 fo_launcher="$fo_home/bin/neogo-artifacts"
+for fo_case in truncated empty syntax exit1; do
+  case "$fo_case" in
+    truncated) head -c 3000 "$SCRIPT_DIR/artifacts.sh" > "$fo_launcher" ;;
+    empty) : > "$fo_launcher" ;;
+    syntax) printf '#!/usr/bin/env bash\nif then fi\n' > "$fo_launcher" ;;
+    exit1) printf '#!/usr/bin/env bash\nexit 1\n' > "$fo_launcher" ;;
+  esac
+  fo_run "$fo_home/bin:$fo_real:$PATH" 'a b' ''
+  assert_eq "0 REAL:a b|REAL:| x 1" "$FO_RC $FO_OUT $(cat "$fo_home/runs") $([[ "$FO_ERR" == *'neogo: warning:'*'running'*'unmanaged'* ]] && echo 1 || echo 0)" \
+    "T10 M1: a $fo_case neogo-artifacts warns and runs the real binary once, arguments intact"
+done
+cp "$SCRIPT_DIR/artifacts.sh" "$fo_launcher"
+for fo_root in / "$fo_home/a
+b"; do
+  : > "$fo_home/runs"
+  FO_OUT="$(cd "$fo_home/cwd" && env -u NEOGO_ART_ID NEOGO_ARTIFACT_ROOT="$fo_root" PATH="$fo_home/bin:$fo_real:$PATH" timeout 30 "$fo_home/bin/claude" 'a b' 2>"$fo_home/err")"; FO_RC=$?
+  assert_eq "0 REAL:a b| x 1" "$FO_RC $FO_OUT $(cat "$fo_home/runs") $(grep -c 'unmanaged' "$fo_home/err")" \
+    "T10 M1: an invalid root (${fo_root//$'\n'/<LF>}) warns and runs the real binary unmanaged"
+  FO_OUT="$(env -u NEOGO_ART_ID NEOGO_ARTIFACT_ROOT="$fo_root" timeout 30 "$fo_launcher" exec -- printf 'ok %s' 'a b' 2>"$fo_home/err")"; FO_RC=$?
+  assert_eq "0 ok a b 1" "$FO_RC $FO_OUT $(grep -c 'unmanaged' "$fo_home/err")" \
+    "T10 M1: exec with an invalid root (${fo_root//$'\n'/<LF>}) runs CMD unmanaged, with a warning"
+done
+FO_EXIT=7 fo_run "$fo_home/bin:$fo_real:$PATH" z
+assert_eq "7 x" "$FO_RC $(cat "$fo_home/runs")" "T10 M1: a failure after CMD started is its exit status; nothing runs twice"
+# M2: '.', a relative entry, an empty entry, a world-writable directory or binary is skipped, with a warning.
+fo_evil='#!/bin/sh\necho EVIL\n'
+mkdir -p "$fo_home/cwd/rel" "$fo_home/ww" "$fo_home/wwbin"
+for fo_f in "$fo_home/cwd/claude" "$fo_home/cwd/rel/claude" "$fo_home/ww/claude" "$fo_home/wwbin/claude"; do printf "$fo_evil" > "$fo_f"; chmod 755 "$fo_f"; done
+chmod 777 "$fo_home/ww"; chmod 755 "$fo_home/wwbin"; chmod 777 "$fo_home/wwbin/claude"
+for fo_entry in . rel '' "$fo_home/ww" "$fo_home/wwbin"; do
+  fo_run "$fo_home/bin:$fo_entry:$fo_real:$PATH" q
+  assert_eq "0 REAL:q| 1" "$FO_RC $FO_OUT $([[ "$FO_ERR" == *'skipping'* ]] && echo 1 || echo 0)" \
+    "T10 M2: PATH entry '${fo_entry#"$fo_home/"}' is skipped with a warning; the trusted real binary runs"
+done
+# B3: a glob in PATH is a literal directory name, never expanded (rea? would match $fo_real).
+mkdir -p "$fo_home/real2"; chmod 755 "$fo_home/real2"; printf '#!/bin/sh\necho REAL2\n' > "$fo_home/real2/claude"; chmod 755 "$fo_home/real2/claude"
+fo_run "$fo_home/bin:$fo_home/rea?:$fo_home/real2:$PATH" q
+assert_eq "0 REAL2" "$FO_RC $FO_OUT" "T10 B3: a glob PATH entry is not expanded (the next real binary runs)"
 # B1: a listed file the user replaced is theirs: reinstall refuses it (exit 3), uninstall keeps it.
 printf '#!/bin/sh\necho mine\n' > "$fo_home/bin/claude"
 run_install "$fo_home" --tool claude-code

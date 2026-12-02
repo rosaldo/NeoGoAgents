@@ -72,6 +72,7 @@
 set -euo pipefail
 
 _ART_FROM_ENV=0
+_ART_CMD="${1:-}" _ART_ROOT_ERR=''
 [[ -n "${NEOGO_ARTIFACT_ROOT:-}" ]] && _ART_FROM_ENV=1
 
 _die() { printf 'artifacts: %s\n' "$*" >&2; exit 1; }
@@ -98,11 +99,14 @@ _norm() {
   printf '%s\n' "${out:-/}"
 }
 
+# _root_bad <msg> — an unusable root is fatal, except for `exec`, which then runs CMD unmanaged.
+_root_bad() { [[ "$_ART_CMD" == exec ]] || _die "$*"; _ART_ROOT_ERR="$*"; }
+
 _set_root_vars() {
   # A TAB/CR/LF root would fail every registry path check later (reap exit 3): refuse it now.
-  case "$1" in *$'\n'*|*$'\r'*|*$'\t'*) _die "invalid artifact root (TAB, CR or LF in the path) — set NEOGO_ARTIFACT_ROOT to a plain directory" ;; esac
+  case "$1" in *$'\n'*|*$'\r'*|*$'\t'*) _root_bad "invalid artifact root (TAB, CR or LF in the path) — set NEOGO_ARTIFACT_ROOT to a plain directory"; return 0 ;; esac
   _ART_ROOT="$(_norm "$1")"
-  [[ "$_ART_ROOT" != '/' ]] || _die "refusing root '/' — set NEOGO_ARTIFACT_ROOT to a dedicated directory"
+  [[ "$_ART_ROOT" != '/' ]] || { _root_bad "refusing root '/' — set NEOGO_ARTIFACT_ROOT to a dedicated directory"; return 0; }
   _REG="$_ART_ROOT/registry.tsv"
   _LOG="$_ART_ROOT/artifacts.log"
   _LOCK_FILE="$_ART_ROOT/.artifacts.lock"
@@ -131,7 +135,7 @@ elif [[ -n "${XDG_STATE_HOME:-}" ]]; then
 elif [[ -n "${HOME:-}" ]]; then
   _set_root_vars "$HOME/.local/state/neogo-artifacts"
 else
-  _die 'no artifact root: set NEOGO_ARTIFACT_ROOT (HOME and XDG_STATE_HOME are unset)'
+  _root_bad 'no artifact root: set NEOGO_ARTIFACT_ROOT (HOME and XDG_STATE_HOME are unset)'
 fi
 
 _KINDS='cache scratch sandbox evidence worktree'
@@ -943,6 +947,15 @@ _cmd_exec() {
     esac
   done
   (( $# )) || _die 'exec requires a command after -- (e.g. neogo-artifacts exec -- claude)'
+  # The wrapper's marker: deleted right before CMD starts, so a launcher that dies earlier
+  # (broken, truncated, bad root) leaves it, and the wrapper then runs CMD itself.
+  local mark="${NEOGO_WRAP_MARK:-}"; unset NEOGO_WRAP_MARK
+  [[ "${mark##*/}" == neogo-wrap.* && -f "$mark" && ! -L "$mark" ]] || mark=''
+  if [[ -n "$_ART_ROOT_ERR" ]]; then
+    _warn "$_ART_ROOT_ERR — running '$1' unmanaged"
+    [[ -z "$mark" ]] || rm -f -- "$mark"
+    exec "$@"
+  fi
   export NEOGO_TOOL="$tool" NEOGO_PLAN="$plan"
   sid="x$$-$(date +%s)"
   # --json: the entry reap stays quiet (reasons in the log); the exit reap counts kept entries below.
@@ -950,11 +963,12 @@ _cmd_exec() {
   if ! line="$(_cmd_scope_begin session-begin 0 --session "$sid" --harness-pid "$$")" \
     || ! envs="$(_cmd_env --session "$sid")"; then
     _warn "cannot open a managed session under $_ART_ROOT — running '$1' unmanaged"
+    [[ -z "$mark" ]] || rm -f -- "$mark"
     exec "$@"
   fi
   # A handler (not an ignore) is reset in the child: Ctrl-C reaches CMD, and cleanup still runs.
   trap ':' INT TERM HUP
-  ( eval "$envs"; export TMPDIR="${line#*$'\t'}"; exec "$@" ) || rc=$?
+  ( eval "$envs"; export TMPDIR="${line#*$'\t'}"; [[ -z "$mark" ]] || rm -f -- "$mark"; exec "$@" ) || rc=$?
   trap - INT TERM HUP
   ( unset NEOGO_ART_ID; _cmd_scope_end session-end 0 --session "$sid" ) > /dev/null \
     || _warn "session-end $sid failed (exit $?)"
