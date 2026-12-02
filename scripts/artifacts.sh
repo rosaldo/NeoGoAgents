@@ -11,6 +11,7 @@
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/scratch/
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/sandbox/
 #   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/evidence/
+#   NEOGO_ARTIFACT_ROOT/<tool>/<plan>/worktree/   (git worktree add <path> into a begun entry)
 #
 # NEOGO_TOOL (opencode|claude-code|…) and NEOGO_PLAN (<identifier>) are
 # mandatory: they select the exact directory tree used by the caller.
@@ -28,7 +29,9 @@
 #   status [--json]                   print the registry table
 #   reap [--older-than N] [--id ID] [--json]   reclaim ended entries, and expired or
 #                                     dead-harness ones that have no live owner (harness PID
-#                                     and start time, or tagged process)
+#                                     and start time, or tagged process); a worktree entry goes
+#                                     by `git worktree remove` only when clean, else it is kept
+#                                     and reported
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
@@ -47,7 +50,7 @@
 # PID and start time match (a reused PID does not); rows without it trust the PID alone.
 #
 # --json prints a JSON array (status, procs: one object per row, every value a string) or
-# {"reaped":N,"removed":[{"id","path"}]} (reap). Exit codes: 0 ok, 1 error, 2 usage,
+# {"reaped":N,"removed":[{"id","path"}],"kept":[{"id","path","reason"}]} (reap). Exit codes: 0 ok, 1 error, 2 usage,
 # 3 fail closed (corrupt registry row or path; nothing deleted), 4 registry lock busy
 # after NEOGO_LOCK_WAIT seconds (default 10).
 #
@@ -123,7 +126,7 @@ else
   _die 'no artifact root: set NEOGO_ARTIFACT_ROOT (HOME and XDG_STATE_HOME are unset)'
 fi
 
-_KINDS='cache scratch sandbox evidence'
+_KINDS='cache scratch sandbox evidence worktree'
 _PROC="${NEOGO_PROC_DIR:-/proc}"
 _HEADER='# id	kind	owner	purpose	path	created_at	ttl_seconds	protected	status	size_bytes	session	agent	harness_pid	harness_start'
 
@@ -667,7 +670,7 @@ _cmd_status() {
 }
 
 _cmd_reap() {
-  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone=''
+  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason
   _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
@@ -719,6 +722,16 @@ _cmd_reap() {
       _log_event "reap-skip-protected id=$id until=$expiry"
       continue
     fi
+    if [[ "$(_row_field "$row" 2)" == worktree && -e "$path/.git" ]]; then
+      # git refuses a worktree with modified or untracked files: keep it and report why.
+      if ! reason="$(command -v git > /dev/null 2>&1 && LC_ALL=C git -C "$path" worktree remove "$path" 2>&1)"; then
+        reason="${reason:-git not found}"; reason="$(printf '%s' "$reason" | tr '\t\r\n' '   ')"
+        _log_event "reap-skip-worktree id=$id path=$path reason=$reason"
+        (( json )) || _warn "kept worktree $id at $path: $reason — commit or discard its changes, then reap again"
+        kept="$kept$id"$'\t'"$path"$'\t'"$reason"$'\n'
+        continue
+      fi
+    fi
     rm -rf -- "$path" || _die "cannot remove $path"
     _reg_drop "$id"
     _log_event "reap id=$id status=$status path=$path"
@@ -727,7 +740,8 @@ _cmd_reap() {
   done < <(_rows)
   if (( json )); then
     # Registry paths hold no TAB/LF (_path_safe), so the TSV round trip is exact.
-    printf '{"reaped":%d,"removed":%s}\n' "$removed" "$(printf '%s' "$gone" | _tsv_json id path)"
+    printf '{"reaped":%d,"removed":%s,"kept":%s}\n' "$removed" "$(printf '%s' "$gone" | _tsv_json id path)" \
+      "$(printf '%s' "$kept" | _tsv_json id path reason)"
   else
     printf 'reaped %d\n' "$removed"
   fi

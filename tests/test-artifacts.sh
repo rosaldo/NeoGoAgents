@@ -398,6 +398,36 @@ else
   printf '  skip T8 port cases (needs /proc, timeout, uvx and ss)\n'
 fi
 
+# T9: kind worktree — reap runs git worktree remove (clean only); a dirty one survives and is reported.
+if command -v git > /dev/null 2>&1; then
+  WT="$(tmp_dir)"; WR="$WT/root"; gitq() { git -c user.name=t -c user.email=t@t "$@"; }
+  gitq init -q "$WT/repo" && gitq -C "$WT/repo" commit -q --allow-empty -m init
+  c_line="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" begin --kind worktree --owner wt --purpose clean --ttl 3600 2>&1)"
+  c_id="${c_line%%$'\t'*}"; c_path="${c_line#*$'\t'}"
+  d_line="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" begin --kind worktree --owner wt --purpose dirty --ttl 3600 2>&1)"
+  d_id="${d_line%%$'\t'*}"; d_path="${d_line#*$'\t'}"
+  gitq -C "$WT/repo" worktree add -q "$c_path" -b wt-clean 2>/dev/null
+  gitq -C "$WT/repo" worktree add -q "$d_path" -b wt-dirty 2>/dev/null
+  echo x > "$d_path/untracked.txt"
+  NEOGO_ARTIFACT_ROOT="$WR" "$A" end "$c_id" > /dev/null 2>&1
+  NEOGO_ARTIFACT_ROOT="$WR" "$A" end "$d_id" > /dev/null 2>&1
+  out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap 2>&1)"; rc=$?
+  assert 'reap removes a clean worktree (gone from disk and from git worktree list)' "$([[ $rc -eq 0 && -n "$c_path" && ! -e "$c_path" ]] \
+    && ! git -C "$WT/repo" worktree list --porcelain | grep -qF "$c_id" && echo 1 || echo 0)"
+  assert 'reap keeps a dirty worktree, reports it and keeps its registry row' "$([[ -f "$d_path/untracked.txt" && "$out" == *"kept worktree $d_id"* ]] \
+    && NEOGO_ARTIFACT_ROOT="$WR" "$A" status | awk -F '\t' -v i="$d_id" '$1 == i { f = 1 } END { exit !f }' && echo 1 || echo 0)"
+  if command -v node > /dev/null 2>&1; then
+    out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap --json 2>/dev/null)"
+    assert 'reap --json lists the dirty worktree under kept' "$(printf '%s' "$out" | D="$d_id" node -e 'const r = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(r.reaped === 0 && r.kept.length === 1 && r.kept[0].id === process.env.D && r.kept[0].reason !== "" ? 0 : 1)' 2>/dev/null && echo 1 || echo 0)"
+  else
+    printf '  skip T9 --json case (needs node)\n'
+  fi
+  git -C "$WT/repo" worktree remove --force "$d_path" 2>/dev/null
+  rm -rf -- "$WT"
+else
+  printf '  skip T9 worktree cases (needs git)\n'
+fi
+
 # T7: --json on status/procs/reap (hostile values escaped), exit codes 3 (fail closed) and 4 (lock)
 is_json() { node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; }
 if command -v node > /dev/null 2>&1; then
