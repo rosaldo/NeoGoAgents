@@ -16,7 +16,8 @@ video's own directory (the working directory): `scene.json`, `assets/`,
 ## 1. Check the tools
 
 Run `${CLAUDE_SKILL_DIR}/scripts/check-deps`. Exit 1 lists what is missing and
-how to install it; stop and tell the user. It installs Chromium by itself.
+how to install it; stop and tell the user. A missing Playwright Chromium is never
+downloaded without consent: ask the user, then rerun with `--install-browser`.
 
 ## 2. Gather
 

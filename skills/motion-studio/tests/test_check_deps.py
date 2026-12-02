@@ -1,4 +1,5 @@
-"""check-deps fails fast on a missing tool or codec and installs Chromium when absent.
+#!/usr/bin/env -S uvx python
+"""check-deps fails fast on a missing tool or codec and downloads Chromium only with consent.
 
 Every external command is faked inside a private PATH, so no case needs the
 network or the real ffmpeg/uvx.
@@ -39,9 +40,10 @@ class CheckDepsTest(unittest.TestCase):
         make = f'mkdir -p "{self.browsers}/chromium_headless_shell-1"' if installs else ":"
         self.fake("uvx", f'echo "$*" >> "{self.uv_log}"\n{make}')
 
-    def run_script(self):
+    def run_script(self, *args):
         env = {"PATH": str(self.bin), "HOME": str(self.tmp), "PLAYWRIGHT_BROWSERS_PATH": str(self.browsers)}
-        return subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True)
+        # stdin is not a TTY here, so check-deps cannot prompt.
+        return subprocess.run([str(SCRIPT), *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
     def test_missing_ffmpeg_fails_with_instruction(self):
         self.fake_uvx()
@@ -57,10 +59,18 @@ class CheckDepsTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("libvpx-vp9", r.stdout + r.stderr)
 
-    def test_missing_chromium_is_installed_through_uvx(self):
+    def test_missing_chromium_without_consent_is_not_downloaded(self):
         self.fake_uvx()
         self.fake_ffmpeg()
         r = self.run_script()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(self.uv_log.exists(), "downloaded Chromium without consent")
+        self.assertIn("--install-browser", r.stderr)
+
+    def test_missing_chromium_is_installed_through_uvx_with_consent_flag(self):
+        self.fake_uvx()
+        self.fake_ffmpeg()
+        r = self.run_script("--install-browser")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         args = self.uv_log.read_text()
         self.assertRegex(args, r"--from playwright==\d+\.\d+\.\d+ playwright install chromium")
@@ -68,7 +78,7 @@ class CheckDepsTest(unittest.TestCase):
     def test_chromium_still_missing_after_install_fails(self):
         self.fake_uvx(installs=False)
         self.fake_ffmpeg()
-        self.assertNotEqual(self.run_script().returncode, 0)
+        self.assertNotEqual(self.run_script("--install-browser").returncode, 0)
 
     def test_present_chromium_skips_install(self):
         self.fake_uvx()

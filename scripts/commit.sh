@@ -83,6 +83,7 @@ gate() {
   run_check tests/test-convert-outputs.sh
   run_check tests/test-versioning.sh
   run_check tests/test-push.sh
+  run_check skills/motion-studio/tests/test_check_deps.py
 
   # The engine is checked when the commit touches it, and always on --gate (the
   # push path), where nothing is staged.

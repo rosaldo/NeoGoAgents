@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 # check-deps — verify every motion-studio dependency before any other step.
 # One line per problem on stderr; exit 1 if anything is missing. A missing
-# Playwright Chromium is installed through uvx and checked again.
+# Playwright Chromium is downloaded through uvx only with consent: the
+# --install-browser flag, or a yes at the prompt on a terminal. Without either
+# it downloads nothing, says how to consent and exits 1.
+#
+# Usage: check-deps [--install-browser]
 set -uo pipefail
+
+install_browser=0
+case "${1:-}" in
+  "") ;;
+  --install-browser) install_browser=1 ;;
+  *) printf "usage: check-deps [--install-browser]\n" >&2; exit 2 ;;
+esac
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLAYWRIGHT_VERSION="$(cat "$HERE/playwright-version")"
@@ -44,9 +55,19 @@ fi
 (( problems == 0 )) || exit 1
 
 if ! has_chromium; then
-  printf 'installing Playwright Chromium (playwright==%s)\n' "$PLAYWRIGHT_VERSION" >&2
+  install_cmd="uvx --from playwright==$PLAYWRIGHT_VERSION playwright install chromium"
+  answer=""
+  if (( ! install_browser )) && [[ -t 0 ]]; then
+    read -r -p "Playwright Chromium is missing. Download it (playwright==$PLAYWRIGHT_VERSION) into $(browsers_dir)? [y/N] " answer
+    [[ "$answer" == [yY]* ]] && install_browser=1
+  fi
+  if (( ! install_browser )); then
+    problem "Playwright Chromium — not downloaded without consent; rerun with --install-browser, or run: $install_cmd"
+    exit 1
+  fi
+  printf "installing Playwright Chromium (playwright==%s) into %s\n" "$PLAYWRIGHT_VERSION" "$(browsers_dir)" >&2
   uvx --from "playwright==$PLAYWRIGHT_VERSION" playwright install chromium >&2
-  has_chromium || { problem "Playwright Chromium — uvx --from playwright==$PLAYWRIGHT_VERSION playwright install chromium"; exit 1; }
+  has_chromium || { problem "Playwright Chromium — install failed; run: $install_cmd"; exit 1; }
 fi
 
 printf 'ok: uvx, ffmpeg (libx264, libvpx-vp9, libopus), ffprobe, Playwright Chromium\n'
