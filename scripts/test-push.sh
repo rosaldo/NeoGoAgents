@@ -36,6 +36,11 @@ mkdir -p "$T/scripts" "$T/skills/demo" "$WORK/bin"
 for s in commit.sh gen-changelog.sh lib-version.sh push.sh; do
   cp "$REPO_ROOT/scripts/$s" "$T/scripts/$s" 2>/dev/null
 done
+# commit.sh fails on a missing gate check: a passing stub for each one it lists.
+while IFS= read -r c; do
+  mkdir -p "$(dirname "$T/scripts/$c")"
+  printf '#!/bin/sh\nexit 0\n' > "$T/scripts/$c"; chmod +x "$T/scripts/$c"
+done < <(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh")
 printf 'dist/\n' > "$T/.gitignore"
 printf '# demo\nbinary=demo\nurl=\n' > "$T/skills/demo/release.conf"
 cat > "$T/scripts/build-demo.sh" <<'EOF'

@@ -36,6 +36,17 @@ mkdir -p "$T/scripts"
 for s in commit.sh gen-changelog.sh backfill-version-tags.sh lib-version.sh; do
   cp "$REPO_ROOT/scripts/$s" "$T/scripts/$s" 2>/dev/null
 done
+# commit.sh fails on a missing gate check, so the fake repo gets a passing stub
+# for every check the real gate lists.
+stub_checks() {
+  local c
+  while IFS= read -r c; do
+    mkdir -p "$(dirname "$1/scripts/$c")"
+    printf '#!/bin/sh\nexit 0\n' > "$1/scripts/$c"; chmod +x "$1/scripts/$c"
+  done < <(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh")
+}
+stub_checks "$T"
+first_check="$(sed -n 's/^ *run_check \([^ ]*\).*/\1/p' "$REPO_ROOT/scripts/commit.sh" | head -1)"
 git -C "$T" add scripts 2>/dev/null
 
 # commit_as <author> <subject> — one commit touching its own file.
@@ -114,6 +125,17 @@ check "gate failure blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse 
 check "gate failure leaves VERSION and tags alone" '[[ "$(cat "$T/VERSION")" == 2.0.0 && -z "$(git -C "$T" tag -l v2.0.1)" ]]'
 
 git -C "$T" rm -q --cached broken.sh; rm "$T/broken.sh"
+
+# A check that was moved or deleted must fail the gate, never empty it in silence.
+mv "$T/scripts/$first_check" "$WORK/stub"
+echo y > "$T/g-missing"; git -C "$T" add g-missing
+"$T/scripts/commit.sh" fix "missing check" > "$WORK/out" 2>&1
+check "a missing gate check blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]]'
+check "the error names the missing check" 'grep -q "$first_check" "$WORK/out" && grep -q "not found" "$WORK/out"'
+mv "$WORK/stub" "$T/scripts/$first_check"; chmod -x "$T/scripts/$first_check"
+"$T/scripts/commit.sh" fix "check not executable" > "$WORK/out" 2>&1
+check "a non-executable gate check blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "chmod +x" "$WORK/out"'
+chmod +x "$T/scripts/$first_check"; git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
 if command -v go > /dev/null; then
   # A committed engine with a data race: --gate stages nothing, so this only
   # fails if --gate tests the engine anyway and with -race.

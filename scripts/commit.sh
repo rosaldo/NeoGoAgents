@@ -28,11 +28,13 @@ usage() {
 }
 
 # run_check <script> — runs a repo check quietly; on failure shows its output and stops.
-# A check that does not exist is skipped: the gate runs what the repo has.
+# A missing or non-executable check FAILS the gate: a moved or deleted check must
+# never empty the gate in silence.
 run_check() {
   local name="$1" script="$REPO_DIR/scripts/$1" out
   shift
-  [[ -x "$script" ]] || return 0
+  [[ -f "$script" ]] || fail "gate check scripts/$name not found — restore it, or update its run_check line in scripts/commit.sh"
+  [[ -x "$script" ]] || fail "gate check scripts/$name is not executable — run: chmod +x scripts/$name"
   echo "-> gate: $name${*+ $*}"
   out="$("$script" "$@" 2>&1)" || { echo "$out"; fail "$name failed — fix it, then commit again"; }
 }
