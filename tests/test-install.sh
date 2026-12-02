@@ -1409,9 +1409,10 @@ n1_shim() {
   chmod 755 "$n1_home/bin/neogo-artifacts"
 }
 # n1_run <TMPDIR mode> — runs the wrapper with its own TMPDIR; sets N1_RC, N1_RUNS, N1_LEFT (neogo-wrap.* entries left).
+# N1_REAL picks another real binary directory; N1_PRE is prepended to PATH.
 n1_run() {
   local t; t="$(mktemp -d "$n1_home/tmp.XXXXXX")"; chmod "$1" "$t"; : > "$n1_home/runs"
-  (cd "$n1_home" && env -u NEOGO_ART_ID N1_TMP="$t" TMPDIR="$t" PATH="$n1_home/bin:$n1_real:$PATH" timeout 30 "$n1_home/bin/claude" q >/dev/null 2>"$n1_home/err"); N1_RC=$?
+  (cd "$n1_home" && env -u NEOGO_ART_ID N1_TMP="$t" TMPDIR="$t" PATH="${N1_PRE:-}$n1_home/bin:${N1_REAL:-$n1_real}:$PATH" timeout 30 "$n1_home/bin/claude" q >/dev/null 2>"$n1_home/err"); N1_RC=$?
   N1_RUNS="$(cat "$n1_home/runs")"; N1_LEFT="$(find "$t" -maxdepth 1 -name 'neogo-wrap.*' ! -name '*.old' | wc -l | tr -d ' ')"
   chmod -R u+w "$t"
 }
@@ -1441,6 +1442,32 @@ for n1_v in "$n1_home/v/neogo-wrap.victim" "$n1_home/v/neogo-wrap.d/mark"; do
   n1_out="$(env -u NEOGO_ART_ID NEOGO_WRAP_MARK="$n1_v" timeout 30 "$n1_home/launcher" exec -- sh -c 'echo "ok${NEOGO_WRAP_MARK:-}"; exit 5' 2>/dev/null)"; n1_rc=$?
   assert_eq "5 ok keep" "$n1_rc $n1_out $(cat "$n1_v" 2>/dev/null)" "T10 N7: exec keeps a forged marker (${n1_v#"$n1_home/v/"}) and CMD's exit status"
 done
+# T10 (QA round 4): a TERM/HUP sent to the wrapper's PID alone reaches the harness at once and
+# is the wrapper's exit status (N2); one that comes before the start starts nothing (N2); the
+# cleanup never removes a directory swapped in under the marker's name (N8); and a marker the
+# launcher cannot delete never runs the real binary twice (N9).
+n2_real="$n1_home/real2"; mkdir -p "$n2_real"; chmod 755 "$n2_real"
+# The stub signals the wrapper (its launcher's parent) and then outlives any test timeout.
+printf '#!/bin/sh\nprintf "x" >> "%s/runs"\nw="$(awk '"'"'/^PPid:/ { print $2 }'"'"' "/proc/$PPID/status")"\nkill -s "$N2_SIG" "$w"\nexec sleep 20\n' "$n1_home" > "$n2_real/claude"
+chmod 755 "$n2_real/claude"
+n1_shim 'exec "$L" "$@"'
+for n2_sig in TERM:143 HUP:129; do
+  SECONDS=0; N1_REAL="$n2_real" N2_SIG="${n2_sig%%:*}" n1_run 700
+  assert_eq "${n2_sig#*:} x 0 1" "$N1_RC $N1_RUNS $N1_LEFT $(( SECONDS < 10 ))" "T10 N2: ${n2_sig%%:*} to the wrapper's PID alone stops the harness now, exits ${n2_sig#*:}, leaves no marker"
+done
+n1_shim 'kill -TERM "$PPID"; sleep 1; exec "$L" "$@"'
+n1_run 700
+assert_eq "143 0" "$N1_RC $N1_LEFT$N1_RUNS" "T10 N2: a TERM to the wrapper's PID before the start runs nothing and exits 143"
+# N8: our own marker directory renamed away and another of our directories renamed to its name.
+n1_shim '"$L" "$@"; rc=$?; mv "$e" "$e.old"; mkdir -m 700 "$N1_TMP/victim"; : > "$N1_TMP/victim/keep"; mv "$N1_TMP/victim" "$e"; printf %s "$e" > "$N1_TMP/../e"; exit "$rc"'
+n1_run 777
+assert_eq "7 x 1" "$N1_RC $N1_RUNS $([[ -f "$(cat "$n1_home/e")/keep" ]] && echo 1 || echo 0)" "T10 N8: the wrapper never removes a directory swapped in under its marker's name"
+# N9: rm fails on the marker only.
+n9_bin="$n1_home/rmfail"; mkdir -p "$n9_bin"
+printf '#!/bin/sh\nfor a; do case "$a" in */neogo-wrap.*/mark) exit 1 ;; esac; done\nexec %s "$@"\n' "$(command -v rm)" > "$n9_bin/rm"; chmod 755 "$n9_bin/rm"
+n1_shim 'exec "$L" "$@"'
+N1_PRE="$n9_bin:" n1_run 700
+assert_eq "7 x" "$N1_RC $N1_RUNS" "T10 N9: a marker the launcher cannot delete runs the real binary once (fail open), never twice"
 # Case: a HOME whose path merely starts with the repo path (".../NeoGoAgents-home")
 # is not a repo reference: the check compares the exact path, not a substring.
 b1_repo="$(sandbox b1-lookup)/NeoGoAgents"

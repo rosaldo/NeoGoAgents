@@ -50,33 +50,51 @@ if [[ -z "$real" ]]; then
 fi
 # Already inside a launcher (a harness started from a managed shell): the outer one cleans up.
 [[ -z "${NEOGO_ART_ID:-}" ]] || exec "$real" "$@"
-mdir='' mark='' mdir_id='' sig=0 in_launcher=''
-# Removing the marker directory never fails the wrapper nor changes its exit status.
-cleanup() { [[ -z "$mdir" ]] || rm -rf -- "$mdir" 2>/dev/null || true; }
-unmanaged() { cleanup; warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
+mdir='' mark='' mdir_id='' sig=0 signame='' started='' lpid=''
 # private_dir <dir> — a directory (not a symlink) owned by us with mode 700 and no ACL.
 private_dir() {
   local m
   [[ -d "$1" && ! -L "$1" && -O "$1" ]] && m="$(ls -ld -- "$1" 2>/dev/null)" && [[ "$m" == drwx------[\ .@]* ]]
 }
-# A signal while the launcher runs reaches it too and is answered by its exit status; before
-# (or instead of) the launcher it ends the wrapper. EXIT removes the marker directory in all cases.
-on_signal() { if [[ -n "$in_launcher" ]]; then sig="$1"; else exit "$1"; fi; }
+# ours — the marker directory is still the one we created: same inode, ours, 700, not a symlink.
+ours() { [[ -n "$mdir_id" ]] && private_dir "$mdir" && [[ "$(ls -di -- "$mdir" 2>/dev/null)" == "$mdir_id" ]]; }
+# Cleanup touches the marker directory only while it is still ours, and never recursively: a
+# directory swapped in under that name (another one of ours, renamed there) is left alone.
+# It never fails the wrapper nor changes its exit status.
+cleanup() { ! ours || { rm -f -- "$mark"; rmdir -- "$mdir"; } 2>/dev/null || true; }
+unmanaged() { cleanup; warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
+# A signal before the launcher starts ends the wrapper (nothing ran). Once it started, the
+# signal is passed on to the launcher (which stops CMD), and the wrapper exits 128+n with
+# nothing started by it. EXIT cleans the marker directory in all cases.
+on_signal() {
+  sig="$1" signame="$2"
+  [[ -n "$started" ]] || exit "$1"
+  [[ -z "$lpid" ]] || kill -s "$2" "$lpid" 2>/dev/null || true
+}
 trap cleanup EXIT
-trap 'on_signal 129' HUP; trap 'on_signal 130' INT; trap 'on_signal 143' TERM
+trap 'on_signal 129 HUP' HUP; trap 'on_signal 130 INT' INT; trap 'on_signal 143 TERM' TERM
 [[ -x "$self_dir/neogo-artifacts" ]] || unmanaged "$self_dir/neogo-artifacts is missing" "$@"
 # The launcher deletes the marker right before it starts the real binary: if it is still there
 # when the launcher returns, the launcher failed before the start and nothing ran yet. It lives
 # in a private directory (700, ours) so no other user can recreate, swap or pin it; a directory
 # that is no longer the one we created (removed, replaced, a symlink) counts as "started".
-mdir="$(mktemp -d "${TMPDIR:-/tmp}/neogo-wrap.XXXXXX" 2>/dev/null)" && chmod 700 "$mdir" \
-  && mark="$mdir/mark" && : > "$mark" && mdir_id="$(ls -di -- "$mdir")" \
+mdir="$(mktemp -d "${TMPDIR:-/tmp}/neogo-wrap.XXXXXX" 2>/dev/null)" && mdir_id="$(ls -di -- "$mdir")" \
+  && chmod 700 "$mdir" && mark="$mdir/mark" && : > "$mark" \
   || unmanaged "cannot create a private marker directory in ${TMPDIR:-/tmp}" "$@"
-rc=0 in_launcher=1
-NEOGO_WRAP_MARK="$mark" NEOGO_TOOL="${NEOGO_TOOL:-$tool}" "$self_dir/neogo-artifacts" exec -- "$real" "$@" || rc=$?
-in_launcher=''
-if [[ -f "$mark" && ! -L "$mark" ]] && private_dir "$mdir" && [[ "$(ls -di -- "$mdir" 2>/dev/null)" == "$mdir_id" ]]; then
+# In the background so a signal to this PID is handled now (a foreground child defers the trap).
+# Without job control a background child ignores INT/QUIT and reads /dev/null: undo both.
+started=1
+( trap - INT QUIT; NEOGO_WRAP_MARK="$mark" NEOGO_TOOL="${NEOGO_TOOL:-$tool}" exec "$self_dir/neogo-artifacts" exec -- "$real" "$@" ) <&0 &
+lpid=$!
+[[ -z "$signame" ]] || kill -s "$signame" "$lpid" 2>/dev/null || true
+# wait returns >128 when a trapped signal interrupts it: wait again while the launcher runs.
+while :; do
+  rc=0; wait "$lpid" || rc=$?
+  (( rc > 128 )) && kill -0 "$lpid" 2>/dev/null || break
+done
+if [[ -f "$mark" && ! -L "$mark" ]] && ours; then
   (( sig == 0 )) || exit "$sig"   # stopped by a signal before the start: do not start it now
   unmanaged "$self_dir/neogo-artifacts failed before starting $name (exit $rc)" "$@"
 fi
+(( sig == 0 )) || exit "$sig"
 exit "$rc"

@@ -971,9 +971,22 @@ _cmd_exec() {
     [[ -z "$mark" ]] || rm -f -- "$mark"
     exec "$@"
   fi
-  # A handler (not an ignore) is reset in the child: Ctrl-C reaches CMD, and cleanup still runs.
-  trap ':' INT TERM HUP
-  ( eval "$envs"; export TMPDIR="${line#*$'\t'}"; [[ -z "$mark" ]] || rm -f -- "$mark"; exec "$@" ) || rc=$?
+  # CMD runs in the background so a TERM/HUP sent to this launcher (a supervisor, or the wrapper
+  # passing on its own) reaches CMD now; cleanup still runs after. INT is not passed on: a
+  # Ctrl-C already reaches CMD from the terminal. Without job control a background child
+  # ignores INT/QUIT and reads /dev/null: the child undoes both. A marker that cannot be
+  # deleted stops CMD from starting (exit 1), so the wrapper runs it once, never twice.
+  local cpid='' csig=''
+  _fwd() { csig="$1"; [[ -z "$cpid" ]] || kill -s "$1" "$cpid" 2>/dev/null || true; }
+  trap ':' INT; trap '_fwd TERM' TERM; trap '_fwd HUP' HUP
+  ( trap - INT QUIT TERM HUP; eval "$envs"; export TMPDIR="${line#*$'\t'}"
+    [[ -z "$mark" ]] || rm -f -- "$mark" || exit 1; exec "$@" ) <&0 &
+  cpid=$!
+  [[ -z "$csig" ]] || kill -s "$csig" "$cpid" 2>/dev/null || true
+  while :; do
+    rc=0; wait "$cpid" || rc=$?
+    (( rc > 128 )) && kill -0 "$cpid" 2>/dev/null || break
+  done
   trap - INT TERM HUP
   ( unset NEOGO_ART_ID; _cmd_scope_end session-end 0 --session "$sid" ) > /dev/null \
     || _warn "session-end $sid failed (exit $?)"
