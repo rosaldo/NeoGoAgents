@@ -10,7 +10,7 @@ One voice entry point, two paths. Pick by what the user has, not by habit.
 
 ## Path A — on-device Moonshine
 
-No API keys, no cloud, no substituting Whisper, OpenAI Realtime or a hosted STT/TTS API when on-device was requested. Verify the installed SDK against live docs before writing code; model memory is not enough. Code samples run through `uvx --with moonshine-voice python -c "..."` (or the project's pinned wrapper) — never a bare interpreter or a package-manager install command.
+No API keys, no cloud, no substituting Whisper, OpenAI Realtime or a hosted STT/TTS API when on-device was requested. Verify the installed SDK against live docs before writing code; model memory is not enough. Code samples run through `uvx --with moonshine-voice==0.1.6 python -c "..."` (or the project's pinned wrapper) — never a bare interpreter or a package-manager install command.
 
 - Construct → setters → `load()` → `start()`. Constructors are cheap; `load()` is the slow, fallible call that may populate a local model cache. Set options before loading.
 - `MicTranscriber` for a live microphone, `Transcriber` when feeding PCM/WAV, `AgentFlow` for spoken conversational flows (do not assemble its internal pieces unless asked), `TextToSpeech` for playback and voice design.
