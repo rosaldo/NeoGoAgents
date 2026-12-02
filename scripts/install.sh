@@ -2558,16 +2558,16 @@ def read_bytes(path, label, code=EXIT_IO):
     try:
         return path.read_bytes()
     except OSError as exc:
-        error(code, "nao foi possivel ler %s (%s)" % (label, exc.strerror or exc),
-              "verifique se o arquivo existe e e legivel: %s" % path)
+        error(code, "cannot read %s (%s)" % (label, exc.strerror or exc),
+              "check that the file exists and is readable: %s" % path)
 
 
 def decode(data, path):
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        error(EXIT_FAIL_CLOSED, "%s nao e UTF-8 valido (byte %d)" % (path, exc.start),
-              "converta o arquivo para UTF-8 sem BOM: %s" % path)
+        error(EXIT_FAIL_CLOSED, "%s is not valid UTF-8 (byte %d)" % (path, exc.start),
+              "convert the file to UTF-8 without BOM: %s" % path)
 
 
 MARKER_TOKEN = re.compile(r"\b(BEGIN|END)\s+(neogo-[A-Za-z0-9_-]+)\b")
@@ -2589,66 +2589,66 @@ def exact_lines(text, marker):
 def block_contract(block_bytes, label):
     text = decode(block_bytes, label)
     if not text.endswith("\n"):
-        error(EXIT_FAIL_CLOSED, "%s nao termina com newline" % label,
-              "acrescente o newline final ao bloco: %s" % label)
+        error(EXIT_FAIL_CLOSED, "%s does not end with a newline" % label,
+              "add the final newline to the block: %s" % label)
     lines = text.splitlines(keepends=True)
     begin, end = lines[0].rstrip("\r\n"), lines[-1].rstrip("\r\n")
     begin_m, end_m = MARKER_TOKEN.search(begin), MARKER_TOKEN.search(end)
     if not begin_m or begin_m.group(1).upper() != "BEGIN":
-        error(EXIT_FAIL_CLOSED, "marcador BEGIN ausente/invalido em %s: %r" % (label, begin),
-              "a primeira linha deve ser um marcador BEGIN neogo-* valido")
+        error(EXIT_FAIL_CLOSED, "missing/invalid BEGIN marker in %s: %r" % (label, begin),
+              "the first line must be a valid neogo-* BEGIN marker")
     if not end_m or end_m.group(1).upper() != "END":
-        error(EXIT_FAIL_CLOSED, "marcador END ausente/invalido em %s: %r" % (label, end),
-              "a ultima linha deve ser um marcador END neogo-* correspondente")
+        error(EXIT_FAIL_CLOSED, "missing/invalid END marker in %s: %r" % (label, end),
+              "the last line must be the matching neogo-* END marker")
     if begin_m.group(2).lower() != end_m.group(2).lower():
-        error(EXIT_FAIL_CLOSED, "par BEGIN/END divergente em %s (%s != %s)"
+        error(EXIT_FAIL_CLOSED, "mismatched BEGIN/END pair in %s (%s != %s)"
               % (label, begin_m.group(2), end_m.group(2)),
-              "use o mesmo nome neogo-* no BEGIN e no END")
+              "use the same neogo-* name in BEGIN and END")
     if not MARKER_LINE.fullmatch(begin) or not MARKER_LINE.fullmatch(end):
-        error(EXIT_FAIL_CLOSED, "marcador parcial/malformado em %s" % label,
-              "use a forma exata do marcador (HTML/#/ // ou string JSON)")
+        error(EXIT_FAIL_CLOSED, "partial/malformed marker in %s" % label,
+              "use the exact marker form (HTML, #, // or JSON string)")
     if begin == end or text.count(begin) != 1 or text.count(end) != 1:
-        error(EXIT_FAIL_CLOSED, "marcadores duplicados/parciais em %s" % label,
-              "deixe exatamente um par %s / %s no bloco" % (begin, end))
+        error(EXIT_FAIL_CLOSED, "duplicated/partial markers in %s" % label,
+              "leave exactly one %s / %s pair in the block" % (begin, end))
     for raw in lines[1:-1]:
         marker = raw.rstrip("\r\n")
         if MARKER_TOKEN.search(marker) and text.count(marker) != 1:
-            error(EXIT_FAIL_CLOSED, "marcador interno duplicado em %s: %s" % (label, marker),
-                  "remova a duplicacao de %s antes de sincronizar" % marker)
+            error(EXIT_FAIL_CLOSED, "duplicated inner marker in %s: %s" % (label, marker),
+                  "remove the duplicate of %s before syncing" % marker)
     return begin, end, text
 
 
 def splice_text(existing, block_text, begin, end, label, style):
     if style == "toml" and not begin.lstrip().startswith("#"):
-        error(EXIT_FAIL_CLOSED, "marcador TOML invalido em %s: %s" % (label, begin),
-              "use um comentario TOML, por exemplo # %s" % begin)
+        error(EXIT_FAIL_CLOSED, "invalid TOML marker in %s: %s" % (label, begin),
+              "use a TOML comment, for example # %s" % begin)
     if style == "js" and not begin.lstrip().startswith("//"):
-        error(EXIT_FAIL_CLOSED, "marcador JS invalido em %s: %s" % (label, begin),
-              "use um comentario JS, por exemplo // %s" % begin)
+        error(EXIT_FAIL_CLOSED, "invalid JS marker in %s: %s" % (label, begin),
+              "use a JS comment, for example // %s" % begin)
     if style == "md" and not begin.lstrip().startswith("<!--"):
-        error(EXIT_FAIL_CLOSED, "marcador Markdown invalido em %s: %s" % (label, begin),
-              "use um comentario HTML, por exemplo %s" % begin)
+        error(EXIT_FAIL_CLOSED, "invalid Markdown marker in %s: %s" % (label, begin),
+              "use an HTML comment, for example %s" % begin)
     text = decode(existing, label)
     nl = newline_of(text)
     b_lines, e_lines = exact_lines(text, begin), exact_lines(text, end)
     b_sub, e_sub = text.count(begin), text.count(end)
     if not b_lines and not e_lines:
         if b_sub or e_sub:
-            error(EXIT_FAIL_CLOSED, "marcador parcial em %s" % label,
-                  "remova o trecho incompleto de %s antes de sincronizar" % label)
+            error(EXIT_FAIL_CLOSED, "partial marker in %s" % label,
+                  "remove the incomplete part of %s before syncing" % label)
         prefix = text + (nl if text and not text.endswith("\n") else "")
-        return (prefix + block_text).encode("utf-8"), "acrescentar bloco"
+        return (prefix + block_text).encode("utf-8"), "append block"
     if len(b_lines) == 1 and len(e_lines) == 1 and b_sub == 1 and e_sub == 1:
         if b_lines[0] >= e_lines[0]:
-            error(EXIT_FAIL_CLOSED, "bloco fora de ordem em %s" % label,
-                  "coloque %s antes de %s" % (begin, end))
+            error(EXIT_FAIL_CLOSED, "block out of order in %s" % label,
+                  "put %s before %s" % (begin, end))
         lines = text.splitlines(keepends=True)
         out = "".join(lines[:b_lines[0]]) + block_text + "".join(lines[e_lines[0] + 1:])
-        return out.encode("utf-8"), "substituir somente o bloco"
+        return out.encode("utf-8"), "replace the block only"
     error(EXIT_FAIL_CLOSED,
-          "bloco parcial ou duplicado em %s (BEGIN=%d/%d END=%d/%d)"
+          "partial or duplicated block in %s (BEGIN=%d/%d END=%d/%d)"
           % (label, len(b_lines), b_sub, len(e_lines), e_sub),
-          "restaure exatamente um par %s / %s em %s" % (begin, end, label))
+          "restore exactly one %s / %s pair in %s" % (begin, end, label))
 
 
 def append_line(existing, line, label):
@@ -2656,12 +2656,12 @@ def append_line(existing, line, label):
     nl = newline_of(text)
     found = exact_lines(text, line)
     if len(found) > 1:
-        error(EXIT_FAIL_CLOSED, "linha %s duplicada em %s" % (line, label),
-              "remova as duplicatas manualmente antes de sincronizar")
+        error(EXIT_FAIL_CLOSED, "line %s duplicated in %s" % (line, label),
+              "remove the duplicates by hand before syncing")
     if len(found) == 1:
-        return existing, "inalterado"
+        return existing, "unchanged"
     prefix = text + (nl if text and not text.endswith("\n") else "")
-    return (prefix + line + nl).encode("utf-8"), "acrescentar linha ausente"
+    return (prefix + line + nl).encode("utf-8"), "append missing line"
 
 
 def is_neogo(entry):
@@ -2674,12 +2674,12 @@ def merge_json_array(current, incoming, label):
     if current is None:
         current = []
     if not isinstance(current, list) or not isinstance(incoming, list):
-        error(EXIT_FAIL_CLOSED, "estrutura de hooks/plugins invalida em %s" % label,
-              "corrija o JSON para usar arrays em hooks/plugins")
+        error(EXIT_FAIL_CLOSED, "invalid hooks/plugins structure in %s" % label,
+              "fix the JSON to use arrays in hooks/plugins")
     hits = [entry for entry in current if is_neogo(entry)]
     if len(hits) > 1:
-        error(EXIT_FAIL_CLOSED, "entry neogo duplicada em %s (%d ocorrencias)" % (label, len(hits)),
-              "remova as entradas neogo excedentes antes de sincronizar")
+        error(EXIT_FAIL_CLOSED, "duplicated neogo entry in %s (%d occurrences)" % (label, len(hits)),
+              "remove the extra neogo entries before syncing")
     return [entry for entry in current if not is_neogo(entry)] + list(incoming)
 
 
@@ -2697,47 +2697,47 @@ def merge_json(existing, block_text, label):
     try:
         base = json.loads(text) if text.strip() else {}
     except json.JSONDecodeError as exc:
-        error(EXIT_FAIL_CLOSED, "JSON invalido em %s (linha %d coluna %d)"
-              % (label, exc.lineno, exc.colno), "corrija o JSON de %s antes de sincronizar" % label)
+        error(EXIT_FAIL_CLOSED, "invalid JSON in %s (line %d column %d)"
+              % (label, exc.lineno, exc.colno), "fix the JSON of %s before syncing" % label)
     if not isinstance(base, dict):
-        error(EXIT_FAIL_CLOSED, "raiz de %s nao e objeto JSON" % label,
-              "a raiz de %s deve ser um objeto" % label)
+        error(EXIT_FAIL_CLOSED, "root of %s is not a JSON object" % label,
+              "the root of %s must be an object" % label)
     try:
         fragment = json.loads("{\n" + block_text + "\n}")
     except json.JSONDecodeError as exc:
-        error(EXIT_FAIL_CLOSED, "fragmento JSON invalido em %s (linha %d coluna %d)"
+        error(EXIT_FAIL_CLOSED, "invalid JSON fragment in %s (line %d column %d)"
               % (label, exc.lineno, exc.colno),
-              "o registration.block deve ser um fragmento de objeto JSON valido")
+              "registration.block must be a valid JSON object fragment")
     marker_keys = [key for key in fragment if key.startswith("BEGIN ") or key.startswith("END ")]
     if not marker_keys or not any(k.startswith("BEGIN ") for k in marker_keys) \
             or not any(k.startswith("END ") for k in marker_keys):
-        error(EXIT_FAIL_CLOSED, "par de marcadores incompleto no fragmento de %s" % label,
-              "forneca exatamente um par BEGIN/END em registration.block")
+        error(EXIT_FAIL_CLOSED, "incomplete marker pair in the fragment of %s" % label,
+              "provide exactly one BEGIN/END pair in registration.block")
     for marker in marker_keys:
         if text.count(marker) > 1:
-            error(EXIT_FAIL_CLOSED, "marcador %s duplicado em %s" % (marker, label),
-                  "remova as ocorrencias excedentes antes de sincronizar")
+            error(EXIT_FAIL_CLOSED, "marker %s duplicated in %s" % (marker, label),
+                  "remove the extra occurrences before syncing")
     begin_keys = [k for k in marker_keys if k.startswith("BEGIN ")]
     end_keys = [k for k in marker_keys if k.startswith("END ")]
     if (text.count(begin_keys[0]) == 0) != (text.count(end_keys[0]) == 0):
-        error(EXIT_FAIL_CLOSED, "marcador parcial em %s (BEGIN=%d END=%d)"
+        error(EXIT_FAIL_CLOSED, "partial marker in %s (BEGIN=%d END=%d)"
               % (label, text.count(begin_keys[0]), text.count(end_keys[0])),
-              "restaure o par %s / %s em %s" % (begin_keys[0], end_keys[0], label))
+              "restore the %s / %s pair in %s" % (begin_keys[0], end_keys[0], label))
     for marker in marker_keys:
         base.pop(marker, None)
     payload = {k: v for k, v in fragment.items() if k not in marker_keys}
     if not payload or set(payload) - {"hooks", "plugin", "plugins"}:
-        error(EXIT_FAIL_CLOSED, "chaves nao suportadas no fragmento de %s" % label,
-              "use somente hooks, plugin ou plugins com uma entry neogo objeto")
+        error(EXIT_FAIL_CLOSED, "unsupported keys in the fragment of %s" % label,
+              "use only hooks, plugin or plugins with one neogo object entry")
     injected = False
     for key, value in payload.items():
         if key == "hooks":
             if not isinstance(value, dict):
-                error(EXIT_FAIL_CLOSED, "hooks invalido no fragmento de %s" % label,
-                      "hooks deve ser um objeto de eventos")
+                error(EXIT_FAIL_CLOSED, "invalid hooks in the fragment of %s" % label,
+                      "hooks must be an object of events")
             target_hooks = base.setdefault("hooks", {})
             if not isinstance(target_hooks, dict):
-                error(EXIT_FAIL_CLOSED, "hooks invalido em %s" % label, "corrija hooks para objeto JSON")
+                error(EXIT_FAIL_CLOSED, "invalid hooks in %s" % label, "fix hooks to be a JSON object")
             for event, entries in value.items():
                 merged = merge_json_array(target_hooks.get(event), entries,
                                           "%s:hooks.%s" % (label, event))
@@ -2750,10 +2750,10 @@ def merge_json(existing, block_text, label):
                 injected = inject_markers(merged, marker_keys, fragment)
             base[key] = merged
     if not injected:
-        error(EXIT_FAIL_CLOSED, "nenhuma entry neogo objeto encontrada em %s" % label,
-              "adicione uma entry com a chave neogo e valor objeto ao registration.block")
+        error(EXIT_FAIL_CLOSED, "no neogo object entry found in %s" % label,
+              "add an entry with the neogo key and an object value to registration.block")
     return (json.dumps(base, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), \
-        "merge JSON da entry neogo (com marcadores)"
+        "JSON merge of the neogo entry (with markers)"
 
 
 def style_for(path):
@@ -2777,8 +2777,8 @@ def spec_parts(spec, adapter):
         scope, relative = "user", spec
     if (not relative or relative.startswith("/") or ".." in relative or "\\" in relative
             or not all(c.isascii() and (c.isalnum() or c in "._/-") for c in relative)):
-        error(EXIT_FAIL_CLOSED, "destino inseguro em adapter %s: %s" % (adapter, spec),
-              "use um caminho relativo sem '..', opcionalmente com repo: ou ~/")
+        error(EXIT_FAIL_CLOSED, "unsafe destination in adapter %s: %s" % (adapter, spec),
+              "use a relative path without '..', optionally with repo: or ~/")
     return scope, relative
 
 
@@ -2791,63 +2791,63 @@ def canonical_ids():
     try:
         data = json.loads(decode(read_bytes(TOOLS, "tools.json", EXIT_USAGE), str(TOOLS)))
     except json.JSONDecodeError as exc:
-        error(EXIT_USAGE, "tools.json invalido (linha %d coluna %d)" % (exc.lineno, exc.colno),
-              "corrija tools.json antes de sincronizar")
+        error(EXIT_USAGE, "invalid tools.json (line %d column %d)" % (exc.lineno, exc.colno),
+              "fix tools.json before syncing")
     tools = data.get("tools") if isinstance(data, dict) else None
     if not isinstance(tools, dict) or not tools:
-        error(EXIT_USAGE, "tools.json sem objeto 'tools' com os ids canonicos",
-              "restaure tools.json com a lista de harnesses suportados")
+        error(EXIT_USAGE, "tools.json has no 'tools' object with the canonical ids",
+              "restore tools.json with the list of supported harnesses")
     return sorted(tools)
 
 
 def load_adapters():
     try:
-        table = json.loads(decode(read_bytes(ADAPTERS_TABLE, "tabela ADAPTERS", EXIT_USAGE),
+        table = json.loads(decode(read_bytes(ADAPTERS_TABLE, "ADAPTERS table", EXIT_USAGE),
                                   str(ADAPTERS_TABLE)))
     except json.JSONDecodeError as exc:
-        error(EXIT_USAGE, "tabela ADAPTERS invalida (linha %d coluna %d)"
-              % (exc.lineno, exc.colno), "corrija templates/maestro-adapters.json")
+        error(EXIT_USAGE, "invalid ADAPTERS table (line %d column %d)"
+              % (exc.lineno, exc.colno), "fix templates/maestro-adapters.json")
     if not isinstance(table, list) or not table:
-        error(EXIT_USAGE, "tabela ADAPTERS nao e uma lista de entradas",
-              "use templates/maestro-adapters.json com um objeto por adapter")
+        error(EXIT_USAGE, "the ADAPTERS table is not a list of entries",
+              "use templates/maestro-adapters.json with one object per adapter")
     canonical = canonical_ids()
     ids, targets = set(), set()
     for position, entry in enumerate(table, 1):
-        label = "tabela ADAPTERS entrada %d" % position
+        label = "ADAPTERS table entry %d" % position
         if not isinstance(entry, dict) or set(entry) != ADAPTER_FIELDS:
-            error(EXIT_USAGE, "%s: campos obrigatorios ausentes ou extras" % label,
-                  "use exatamente id, modo, alvo, escopo e verificacao em cada entrada")
+            error(EXIT_USAGE, "%s: required fields missing or extra fields present" % label,
+                  "use exactly id, modo, alvo, escopo and verificacao in each entry")
         ident, mode, alvo, scope, verification = (
             entry["id"], entry["modo"], entry["alvo"], entry["escopo"], entry["verificação"])
         if not isinstance(ident, str) or not re.match(r"^[a-z][a-z0-9-]*$", ident):
-            error(EXIT_USAGE, "%s: id invalido: %r" % (label, ident), "use um id kebab-case")
+            error(EXIT_USAGE, "%s: invalid id: %r" % (label, ident), "use a kebab-case id")
         if ident in ids:
-            error(EXIT_USAGE, "id duplicado na tabela ADAPTERS: %s" % ident,
-                  "remova a entrada repetida em templates/maestro-adapters.json")
+            error(EXIT_USAGE, "duplicated id in the ADAPTERS table: %s" % ident,
+                  "remove the repeated entry in templates/maestro-adapters.json")
         ids.add(ident)
         if mode not in ADAPTER_MODES:
-            error(EXIT_USAGE, "adapter %s: modo invalido: %r" % (ident, mode),
-                  "use hook-capable ou instruction-driven")
+            error(EXIT_USAGE, "adapter %s: invalid modo: %r" % (ident, mode),
+                  "use hook-capable or instruction-driven")
         if not isinstance(verification, str) or not verification.strip():
-            error(EXIT_USAGE, "adapter %s: verificacao ausente" % ident,
-                  "descreva a superficie em 'verificação'")
+            error(EXIT_USAGE, "adapter %s: missing verificacao" % ident,
+                  "describe the surface in 'verificacao'")
         if not isinstance(alvo, str):
-            error(EXIT_USAGE, "adapter %s: alvo invalido" % ident,
-                  "use ~/... para user ou repo:... para projeto")
+            error(EXIT_USAGE, "adapter %s: invalid alvo" % ident,
+                  "use ~/... for user or repo:... for project")
         expected = "repo" if alvo.startswith("repo:") else "user"
         if scope != expected:
-            error(EXIT_USAGE, "adapter %s: escopo %r nao coincide com alvo %r"
-                  % (ident, scope, alvo), "use escopo 'repo' com repo:... ou 'user' com ~/...")
+            error(EXIT_USAGE, "adapter %s: escopo %r does not match alvo %r"
+                  % (ident, scope, alvo), "use escopo 'repo' with repo:... or 'user' with ~/...")
         parts = spec_parts(alvo, ident)
         if parts in targets:
-            error(EXIT_USAGE, "alvo duplicado na tabela ADAPTERS: %s" % alvo,
-                  "cada adapter deve possuir um alvo unico")
+            error(EXIT_USAGE, "duplicated alvo in the ADAPTERS table: %s" % alvo,
+                  "each adapter must have a unique alvo")
         targets.add(parts)
         entry["_alvo_resolvido"] = str(resolve_target(alvo, ident))
     if sorted(ids) != canonical:
-        error(EXIT_USAGE, "tabela ADAPTERS divergente de tools.json (faltam=%s extras=%s)"
+        error(EXIT_USAGE, "ADAPTERS table differs from tools.json (missing=%s extra=%s)"
               % (sorted(set(canonical) - ids), sorted(ids - set(canonical))),
-              "restaure as entradas faltantes em templates/maestro-adapters.json")
+              "restore the missing entries in templates/maestro-adapters.json")
     return table
 
 
@@ -2870,34 +2870,34 @@ def discover_adapters(table):
                 if not artifact.is_file():
                     error(EXIT_FAIL_CLOSED,
                           "contrato do adapter %s incompleto: %s" % (directory.name, artifact.name),
-                          "forneca registration.block e target em %s" % directory)
+                          "provide registration.block and target in %s" % directory)
             raw = decode(read_bytes(target_path, str(target_path)), str(target_path))
             lines = [line.strip() for line in raw.splitlines() if line.strip()]
             if len(lines) != 1:
-                error(EXIT_FAIL_CLOSED, "destino invalido em adapter %s" % directory.name,
-                      "o arquivo target deve conter exatamente uma linha nao vazia")
+                error(EXIT_FAIL_CLOSED, "invalid destination in adapter %s" % directory.name,
+                      "the target file must hold exactly one non-empty line")
             spec = lines[0]
             matches = by_spec.get(spec_parts(spec, directory.name), [])
             if len(matches) != 1:
                 error(EXIT_FAIL_CLOSED,
-                      "adapter %s: alvo %s ausente/ambiguo na tabela ADAPTERS"
+                      "adapter %s: alvo %s missing/ambiguous in the ADAPTERS table"
                       % (directory.name, spec),
-                      "ajuste %s para um alvo declarado ou atualize a tabela" % target_path)
+                      "point %s at a declared alvo or update the table" % target_path)
             entry = matches[0]
             if directory.name in declared and directory.name != entry["id"]:
-                error(EXIT_FAIL_CLOSED, "adapter %s: alvo diverge da entrada %s da tabela"
+                error(EXIT_FAIL_CLOSED, "adapter %s: alvo differs from table entry %s"
                       % (directory.name, directory.name),
-                      "corrija %s ou a tabela ADAPTERS" % target_path)
+                      "fix %s or the ADAPTERS table" % target_path)
             if entry["id"] in covered:
-                error(EXIT_FAIL_CLOSED, "adapter %s registrado em %s e %s (ambiguidade)"
+                error(EXIT_FAIL_CLOSED, "adapter %s registered in both %s and %s (ambiguous)"
                       % (entry["id"], owners[entry["id"]], directory),
-                      "use apenas uma raiz por id: remova um dos pares registration.block/target")
+                      "use one root per id: remove one of the registration.block/target pairs")
             covered.add(entry["id"])
             owners[entry["id"]] = directory
             if not [item for item in directory.iterdir()
                     if item.is_file() and item.name not in ("registration.block", "target")]:
-                error(EXIT_FAIL_CLOSED, "adapter %s sem artefatos em %s" % (directory.name, directory),
-                      "adicione o codigo do adapter antes de registrar o hook")
+                error(EXIT_FAIL_CLOSED, "adapter %s has no artifacts in %s" % (directory.name, directory),
+                      "add the adapter code before registering the hook")
             begin, end, block = block_contract(
                 read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
             found.append({"entry": entry, "directory": directory,
@@ -2920,13 +2920,13 @@ def install_dir_of(directory):
     raw = decode(read_bytes(path, str(path)), str(path))
     lines = [line.strip() for line in raw.splitlines() if line.strip()]
     if len(lines) != 1:
-        error(EXIT_FAIL_CLOSED, "install-dir invalido em adapter %s" % directory.name,
-              "o arquivo install-dir deve conter exatamente uma linha nao vazia")
+        error(EXIT_FAIL_CLOSED, "invalid install-dir in adapter %s" % directory.name,
+              "the install-dir file must hold exactly one non-empty line")
     scope, relative = spec_parts(lines[0], directory.name)
     base = (PROJECT if scope == "repo" else HOME) / relative
     if any(char in str(base) for char in "\"'\\\n\r\t"):
-        error(EXIT_FAIL_CLOSED, "caminho de instalacao com aspas, barra invertida ou controle: %s" % base,
-              "instale com HOME/diretorio do projeto sem esses caracteres (o caminho vai literal no registro)")
+        error(EXIT_FAIL_CLOSED, "install path has quotes, a backslash or a control character: %s" % base,
+              "install with a HOME/project directory without those characters (the path goes literally into the registration)")
     return base
 
 
@@ -2956,17 +2956,17 @@ def assert_no_repo_reference(text, label):
     for pattern in repo_reference_patterns():
         if mentions(text, pattern):
             error(EXIT_FAIL_CLOSED,
-                  "%s contem referencia ao repositorio: '%s'" % (label, pattern),
-                  "a instalacao e autocontida: remova o caminho do repo do artefato")
+                  "%s holds a reference to the repository: '%s'" % (label, pattern),
+                  "the installation is self-contained: remove the repo path from the artifact")
 
 
 def render_block(item):
     """Bloco de registro com o diretorio instalado no lugar do placeholder."""
     block, base = item["block"], item["install_dir"]
-    label = "registration.block de %s" % item["directory"].name
+    label = "registration.block of %s" % item["directory"].name
     if (INSTALL_DIR_PLACEHOLDER in block) != (base is not None):
-        error(EXIT_FAIL_CLOSED, "%s e install-dir devem vir juntos" % label,
-              "declare install-dir e use %s no bloco, ou nenhum dos dois" % INSTALL_DIR_PLACEHOLDER)
+        error(EXIT_FAIL_CLOSED, "%s and install-dir must come together" % label,
+              "declare install-dir and use %s in the block, or neither" % INSTALL_DIR_PLACEHOLDER)
     if base is not None:
         block = block.replace(INSTALL_DIR_PLACEHOLDER, install_dir_text(base, item["entry"]["escopo"]))
     # Vale para todo adapter: nada do que o instalador escreve cita o repo.
@@ -2983,9 +2983,9 @@ def rewrite_relative_specifiers(text, source_path, dest_dir, resource_map):
             return quote + "./" + mapped + quote
         if resolved.is_relative_to(ROOT):
             error(EXIT_FAIL_CLOSED,
-                  "specifier relativo %s em %s aponta para o checkout sem companion declarado"
+                  "relative specifier %s in %s points into the checkout with no declared companion"
                   % (spec, source_path.relative_to(ROOT)),
-                  "declare o arquivo em hooks/*/resource ou remova a dependencia do checkout")
+                  "declare the file in hooks/*/resource or remove the dependency on the checkout")
         relative = os.path.relpath(resolved, dest_dir).replace(os.sep, "/")
         if not relative.startswith("."):
             relative = "./" + relative
@@ -3011,14 +3011,14 @@ def assert_no_checkout_leak(text, label):
     for pattern in _checkout_leak_patterns():
         if pattern and pattern in text:
             error(EXIT_FAIL_CLOSED,
-                  "recurso %s contem caminho do checkout/ambiente no conteudo instalado" % label,
-                  "remova '%s' do artefato; companions instalados devem ser autocontidos" % pattern)
+                  "resource %s holds a checkout/environment path in the installed content" % label,
+                  "remove '%s' from the artifact; installed companions must be self-contained" % pattern)
     for quoted in re.findall(r'["\']((?:file://)?/[^"\']+)["\']', text):
         raw = quoted[len("file://"):] if quoted.startswith("file://") else quoted
         if str(ROOT) in raw or Path.home().as_posix() in raw:
             error(EXIT_FAIL_CLOSED,
-                  "recurso %s contem specifier absoluto proibido: %s" % (label, quoted),
-                  "reescreva para companion local ./<arquivo>")
+                  "resource %s holds a forbidden absolute specifier: %s" % (label, quoted),
+                  "rewrite it as a local companion ./<file>")
 
 
 def manifest_entries(directory):
@@ -3033,18 +3033,18 @@ def manifest_entries(directory):
             continue
         parts = line.split()
         if len(parts) != 2:
-            error(EXIT_FAIL_CLOSED, "recurso invalido em %s linha %d" % (manifest, number),
-                  "use '<origem-relativa-ao-repo> <nome-do-arquivo-no-alvo>'")
+            error(EXIT_FAIL_CLOSED, "invalid resource in %s line %d" % (manifest, number),
+                  "use '<source-relative-to-repo> <file-name-at-target>'")
         src_rel, name = parts
         if name.startswith(".") or "/" in name or "\\" in name:
-            error(EXIT_FAIL_CLOSED, "nome de recurso invalido em %s: %s" % (manifest, name),
-                  "use um nome de arquivo simples, sem barras ou ponto inicial")
+            error(EXIT_FAIL_CLOSED, "invalid resource name in %s: %s" % (manifest, name),
+                  "use a plain file name, without slashes or a leading dot")
         # Contencao lexica: um arquivo do repo pode ser symlink (fixture); ".." nao escapa.
         lexical = Path(os.path.normpath(ROOT / src_rel))
         source = lexical.resolve()
         if not lexical.is_file() or not lexical.is_relative_to(ROOT):
-            error(EXIT_FAIL_CLOSED, "recurso ausente/fora do checkout: %s" % src_rel,
-                  "adicione %s dentro da raiz do repo" % source)
+            error(EXIT_FAIL_CLOSED, "resource missing/outside the checkout: %s" % src_rel,
+                  "add %s inside the repo root" % source)
         entries.append((number, src_rel, name, source))
     return entries
 
@@ -3064,9 +3064,9 @@ def companion_ops(directory, destination, install_dir=None):
     for _, src_rel, name, source in entries:
         previous = resource_map.get(source)
         if previous and previous != name:
-            error(EXIT_FAIL_CLOSED, "recurso %s mapeado para nomes diferentes (%s, %s)"
+            error(EXIT_FAIL_CLOSED, "resource %s mapped to different names (%s, %s)"
                   % (src_rel, previous, name),
-                  "use um unico nome de destino por arquivo fonte")
+                  "use a single destination name per source file")
         resource_map[source] = name
 
     ops = []
@@ -3076,9 +3076,9 @@ def companion_ops(directory, destination, install_dir=None):
         if source == INDEX.resolve():
             rewritten = installed_index(rewritten)
         assert_no_checkout_leak(rewritten, src_rel)
-        assert_no_repo_reference(rewritten, "recurso %s" % src_rel)
-        ops.append(("recurso %s" % name, base / name,
-                    rewritten.encode("utf-8"), "copiar/reescrever"))
+        assert_no_repo_reference(rewritten, "resource %s" % src_rel)
+        ops.append(("resource %s" % name, base / name,
+                    rewritten.encode("utf-8"), "copy/rewrite"))
     return ops
 
 
@@ -3090,8 +3090,8 @@ def unregister(existing, item, style, label):
         try:
             base = json.loads(text) if text.strip() else {}
         except json.JSONDecodeError as exc:
-            error(EXIT_FAIL_CLOSED, "JSON invalido em %s (linha %d)" % (label, exc.lineno),
-                  "corrija o JSON de %s antes de desinstalar" % label)
+            error(EXIT_FAIL_CLOSED, "invalid JSON in %s (line %d)" % (label, exc.lineno),
+                  "fix the JSON of %s before uninstalling" % label)
         marker = json.loads("{" + begin.rstrip(",").lstrip(",") + "}")
         begin_key = next(iter(marker))
         end_key = next(iter(json.loads("{" + end.lstrip(",").rstrip(",") + "}")))
@@ -3114,8 +3114,8 @@ def unregister(existing, item, style, label):
     if not b_lines and not e_lines:
         return existing
     if len(b_lines) != 1 or len(e_lines) != 1 or b_lines[0] >= e_lines[0]:
-        error(EXIT_FAIL_CLOSED, "bloco parcial ou duplicado em %s" % label,
-              "restaure exatamente um par %s / %s antes de desinstalar" % (begin, end))
+        error(EXIT_FAIL_CLOSED, "partial or duplicated block in %s" % label,
+              "restore exactly one %s / %s pair before uninstalling" % (begin, end))
     lines = text.splitlines(keepends=True)
     rest = "".join(lines[:b_lines[0]]) + "".join(lines[e_lines[0] + 1:])
     return rest.encode("utf-8") if rest.strip() else None
@@ -3126,12 +3126,12 @@ def removal_ops(item):
     ops = []
     if destination.exists():
         data = unregister(destination.read_bytes(), item, style_for(destination), str(destination))
-        ops.append(("registro %s" % entry["id"], destination, data,
-                    "remover bloco" if data is not None else "remover arquivo"))
+        ops.append(("registration %s" % entry["id"], destination, data,
+                    "remove block" if data is not None else "remove file"))
     base = item["install_dir"] or destination.parent
     for _, _, name, _ in manifest_entries(directory):
         if (base / name).exists():
-            ops.append(("recurso %s" % name, base / name, None, "remover arquivo"))
+            ops.append(("resource %s" % name, base / name, None, "remove file"))
     return ops
 
 
@@ -3141,19 +3141,19 @@ def mode_of(path):
 
 try:
     if SCOPE not in ("user", "project"):
-        error(EXIT_USAGE, "escopo invalido: %s" % SCOPE, "use --scope user ou --scope project")
+        error(EXIT_USAGE, "invalid scope: %s" % SCOPE, "use --scope user or --scope project")
     canonical = canonical_ids()
     if TOOL not in canonical:
-        error(EXIT_USAGE, "tool desconhecido: %s" % TOOL, "use um id de tools.json: %s"
+        error(EXIT_USAGE, "unknown tool: %s" % TOOL, "use an id from tools.json: %s"
               % " ".join(canonical))
-    for path, label in ((RULE, "regra"), (CLI, "CLI"), (INDEX, "indice")):
+    for path, label in ((RULE, "rule"), (CLI, "CLI"), (INDEX, "index")):
         if not path.is_file():
-            error(EXIT_USAGE, "artefato do repo ausente: %s" % path.relative_to(ROOT),
-                  "execute as tasks A.1/A.2/B.2 antes desta instalacao (regere os artefatos canonicos)")
-    rule_bytes = read_bytes(RULE, "regra", EXIT_USAGE)
+            error(EXIT_USAGE, "repo artifact missing: %s" % path.relative_to(ROOT),
+                  "regenerate the canonical artifacts (build-agent-index.py and the A.1/A.2/B.2 outputs) before installing")
+    rule_bytes = read_bytes(RULE, "rule", EXIT_USAGE)
     if not rule_bytes.endswith(b"\n"):
-        error(EXIT_USAGE, "a regra nao termina com newline",
-              "acrescente o newline final ao template: %s" % RULE)
+        error(EXIT_USAGE, "the rule does not end with a newline",
+              "add the final newline to the template: %s" % RULE)
     rule_block = RULE_BEGIN + "\n" + decode(rule_bytes, str(RULE)) + RULE_END + "\n"
 
     table = load_adapters()
@@ -3165,24 +3165,24 @@ try:
         target = HOME / RULE_TARGETS[TOOL]
         data, action = splice_text(target.read_bytes() if target.exists() else b"",
                                    rule_block, RULE_BEGIN, RULE_END, str(target), "md")
-        ops.append(("regra %s" % TOOL, target, data, action))
+        ops.append(("rule %s" % TOOL, target, data, action))
     if SCOPE == "user" and TOOL == "claude-code":
         target = HOME / IMPORT_TARGET
         data, action = append_line(target.read_bytes() if target.exists() else b"",
                                    IMPORT_LINE, str(target))
-        if action != "inalterado":
+        if action != "unchanged":
             ops.append(("import Claude", target, data, action))
 
     adapter_scope = "repo" if SCOPE == "project" else "user"
     selected = [item for item in discovered if item["entry"]["id"] == TOOL]
     if not selected and not any(entry["id"] == TOOL and entry["escopo"] == adapter_scope
                                 for entry in table):
-        print("PENDENTE\tadapter %s sem registro local; artefato nao criado neste checkout" % TOOL)
+        print("PENDING\tadapter %s has no local registration; artifact not created in this checkout" % TOOL)
     for item in selected:
         entry, directory = item["entry"], item["directory"]
         destination, begin, end = item["destination"], item["begin"], item["end"]
         if entry["escopo"] != adapter_scope:
-            print("PENDENTE\tadapter %s: alvo no escopo %s; nada escrito no escopo %s"
+            print("PENDING\tadapter %s: target is in scope %s; nothing written in scope %s"
                   % (TOOL, entry["escopo"], SCOPE))
             continue
         if REMOVE:
@@ -3203,17 +3203,17 @@ try:
 
     if REMOVE:
         # Regra e import sao do par (tool, escopo), nao do adapter: ficam.
-        ops = [op for op in ops if op[0].startswith(("registro ", "recurso "))]
+        ops = [op for op in ops if op[0].startswith(("registration ", "resource "))]
     changed = [op for op in ops
                if not (op[1].exists() and op[2] is not None and op[1].read_bytes() == op[2])
                and (op[2] is not None or op[1].exists())]
     for label, target, data, action in changed:
         print("PLAN\t%s\t%s\t%s" % (label, target, action))
     if not SYNC:
-        print("RESUMO\t%d operacoes planejadas, 0 escritas" % len(changed))
+        print("SUMMARY\t%d operations planned, 0 written" % len(changed))
         sys.exit(0)
 
-    print("RESUMO\taplicando %d operacoes" % len(changed))
+    print("SUMMARY\tapplying %d operations" % len(changed))
     for label, target, data, action in changed:
         tmp = None
         try:
@@ -3230,22 +3230,22 @@ try:
         except OSError as exc:
             if tmp and os.path.exists(tmp):
                 os.unlink(tmp)
-            error(EXIT_IO, "nao foi possivel gravar %s (%s)" % (target, exc.strerror or exc),
-                  "verifique permissao de escrita em %s" % target.parent)
+            error(EXIT_IO, "cannot write %s (%s)" % (target, exc.strerror or exc),
+                  "check write permission on %s" % target.parent)
         print("APPLY\t%s\t%s\t%s" % (label, target, action))
     if REMOVE:
         for item in selected:
             base = item["install_dir"]
             if base is not None and base.is_dir() and not any(base.iterdir()):
                 base.rmdir()
-                print("APPLY\tcopia instalada\t%s\tremover diretorio vazio" % base)
+                print("APPLY\tinstalled copy\t%s\tremove empty directory" % base)
 except Fail as exc:
-    print("ERRO [%d]: %s" % (exc.code, exc.message), file=sys.stderr)
-    print("  Correcao: %s" % exc.fix, file=sys.stderr)
+    print("ERROR [%d]: %s" % (exc.code, exc.message), file=sys.stderr)
+    print("  Fix: %s" % exc.fix, file=sys.stderr)
     sys.exit(exc.code)
 except OSError as exc:
-    print("ERRO [%d]: falha de E/S (%s)" % (EXIT_IO, exc), file=sys.stderr)
-    print("  Correcao: verifique permissoes e caminhos envolvidos.", file=sys.stderr)
+    print("ERROR [%d]: I/O failure (%s)" % (EXIT_IO, exc), file=sys.stderr)
+    print("  Fix: check the permissions and paths involved.", file=sys.stderr)
     sys.exit(EXIT_IO)
 PY
 )" || return 1
@@ -3257,8 +3257,8 @@ PY
         fi
         ;;
       APPLY)   ok "Maestro: $label -> $target ($action)" ;;
-      PENDENTE) dim "  $label" ;;
-      RESUMO)  dim "  $label" ;;
+      PENDING) dim "  $label" ;;
+      SUMMARY) dim "  $label" ;;
     esac
   done <<< "$out"
 }

@@ -766,9 +766,9 @@ snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.before"
 run_install_at "$home" "$project" --tool opencode --scope user --dry-run
 assert_eq 0 "$RUN_STATUS" "maestro --dry-run exits 0"
 for expected in \
-  "$home/.config/opencode/AGENTS.md  (regra opencode;" \
+  "$home/.config/opencode/AGENTS.md  (rule opencode;" \
   "$home/.config/opencode/plugin/neogo-maestro-lookup.mjs  (adapter opencode" \
-  "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs  (recurso"
+  "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs  (resource"
 do
   case "$RUN_OUT" in
     *"$expected"*) pass "dry-run plans $expected" ;;
@@ -776,11 +776,11 @@ do
   esac
 done
 for planned in \
-  "recurso neogo-maestro-lookup-intercept.mjs" \
-  "recurso neogo-maestro-lookup-decide.mjs" \
-  "recurso neogo-maestro-lookup-agent-lookup.py" \
-  "recurso neogo-maestro-lookup.rule.md" \
-  "recurso neogo-maestro-lookup-agents.index.json"
+  "resource neogo-maestro-lookup-intercept.mjs" \
+  "resource neogo-maestro-lookup-decide.mjs" \
+  "resource neogo-maestro-lookup-agent-lookup.py" \
+  "resource neogo-maestro-lookup.rule.md" \
+  "resource neogo-maestro-lookup-agents.index.json"
 do
   case "$RUN_OUT" in
     *"$planned"*) pass "dry-run plans $planned" ;;
@@ -918,8 +918,11 @@ project="$(sandbox maestro-scope-user-pwd)"
 run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
-assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((regra |import |adapter )')" \
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((rule |import |adapter )')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
+# The installer is public: its output (dry-run plan included) is English only.
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -ciE '\b(regra|recurso|registro|acrescentar|substituir|operacoes|escritas|aplicando|pendente|resumo|inalterado|remover|copiar)\b')" \
+  "the all-tools dry-run output has no Portuguese"
 home="$(sandbox maestro-scope-project)"
 project="$(sandbox maestro-scope-project-pwd)"
 run_install_at "$home" "$project" --scope project --dry-run
@@ -934,8 +937,8 @@ run_install_at "$home" "$project" --tool opencode --scope project
 assert_eq 0 "$(find "$project" -type f -name 'neogo-maestro-lookup*' | wc -l | tr -d ' ')" \
   "opencode project scope writes no maestro lookup registration into the project directory"
 case "$RUN_OUT" in
-  *"adapter opencode: alvo no escopo user"*) pass "opencode project scope reports the adapter scope mismatch" ;;
-  *) fail "opencode project scope reports the adapter scope mismatch" "missing PENDENTE line" ;;
+  *"adapter opencode: target is in scope user"*) pass "opencode project scope reports the adapter scope mismatch" ;;
+  *) fail "opencode project scope reports the adapter scope mismatch" "missing PENDING line" ;;
 esac
 
 # registered_command <claude|codex> <install-dir> — the command the repo block
