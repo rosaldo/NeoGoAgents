@@ -949,8 +949,13 @@ _cmd_exec() {
   (( $# )) || _die 'exec requires a command after -- (e.g. neogo-artifacts exec -- claude)'
   # The wrapper's marker: deleted right before CMD starts, so a launcher that dies earlier
   # (broken, truncated, bad root) leaves it, and the wrapper then runs CMD itself.
-  local mark="${NEOGO_WRAP_MARK:-}"; unset NEOGO_WRAP_MARK
-  [[ "${mark##*/}" == neogo-wrap.* && -f "$mark" && ! -L "$mark" ]] || mark=''
+  # Only a wrapper's own marker is deleted: a regular file named "mark" in a neogo-wrap.*
+  # directory that is ours, mode 700 and not a symlink. An inherited or forged one is ignored.
+  local mark="${NEOGO_WRAP_MARK:-}" mdir mmode=''; unset NEOGO_WRAP_MARK
+  mdir="${mark%/*}"
+  [[ "${mark##*/}" == mark && "${mdir##*/}" == neogo-wrap.* && -d "$mdir" && ! -L "$mdir" && -O "$mdir" ]] \
+    && mmode="$(ls -ld -- "$mdir" 2>/dev/null)" || true
+  [[ "$mmode" == drwx------[\ .@]* && -f "$mark" && ! -L "$mark" && -O "$mark" ]] || mark=''
   if [[ -n "$_ART_ROOT_ERR" ]]; then
     _warn "$_ART_ROOT_ERR — running '$1' unmanaged"
     [[ -z "$mark" ]] || rm -f -- "$mark"

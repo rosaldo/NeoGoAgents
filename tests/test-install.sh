@@ -1391,6 +1391,56 @@ run_install "$fo_b2" --tool claude-code
 assert_eq "0 sensitive 600 0" "$RUN_STATUS $(cat "$fo_b2/out/t2") $(stat -c %a "$fo_b2/out/t2" 2>/dev/null || stat -f %Lp "$fo_b2/out/t2") $([[ -L "$fo_b2/bin/claude" ]] && echo 1 || echo 0)" \
   "T10 B2: install never writes through a pre-existing .tmp symlink"
 
+
+# T10 (QA round 3): the wrapper's marker cannot be recreated, swapped or pinned by another
+# user (N1), the launcher deletes only a wrapper's own marker (N7), and a signal never leaves a
+# marker behind (N3). "Another user" is simulated with the same uid by a launcher shim that
+# acts only on the entry the marker lives under in TMPDIR (the only thing another user could
+# touch there); same uid means the ownership check cannot help, so these prove the rest.
+n1_home="$(sandbox t10-n1)"
+run_install "$n1_home" --tool claude-code
+n1_real="$n1_home/real"; mkdir -p "$n1_real"; chmod 755 "$n1_real"
+printf '#!/bin/sh\nprintf "x" >> "%s/runs"; exit 7\n' "$n1_home" > "$n1_real/claude"; chmod 755 "$n1_real/claude"
+mv "$n1_home/bin/neogo-artifacts" "$n1_home/launcher"
+# n1_shim <body> — the launcher shim; $e is the TMPDIR entry holding the marker, $rest the path under it.
+n1_shim() {
+  { printf '#!/usr/bin/env bash\nm="$NEOGO_WRAP_MARK" t="$N1_TMP/"; r="${m#"$t"}"; e="$t${r%%%%/*}"; rest="${r#"${r%%%%/*}"}"\nL=%q\n' "$n1_home/launcher"
+    printf '%s\n' "$1"; } > "$n1_home/bin/neogo-artifacts"
+  chmod 755 "$n1_home/bin/neogo-artifacts"
+}
+# n1_run <TMPDIR mode> — runs the wrapper with its own TMPDIR; sets N1_RC, N1_RUNS, N1_LEFT (neogo-wrap.* entries left).
+n1_run() {
+  local t; t="$(mktemp -d "$n1_home/tmp.XXXXXX")"; chmod "$1" "$t"; : > "$n1_home/runs"
+  (cd "$n1_home" && env -u NEOGO_ART_ID N1_TMP="$t" TMPDIR="$t" PATH="$n1_home/bin:$n1_real:$PATH" timeout 30 "$n1_home/bin/claude" q >/dev/null 2>"$n1_home/err"); N1_RC=$?
+  N1_RUNS="$(cat "$n1_home/runs")"; N1_LEFT="$(find "$t" -maxdepth 1 -name 'neogo-wrap.*' ! -name '*.old' | wc -l | tr -d ' ')"
+  chmod -R u+w "$t"
+}
+# Recreated after the launcher deleted it (the old entry renamed away, so a new inode).
+n1_shim '"$L" "$@"; rc=$?; mv "$e" "$e.old"; [[ -z "$rest" ]] || mkdir -m 700 "$e"; : > "$m"; exit "$rc"'
+n1_run 777
+assert_eq "7 x" "$N1_RC $N1_RUNS" "T10 N1: a marker recreated after the start (TMPDIR 777, no sticky) never runs the real binary twice"
+# Swapped for a symlink before the launcher looks at it.
+n1_shim 'a="$e.att"; if [[ -z "$rest" ]]; then : > "$a"; else mkdir -m 700 "$a"; : > "$a$rest"; fi; mv "$e" "$e.old"; ln -s "$a" "$e"; exec "$L" "$@"'
+n1_run 777
+assert_eq "7 x" "$N1_RC $N1_RUNS" "T10 N1: a marker swapped for a symlink (TMPDIR 777, no sticky) never runs the real binary twice"
+# Pinned as something rm cannot remove (sticky TMPDIR): the exit status stays the real binary's.
+n1_shim '"$L" "$@"; rc=$?; mkdir "$m"; : > "$m/f"; chmod 500 "$m"; exit "$rc"'
+n1_run 1777
+assert_eq "7 x" "$N1_RC $N1_RUNS" "T10 N1: a marker that cannot be removed (TMPDIR 1777) keeps the real exit status and runs it once"
+# N3: a hangup while the launcher sets up stops the wrapper with no marker left, and nothing runs.
+n1_shim 'kill -HUP "$PPID"; exit 1'
+n1_run 700
+assert_eq "129 0" "$N1_RC $N1_LEFT$N1_RUNS" "T10 N3: a hangup before the start leaves no marker and runs nothing"
+n1_shim 'exec "$L" "$@"'
+n1_run 700
+assert_eq "7 x 0" "$N1_RC $N1_RUNS $N1_LEFT" "T10 N3: a normal run leaves no marker directory behind"
+# N7: an inherited or forged NEOGO_WRAP_MARK that is not a wrapper's own marker is never deleted.
+mkdir -p "$n1_home/v/neogo-wrap.d"; chmod 755 "$n1_home/v/neogo-wrap.d"
+printf 'keep\n' > "$n1_home/v/neogo-wrap.victim"; printf 'keep\n' > "$n1_home/v/neogo-wrap.d/mark"
+for n1_v in "$n1_home/v/neogo-wrap.victim" "$n1_home/v/neogo-wrap.d/mark"; do
+  n1_out="$(env -u NEOGO_ART_ID NEOGO_WRAP_MARK="$n1_v" timeout 30 "$n1_home/launcher" exec -- sh -c 'echo "ok${NEOGO_WRAP_MARK:-}"; exit 5' 2>/dev/null)"; n1_rc=$?
+  assert_eq "5 ok keep" "$n1_rc $n1_out $(cat "$n1_v" 2>/dev/null)" "T10 N7: exec keeps a forged marker (${n1_v#"$n1_home/v/"}) and CMD's exit status"
+done
 # Case: a HOME whose path merely starts with the repo path (".../NeoGoAgents-home")
 # is not a repo reference: the check compares the exact path, not a substring.
 b1_repo="$(sandbox b1-lookup)/NeoGoAgents"

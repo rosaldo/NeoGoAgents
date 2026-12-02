@@ -7,8 +7,8 @@
 # not in this directory and not another NeoGoAgents wrapper (so no recursion, no loop).
 # A PATH entry that is not absolute (".", "", relative) or a directory/binary writable by
 # group or others is skipped with a warning. If the launcher fails before the real binary
-# starts (missing, broken, invalid root), the real binary runs unmanaged, with a warning.
-# Remove with: install.sh --uninstall-artifacts
+# starts (missing, broken, invalid root), the real binary runs unmanaged, with a warning; it
+# never runs twice. Remove with: install.sh --uninstall-artifacts
 set -euo pipefail
 
 name="${0##*/}"
@@ -50,16 +50,33 @@ if [[ -z "$real" ]]; then
 fi
 # Already inside a launcher (a harness started from a managed shell): the outer one cleans up.
 [[ -z "${NEOGO_ART_ID:-}" ]] || exec "$real" "$@"
-unmanaged() { warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
+mdir='' mark='' mdir_id='' sig=0 in_launcher=''
+# Removing the marker directory never fails the wrapper nor changes its exit status.
+cleanup() { [[ -z "$mdir" ]] || rm -rf -- "$mdir" 2>/dev/null || true; }
+unmanaged() { cleanup; warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
+# private_dir <dir> — a directory (not a symlink) owned by us with mode 700 and no ACL.
+private_dir() {
+  local m
+  [[ -d "$1" && ! -L "$1" && -O "$1" ]] && m="$(ls -ld -- "$1" 2>/dev/null)" && [[ "$m" == drwx------[\ .@]* ]]
+}
+# A signal while the launcher runs reaches it too and is answered by its exit status; before
+# (or instead of) the launcher it ends the wrapper. EXIT removes the marker directory in all cases.
+on_signal() { if [[ -n "$in_launcher" ]]; then sig="$1"; else exit "$1"; fi; }
+trap cleanup EXIT
+trap 'on_signal 129' HUP; trap 'on_signal 130' INT; trap 'on_signal 143' TERM
 [[ -x "$self_dir/neogo-artifacts" ]] || unmanaged "$self_dir/neogo-artifacts is missing" "$@"
-# The launcher deletes this marker right before it starts the real binary: if the marker is
-# still there when the launcher returns, it failed before the start, and nothing ran yet.
-mark="$(mktemp "${TMPDIR:-/tmp}/neogo-wrap.XXXXXX" 2>/dev/null)" \
-  || unmanaged "cannot create a marker file in ${TMPDIR:-/tmp}" "$@"
-rc=0
+# The launcher deletes the marker right before it starts the real binary: if it is still there
+# when the launcher returns, the launcher failed before the start and nothing ran yet. It lives
+# in a private directory (700, ours) so no other user can recreate, swap or pin it; a directory
+# that is no longer the one we created (removed, replaced, a symlink) counts as "started".
+mdir="$(mktemp -d "${TMPDIR:-/tmp}/neogo-wrap.XXXXXX" 2>/dev/null)" && chmod 700 "$mdir" \
+  && mark="$mdir/mark" && : > "$mark" && mdir_id="$(ls -di -- "$mdir")" \
+  || unmanaged "cannot create a private marker directory in ${TMPDIR:-/tmp}" "$@"
+rc=0 in_launcher=1
 NEOGO_WRAP_MARK="$mark" NEOGO_TOOL="${NEOGO_TOOL:-$tool}" "$self_dir/neogo-artifacts" exec -- "$real" "$@" || rc=$?
-if [[ -e "$mark" ]]; then
-  rm -f -- "$mark"
+in_launcher=''
+if [[ -f "$mark" && ! -L "$mark" ]] && private_dir "$mdir" && [[ "$(ls -di -- "$mdir" 2>/dev/null)" == "$mdir_id" ]]; then
+  (( sig == 0 )) || exit "$sig"   # stopped by a signal before the start: do not start it now
   unmanaged "$self_dir/neogo-artifacts failed before starting $name (exit $rc)" "$@"
 fi
 exit "$rc"
