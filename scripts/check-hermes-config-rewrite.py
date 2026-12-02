@@ -1,3 +1,4 @@
+#!/usr/bin/env -S uvx --with pyyaml python
 """
 Regression test runner for the ensure_hermes_plugin_enabled() heredoc.
 

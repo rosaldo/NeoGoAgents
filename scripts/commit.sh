@@ -57,17 +57,17 @@ gate() {
 
   run_check lint-agents.sh
   run_check check-python-tooling.py
-  run_check test-python-tooling.py
+  run_check tests/test-python-tooling.py
   run_check check-tools.sh
   run_check check-divisions.sh
   run_check check-context.sh --strict-core
-  run_check test-install.sh
-  run_check test-artifacts.sh
-  run_check test-identity-reference.py
-  run_check test-convert-frontmatter.sh
-  run_check test-convert-outputs.sh
-  run_check test-versioning.sh
-  run_check test-push.sh
+  run_check tests/test-install.sh
+  run_check tests/test-artifacts.sh
+  run_check tests/test-identity-reference.py
+  run_check tests/test-convert-frontmatter.sh
+  run_check tests/test-convert-outputs.sh
+  run_check tests/test-versioning.sh
+  run_check tests/test-push.sh
 
   # The engine is checked when the commit touches it, and always on --gate (the
   # push path), where nothing is staged.

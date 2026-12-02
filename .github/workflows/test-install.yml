@@ -31,5 +31,5 @@ jobs:
 
       - name: Run installer tests
         run: |
-          chmod +x scripts/test-install.sh scripts/install.sh
-          ./scripts/test-install.sh
+          chmod +x scripts/tests/test-install.sh scripts/install.sh
+          ./scripts/tests/test-install.sh

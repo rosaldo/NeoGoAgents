@@ -7,12 +7,12 @@
 # inherit the root set by the caller. Nothing is written to the real HOME; no
 # Python is used.
 #
-# Usage: ./scripts/test-artifacts.sh
+# Usage: ./scripts/tests/test-artifacts.sh
 # Exit: 0 all cases pass, 1 otherwise.
 
 set -uo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"  # scripts/
 A="$SCRIPT_DIR/artifacts.sh"
 passed=0
 failed=0

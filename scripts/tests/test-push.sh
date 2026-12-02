@@ -7,10 +7,10 @@
 # do. The checks: what lands in origin, what the Release would carry, and that every
 # refusal happens before anything is pushed or released.
 #
-# Usage: ./scripts/test-push.sh
+# Usage: ./scripts/tests/test-push.sh
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-push --purpose "push regression sandbox")"
 IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"

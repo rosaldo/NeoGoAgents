@@ -12,7 +12,7 @@ from enum import Enum
 from pathlib import Path
 from types import SimpleNamespace
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "integrations" / "hermes" / "agency-agents-router" / "__init__.py"
 
 

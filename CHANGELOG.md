@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.19** (2026-12-01) · `chore` — move the test-* scripts and the convert-outputs manifest to scripts/tests, fold the check-hermes-config-rewrite.sh wrapper into its .py, and update every caller
 - **v2.37.18** (2026-12-01) · `chore` — delete scripts/i18n: an unreferenced upstream zh-CN PowerShell localizer whose name map no longer matches the roster
 - **v2.37.17** (2026-12-01) · `fix` — commit.sh gate fails when a check is missing or not executable instead of skipping it in silence
 - **v2.37.16** (2026-12-01) · `fix` — block when the lookup hook exits 0 with output that is not the expected JSON decision: a second node parses it and the registered command exits 2 on {lixo}

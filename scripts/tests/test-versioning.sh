@@ -7,10 +7,10 @@
 # nothing here touches this repository's history, tags or network. The bare origin is
 # how "commit.sh never pushes" is checked: it must still be empty at the end.
 #
-# Usage: ./scripts/test-versioning.sh
+# Usage: ./scripts/tests/test-versioning.sh
 set -uo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-versioning --purpose "release tooling sandbox")"
 IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"

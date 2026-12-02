@@ -18,12 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # check-hermes-config-rewrite.sh runs its Python through uvx.
+      # check-hermes-config-rewrite.py runs through uvx (its shebang adds pyyaml).
       - uses: astral-sh/setup-uv@v6
         with:
           version: "latest"
 
       - name: Run regression cases
         run: |
-          chmod +x scripts/check-hermes-config-rewrite.sh
-          ./scripts/check-hermes-config-rewrite.sh
+          chmod +x scripts/check-hermes-config-rewrite.py
+          ./scripts/check-hermes-config-rewrite.py

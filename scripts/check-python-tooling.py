@@ -7,7 +7,7 @@ and the check still printed zero. This check walks every source area, including
 extensionless scripts, .reference.md files, skills/, integrations/, CI, the
 repository root, examples/, quant-engine/ and the PR template, and fails on any
 legacy invocation. It lives in the repo, runs in the commit gate, and has a
-versioned regression test (scripts/test-python-tooling.py).
+versioned regression test (scripts/tests/test-python-tooling.py).
 
 Allowed: uvx <tool>, uvx python -m ..., uvx python@3.x -m ...,
 uvx -p/--python 3.x python -m ..., uvx --with <pkg> python -c "...".
@@ -89,7 +89,7 @@ FILLER = {
 # own source and the versioned fixture test.
 DETECTORS = {
     (ROOT / "scripts" / name).resolve()
-    for name in ("check-python-tooling.py", "test-python-tooling.py", "lint-agents.sh")
+    for name in ("check-python-tooling.py", "tests/test-python-tooling.py", "lint-agents.sh")
 }
 
 
