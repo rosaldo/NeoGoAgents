@@ -930,7 +930,8 @@ _listen_ports() {
 # exec [--tool T] [--plan P] -- CMD [ARGS…] — the launcher (Camada 0): reap at entry, run CMD
 # as a session of its own (scratch TMPDIR, caches, NEOGO_ART_ID; this launcher is its harness
 # PID), then stop every process still tagged with it and reap. Prints nothing of its own on
-# stdout; exits with CMD's status. A setup failure warns and runs CMD unmanaged.
+# stdout; one stderr line when the exit reap kept entries (dirty worktree, repo, bare repo);
+# exits with CMD's status. A setup failure warns and runs CMD unmanaged.
 _cmd_exec() {
   local tool="${NEOGO_TOOL:-sandbox}" plan="${NEOGO_PLAN:-temp}" sid line envs rc=0
   while (( $# )); do
@@ -944,7 +945,7 @@ _cmd_exec() {
   (( $# )) || _die 'exec requires a command after -- (e.g. neogo-artifacts exec -- claude)'
   export NEOGO_TOOL="$tool" NEOGO_PLAN="$plan"
   sid="x$$-$(date +%s)"
-  # --json: kept entries go to the log, not to the harness terminal on every start and exit.
+  # --json: the entry reap stays quiet (reasons in the log); the exit reap counts kept entries below.
   ( _cmd_reap --json ) > /dev/null || _warn "entry reap failed (exit $?); continuing"
   if ! line="$(_cmd_scope_begin session-begin 0 --session "$sid" --harness-pid "$$")" \
     || ! envs="$(_cmd_env --session "$sid")"; then
@@ -957,7 +958,15 @@ _cmd_exec() {
   trap - INT TERM HUP
   ( unset NEOGO_ART_ID; _cmd_scope_end session-end 0 --session "$sid" ) > /dev/null \
     || _warn "session-end $sid failed (exit $?)"
-  ( _cmd_reap --json ) > /dev/null || _warn "exit reap failed (exit $?)"
+  local out kept n
+  if out="$( _cmd_reap --json )"; then
+    # One line, only when something was kept: a kept entry is never silently forgotten.
+    kept="${out#*'"kept":'}"; n=0
+    while [[ "$kept" == *'{"id"'* ]]; do kept="${kept#*'{"id"'}"; n=$(( n + 1 )); done
+    [[ "$n" == 0 ]] || printf "neogo-artifacts: %s entries kept (run 'neogo-artifacts reap' for details)\n" "$n" >&2
+  else
+    _warn "exit reap failed (exit $?)"
+  fi
   return "$rc"
 }
 

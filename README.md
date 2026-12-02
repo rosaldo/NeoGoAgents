@@ -1176,7 +1176,8 @@ that is not itself, not in its directory and not another wrapper; none found:
 exit 127 with a message) as `neogo-artifacts exec -- <real> <args>`: reap at entry,
 then the harness runs as its own session (session scratch as `TMPDIR`, caches,
 `NEOGO_ART_ID`), and when it exits its tagged processes are stopped and the root is
-reaped. Inside an already tagged shell the wrapper runs the real binary directly.
+reaped; if that reap kept entries (dirty worktree, repo), one stderr line says how many
+(`neogo-artifacts reap` shows why). Inside an already tagged shell the wrapper runs the real binary directly.
 `$HOME/bin/.neogo-agents-bin` lists what the installer put there: a file of the same
 name that NeoGoAgents did not install is refused (exit 3), never overwritten, and
 `./scripts/install.sh --uninstall-artifacts` removes exactly the listed files.

@@ -485,6 +485,22 @@ else
   printf '  skip T9 nested .git cases (needs git)\n'
 fi
 
+# T10: exec says on stderr, in one line, when its exit reap kept entries; stdout stays the command's.
+if command -v git > /dev/null 2>&1; then
+  WT="$(tmp_dir)"; WR="$WT/root"
+  out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" exec -- sh -c 'echo out; exit 5' 2> "$WT/err")"; rc=$?
+  assert 'exec with nothing kept: stdout is the command'"'"'s, stderr empty, exit code the command'"'"'s' \
+    "$([[ "$out" == out && $rc -eq 5 && ! -s "$WT/err" ]] && echo 1 || echo 0)"
+  l="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" begin --kind scratch --owner t --purpose kept --ttl 3600 2>&1)"
+  git init -q "${l#*$'\t'}/sub" && NEOGO_ARTIFACT_ROOT="$WR" "$A" end "${l%%$'\t'*}" > /dev/null 2>&1
+  out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" exec -- sh -c 'echo out; exit 5' 2> "$WT/err")"; rc=$?
+  assert 'exec whose exit reap kept an entry prints one stderr line with the count, stdout and exit code untouched' \
+    "$([[ "$out" == out && $rc -eq 5 && "$(wc -l < "$WT/err" | tr -d ' ')" == 1 ]] && grep -q '1 entries kept' "$WT/err" && echo 1 || echo 0)"
+  rm -rf -- "$WT"
+else
+  printf '  skip T10 exec kept-entries case (needs git)\n'
+fi
+
 # T7: --json on status/procs/reap (hostile values escaped), exit codes 3 (fail closed) and 4 (lock)
 is_json() { node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; }
 if command -v node > /dev/null 2>&1; then
