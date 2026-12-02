@@ -37,7 +37,7 @@ xfailed=0
 # never use an arbitrary temp path, and never write to the real HOME.
 ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-install --purpose "installer regression sandbox")"
-IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 artifacts_cleanup() {
   "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true
@@ -57,6 +57,9 @@ for xdg in DATA STATE CONFIG CACHE; do
   mkdir -p "$SANDBOX_ROOT/.xdg/$xdg"
   export "XDG_${xdg}_HOME=$SANDBOX_ROOT/.xdg/$xdg"
 done
+# OpenCode (a bun binary) leaves $TMPDIR/opencode/ and $TMPDIR/.bun-*.so behind: give it a TMPDIR
+# inside the sandbox, which the EXIT trap reaps with the rest.
+mkdir -p "$SANDBOX_ROOT/.tmp" && export TMPDIR="$SANDBOX_ROOT/.tmp"
 
 pass() { printf '  ok   %s\n' "$1"; passed=$((passed + 1)); }
 fail() {

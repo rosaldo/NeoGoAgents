@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-convert-frontmatter --purpose "converted frontmatter output")"
-IFS=$'\t' read -r ART_ID OUTPUT_DIR ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID OUTPUT_DIR ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 artifacts_cleanup() {
   "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true

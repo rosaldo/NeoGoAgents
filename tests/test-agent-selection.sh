@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)"
 INSTALLER="$SCRIPT_DIR/install.sh"
 ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-agent-selection --purpose "agents-file fixture")"
-IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID SANDBOX_ROOT ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 AGENTS_FILE="$SANDBOX_ROOT/agents.txt"
 artifacts_cleanup() {

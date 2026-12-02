@@ -13,7 +13,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ARTIFACTS="$REPO_ROOT/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-push --purpose "push regression sandbox")"
-IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 artifacts_cleanup() {
   "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true

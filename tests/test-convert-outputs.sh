@@ -76,7 +76,7 @@ source "$SCRIPT_DIR/lib.sh"
 
 ARTIFACTS="$SCRIPT_DIR/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label test-convert-outputs --purpose "generated product scratch")"
-IFS=$'\t' read -r ART_ID TMP ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID TMP ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 artifacts_cleanup() {
   "$ARTIFACTS" end "$ART_ID" >/dev/null 2>&1 || true

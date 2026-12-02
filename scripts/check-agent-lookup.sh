@@ -60,7 +60,7 @@ info="$("$ARTIFACTS" sandbox --label check-agent-lookup --purpose "lookup drift 
   echo "FAIL: nao foi possivel criar area de artefatos" >&2
   exit 1
 }
-IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED <<< "$info"
+IFS=$'\t' read -r ART_ID WORK ART_ROOT ART_OWNED _ _ <<< "$info"   # sandbox prints six fields
 export NEOGO_ARTIFACT_ROOT="$ART_ROOT"
 # One shared cache set per pipeline: env points TMPDIR/UV_CACHE_DIR/etc. inside
 # the managed root instead of creating ad-hoc caches per run.
