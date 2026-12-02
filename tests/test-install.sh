@@ -588,6 +588,77 @@ run_fixture_install "$home"
 assert_eq 1 "$(grep -qxF fixture-skill "$sk/.neogo-agents-skills" 2>/dev/null && echo 1 || echo 0)" \
   "an unlisted skill identical to ours is adopted into the manifest"
 
+# A refusal is never silent: the run ends with a summary naming the skill and
+# what to do, and exits 3 so automation notices.
+home="$(sandbox skill-refusal-exit)"
+sk="$home/.claude/skills"
+mkdir -p "$sk/fixture-skill"; printf 'mine\n' > "$sk/fixture-skill/SKILL.md"
+run_fixture_install "$home"
+assert_eq 3 "$RUN_STATUS" "a refused skill makes the install exit 3"
+assert_eq 1 "$([[ "$RUN_OUT" == *"1 skill(s) refused: fixture-skill"* ]] && echo 1 || echo 0)" \
+  "a refused skill is listed in the end-of-run summary"
+
+# A previous install has no build junk (the copy drops it) while the source tree
+# may have it (the skill's own tests ran): the comparison ignores junk too.
+home="$(sandbox skill-legacy-junk)"
+sk="$home/.claude/skills"
+mkdir -p "$sk"; cp -R "$FIXTURE_REPO/skills/fixture-skill" "$sk/fixture-skill"
+rm -rf "$sk/fixture-skill/scripts/__pycache__" "$sk/fixture-skill/.pytest_cache" \
+  "$sk/fixture-skill/references/stray.pyc" "$sk/fixture-skill/.DS_Store"
+run_fixture_install "$home"
+assert_eq 1 "$(grep -qxF fixture-skill "$sk/.neogo-agents-skills" 2>/dev/null && echo 1 || echo 0)" \
+  "build junk in the source does not block adopting an identical earlier install"
+
+# A manifest path that is a directory gets a clear message, not a bash error.
+home="$(sandbox skill-manifest-dir)"
+sk="$home/.claude/skills"
+mkdir -p "$sk/.neogo-agents-skills"
+run_fixture_install "$home"
+assert_eq 1 "$([[ "$RUN_STATUS" -ne 0 && "$RUN_OUT" == *".neogo-agents-skills is a directory"* && "$RUN_OUT" != *"Is a directory"* ]] && echo 1 || echo 0)" \
+  "a manifest that is a directory fails with a clear message"
+
+# A skill an older NeoGoAgents installed (before the manifest) holds a PUBLISHED
+# version of ours, not the current one. With the repo's git history at hand, a
+# byte-identical match to any published version is adopted and replaced; without
+# history (tarball install), it is refused as before.
+mkdir -p "$FIXTURE_REPO/skills/hist-skill"
+printf -- '---\nname: hist-skill\ndescription: test fixture\n---\nv1\n' > "$FIXTURE_REPO/skills/hist-skill/SKILL.md"
+OLD_HIST="$SANDBOX_ROOT/hist-skill-v1"
+rm -rf "$OLD_HIST"; cp -R "$FIXTURE_REPO/skills/hist-skill" "$OLD_HIST"
+mkdir -p "$OLD_HIST/__pycache__"; printf 'b' > "$OLD_HIST/__pycache__/x.pyc"   # junk left in the old install
+printf -- '---\nname: hist-skill\ndescription: test fixture\n---\nv2\n' > "$SANDBOX_ROOT/hist-v2.md"
+
+home="$(sandbox skill-history-no-git)"
+sk="$home/.claude/skills"
+mkdir -p "$sk"; cp -R "$OLD_HIST" "$sk/hist-skill"
+cp "$SANDBOX_ROOT/hist-v2.md" "$FIXTURE_REPO/skills/hist-skill/SKILL.md"
+run_fixture_install "$home"
+assert_eq 1 "$([[ "$RUN_STATUS" -ne 0 && "$(sed -n 5p "$sk/hist-skill/SKILL.md")" == v1 ]] && echo 1 || echo 0)" \
+  "without the repo's git history an older published version is refused"
+
+# fixture_git — git on the fixture repo, never reading the caller's git config.
+fixture_git() {
+  HOME="$SANDBOX_ROOT" GIT_CONFIG_NOSYSTEM=1 git -C "$FIXTURE_REPO" \
+    -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false "$@" >/dev/null
+}
+cp "$OLD_HIST/SKILL.md" "$FIXTURE_REPO/skills/hist-skill/SKILL.md"
+fixture_git init -q
+fixture_git add skills/hist-skill
+fixture_git commit -q -m v1
+cp "$SANDBOX_ROOT/hist-v2.md" "$FIXTURE_REPO/skills/hist-skill/SKILL.md"
+fixture_git commit -q -am v2
+
+home="$(sandbox skill-history)"
+sk="$home/.claude/skills"
+mkdir -p "$sk"; cp -R "$OLD_HIST" "$sk/hist-skill"
+mkdir -p "$sk/fixture-skill"; printf 'mine\n' > "$sk/fixture-skill/SKILL.md"   # never published
+run_fixture_install "$home"
+assert_eq 1 "$([[ "$(sed -n 5p "$sk/hist-skill/SKILL.md")" == v2 ]] && grep -qxF hist-skill "$sk/.neogo-agents-skills" && echo 1 || echo 0)" \
+  "an older published version of our skill is adopted and replaced"
+assert_eq 1 "$([[ "$RUN_STATUS" -eq 3 && "$(cat "$sk/fixture-skill/SKILL.md")" == mine ]] && echo 1 || echo 0)" \
+  "with git history at hand, a skill matching no published version is still refused"
+rm -rf "$FIXTURE_REPO/.git" "$FIXTURE_REPO/skills/hist-skill"
+
 # A skill may name its owning agent (metadata: { agent: <slug> }); a selective
 # install then ships it with that agent instead of an agent named like the skill.
 mkdir -p "$FIXTURE_REPO/skills/owned-skill"

@@ -62,6 +62,9 @@
 #   --jobs N              Max parallel jobs (default: nproc or 4)
 #   --help                Show this help
 #
+# Exit codes: 0 installed · 1 error · 2 usage · 3 installed, but a Claude Code
+#   skill was refused (a dir NeoGoAgents did not install holds its slug)
+#
 # Env: CLAUDE_CONFIG_DIR, COPILOT_AGENT_DIR, CURSOR_RULES_DIR, GEMINI_AGENTS_DIR,
 #      OPENCODE_AGENTS_DIR, OPENCLAW_DIR, QWEN_AGENTS_DIR, ZCODE_AGENTS_DIR,
 #      CODEX_AGENTS_DIR, OSAURUS_SKILLS_DIR, HERMES_HOME, HERMES_PLUGIN_DIR,
@@ -1906,6 +1909,46 @@ skill_owner() {
 SKILLS_MANIFEST=.neogo-agents-skills
 skill_is_ours() { grep -qxF -- "$2" "$1/$SKILLS_MANIFEST" 2>/dev/null; }
 skill_mark_ours() { skill_is_ours "$1" "$2" || printf '%s\n' "$2" >> "$1/$SKILLS_MANIFEST"; }
+# Skills refused this run (slug or reason); summarized at the end, exit 3.
+SKILLS_REFUSED=()
+
+# skill_tree_print <dir> — "<blob> <path>" per file, sorted, build junk excluded
+# (the same set the copy drops), in the shape git ls-tree gives a published one.
+skill_tree_print() {
+  (cd "$1" && find . \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune \) \
+      -o \( -type f ! -name '*.py[co]' ! -name .DS_Store -print \) | sed 's|^\./||' | LC_ALL=C sort > "$2.paths" \
+    && awk -v d="$PWD/" '{ print d $0 }' "$2.paths" | git hash-object --no-filters --stdin-paths | paste -d' ' - "$2.paths")
+  # absolute paths: inside a git work tree (a dotfiles repo) relative ones resolve from its top
+  rm -f "$2.paths"
+}
+
+# skill_is_published <slug> <installed dir> — 0 when the installed dir is byte
+# for byte a version of skills/<slug> this repo has ever committed: a NeoGoAgents
+# install from before the manifest. Reads the repo's git history only now, at
+# install time; nothing about the repo is written into the installed skill.
+# No git or no history (tarball, shallow clone) => 1, so the caller refuses.
+skill_is_published() {
+  local slug="$1" dir="$2" tmp c rc=1
+  command -v git >/dev/null 2>&1 || return 1
+  git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1 || return 1
+  tmp="$(mktemp)"
+  skill_tree_print "$dir" "$tmp" > "$tmp" || { rm -f "$tmp"; return 1; }
+  for c in $(git -C "$REPO_ROOT" log --format=%H -- "skills/$slug" 2>/dev/null); do
+    if git -C "$REPO_ROOT" -c core.quotePath=false ls-tree -r "$c" -- "skills/$slug/" \
+      | awk -F'\t' -v p="skills/$slug/" '{ split($1, a, " "); print a[3] " " substr($2, length(p) + 1) }' \
+      | LC_ALL=C sort -k2 | cmp -s - "$tmp"; then rc=0; break; fi
+  done
+  rm -f "$tmp"
+  return "$rc"
+}
+
+# report_skill_refusals — end-of-run summary; exit 3 when any skill was refused.
+report_skill_refusals() {
+  [[ ${#SKILLS_REFUSED[@]} -gt 0 ]] || return 0
+  err "${#SKILLS_REFUSED[@]} skill(s) refused: ${SKILLS_REFUSED[*]} — see the [ERR] lines above. Move each away (or delete it, if it is an old NeoGoAgents install), then rerun."
+  exit 3
+}
+
 skill_unmark() {
   local f="$1/$SKILLS_MANIFEST"
   [[ -f "$f" ]] || return 0
@@ -1923,6 +1966,11 @@ install_claude_code_skills() {
   [[ -d "$REPO_ROOT/skills" ]] || return 0
   skills_dest="$(dirname "$agents_dest")/skills"
   mkdir -p "$skills_dest"
+  if [[ -e "$skills_dest/$SKILLS_MANIFEST" && ! -f "$skills_dest/$SKILLS_MANIFEST" ]]; then
+    err "Claude Code: no skill installed — $skills_dest/$SKILLS_MANIFEST is a directory (or not a regular file), not the NeoGoAgents skills manifest. Move it away, then rerun."
+    SKILLS_REFUSED+=("(all: bad manifest)")
+    return 0
+  fi
   for skill in "$REPO_ROOT"/skills/*/; do
     skill="${skill%/}"
     [[ -f "$skill/SKILL.md" ]] || continue
@@ -1931,8 +1979,11 @@ install_claude_code_skills() {
     # skip the skill when its owning agent was not selected
     slug_allowed "$(skill_owner "$skill/SKILL.md")" || continue
     if [[ -e "$skills_dest/$slug" || -L "$skills_dest/$slug" ]] \
-      && ! skill_is_ours "$skills_dest" "$slug" && ! diff -rq "$skill" "$skills_dest/$slug" > /dev/null 2>&1; then
-      err "Claude Code: skill /$slug not installed — $skills_dest/$slug already exists and was not installed by NeoGoAgents (not listed in $skills_dest/$SKILLS_MANIFEST). Rename or move it away, then rerun. If it is a NeoGoAgents install from before this check, delete it and rerun."
+      && ! skill_is_ours "$skills_dest" "$slug" \
+      && ! diff -rq -x __pycache__ -x '*.py[co]' -x .pytest_cache -x .DS_Store "$skill" "$skills_dest/$slug" > /dev/null 2>&1 \
+      && ! skill_is_published "$slug" "$skills_dest/$slug"; then
+      err "Claude Code: skill /$slug not installed — $skills_dest/$slug already exists and was not installed by NeoGoAgents (not listed in $skills_dest/$SKILLS_MANIFEST, and matches no published version of ours). Rename or move it away, then rerun."
+      SKILLS_REFUSED+=("$slug")
       continue
     fi
     rm -rf "${skills_dest:?}/$slug"
@@ -3532,6 +3583,7 @@ main() {
     for t in "${SELECTED_TOOLS[@]}"; do
       install_tool "$t" "$SCOPE"
     done
+    report_skill_refusals
     return 0
   fi
 
@@ -3550,14 +3602,14 @@ main() {
   fi
   printf "\n"
 
-  local installed=0 t i=0
+  local installed=0 t i=0 parallel_failed=0
   if $use_parallel; then
     local install_out_dir
     install_out_dir="$(mktemp -d)"
     export AGENCY_INSTALL_OUT_DIR="$install_out_dir"
     export AGENCY_INSTALL_SCRIPT="$SCRIPT_DIR/install.sh"
     export AGENCY_INSTALL_EXTRA="$(worker_flags)"
-    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -I {} sh -c 'AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "{}" --no-interactive $AGENCY_INSTALL_EXTRA > "$AGENCY_INSTALL_OUT_DIR/{}" 2>&1'
+    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -I {} sh -c 'AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "{}" --no-interactive $AGENCY_INSTALL_EXTRA > "$AGENCY_INSTALL_OUT_DIR/{}" 2>&1' || parallel_failed=1
     for t in "${SELECTED_TOOLS[@]}"; do
       [[ -f "$install_out_dir/$t" ]] && cat "$install_out_dir/$t"
     done
@@ -3583,6 +3635,8 @@ main() {
   printf "\n"
   dim "  Integration files are regenerated automatically on the next install; use --convert-only to refresh them now."
   printf "\n"
+  report_skill_refusals
+  [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed or refused a skill — see its output above"; exit 1; }
 }
 
 if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then

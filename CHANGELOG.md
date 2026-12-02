@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.37.34** (2026-12-02) · `fix` — install.sh: adopt a pre-manifest skill that matches any published version in the repo's git history; comparisons ignore build junk; refused skills end in a summary and exit 3; a manifest dir gets a clear message
 - **v2.37.33** (2026-12-02) · `fix` — security-skill-inspector: pin the SkillSpector uvx source to rosaldo/SkillSpector@02894ec5b8a0a70637df5a6b45763de92940cedd (fork HEAD per git ls-remote, 2026-12-02) so the gate no longer runs a moving branch
 - **v2.37.32** (2026-12-02) · `fix` — install.sh: a Claude Code skill dir is replaced only when it is ours (listed in skills/.neogo-agents-skills, or identical to our copy); a user's skill with the same slug is refused with a clear error, never deleted
 - **v2.37.31** (2026-12-02) · `fix` — voice: pin moonshine-voice==0.1.6 in the uvx sample command (latest on PyPI, uploaded 2026-11-06, per pypi.org/pypi/moonshine-voice/json)
