@@ -378,6 +378,26 @@ else
   printf '  skip T6 process cases (needs /proc and timeout)\n'
 fi
 
+# T8: procs lists the LISTEN ports of tagged processes; agent-end stops the server.
+if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]] && command -v uvx > /dev/null 2>&1 && command -v ss > /dev/null 2>&1; then
+  ps8="w$$"; srv="$(tmp_dir)"
+  "$A" agent-begin --session "$ps8" --agent web > /dev/null 2>&1
+  # Port 0: the kernel picks a free ephemeral port on loopback; http.server prints it.
+  NEOGO_ART_ID="$ps8/web" "$TIMEOUT_BIN" 60 uvx python -u -m http.server 0 --bind 127.0.0.1 > "$srv/log" 2>&1 & PROC_PIDS+=("$!")
+  for (( i = 0; i < 300; i++ )); do grep -q ' port [0-9]' "$srv/log" && break; sleep 0.1; done
+  port="$(sed -n 's/.* port \([0-9][0-9]*\) .*/\1/p' "$srv/log" | head -n 1)"
+  listening() { ss -Hltn 2>/dev/null | awk -v p="$1" '{ n = split($4, a, ":") } a[n] == p { f = 1 } END { exit !f }'; }
+  out="$("$A" procs --id "$ps8" 2>&1)"
+  assert "procs lists the LISTEN port of a tagged uvx http.server (port ${port:-none})" "$([[ -n "$port" ]] && listening "$port" \
+    && printf '%s\n' "$out" | awk -F '\t' -v p="$port" '{ n = split($4, a, ","); for (i = 1; i <= n; i++) if (a[i] == p) f = 1 } END { exit !f }' && echo 1 || echo 0)"
+  NEOGO_ART_ID="$ps8" "$A" agent-end --session "$ps8" --agent web > /dev/null 2>&1
+  assert 'agent-end stops the tagged server: port closed, procs empty' "$([[ -n "$port" ]] && ! listening "$port" && [[ -z "$("$A" procs --id "$ps8" 2>&1)" ]] && echo 1 || echo 0)"
+  kill_procs
+  rm -rf -- "$srv"
+else
+  printf '  skip T8 port cases (needs /proc, timeout, uvx and ss)\n'
+fi
+
 # T7: --json on status/procs/reap (hostile values escaped), exit codes 3 (fail closed) and 4 (lock)
 is_json() { node -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; }
 if command -v node > /dev/null 2>&1; then

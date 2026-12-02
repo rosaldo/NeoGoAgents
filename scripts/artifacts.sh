@@ -32,7 +32,8 @@
 #   preflight --min-free SIZE         fail if free bytes (or registry size) are too small
 #   env [--session S [--agent A]]     print exports for TMPDIR/GOCACHE/GOMODCACHE/GOTMPDIR/UV_CACHE_DIR
 #                                     under the current tool/plan/cache/, plus NEOGO_ART_ID=S[/A]
-#   procs --id S[/A] [--json]         list processes tagged NEOGO_ART_ID=S[/A] (Linux /proc)
+#   procs --id S[/A] [--json]         list processes tagged NEOGO_ART_ID=S[/A] (Linux /proc) and
+#                                     their TCP LISTEN ports (ss -ltnp, else lsof)
 #   audit --check-orphans             fail if unregistered or missing paths exist
 #   session-begin --session S [--harness-pid PID]   scratch (TMPDIR) for a harness session
 #   agent-begin --session S --agent A               scratch (TMPDIR) for one subagent
@@ -816,10 +817,11 @@ EOF
 
 # procs --id ID — tagged processes: NEOGO_ART_ID equal to ID, or under it (ID/<agent>)
 # when ID is a session. Reads the environment, not argv, so the query never matches itself
-# (unlike pgrep -f). Output: pid<TAB>tag<TAB>comm. The scan uses only builtins, so no child
-# of this script carries the caller's tag; $$ itself is skipped.
+# (unlike pgrep -f). Output: pid<TAB>tag<TAB>comm<TAB>ports (comma-separated TCP LISTEN ports,
+# empty when none). The scan uses only builtins, so no child of this script carries the
+# caller's tag; $$ itself is skipped. Ports are read after the scan.
 _cmd_procs() {
-  local id='' proc="$_PROC" pid comm out='' json
+  local id='' proc="$_PROC" pid comm out='' json ports listen
   _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
@@ -834,13 +836,28 @@ _cmd_procs() {
   [[ -r "$proc/self/environ" ]] \
     || _die "procs needs a readable $proc/<pid>/environ (Linux /proc); not available on this system"
   _tagged_pids "$id"
+  [[ -z "$_PIDS" ]] || listen="$(_listen_ports)"
   for pid in $_PIDS; do
     comm=''; { IFS= read -r comm; } 2>/dev/null < "$proc/$pid/comm" || true
     _proc_tag "$pid"
-    out="$out$pid"$'\t'"$_TAG"$'\t'"${comm//[$'\t\r\n']/ }"$'\n'
+    ports="$(printf '%s\n' "$listen" | awk -F '\t' -v p="$pid" '$1 == p && !seen[$2]++ { printf "%s%s", (n++ ? "," : ""), $2 }')"
+    out="$out$pid"$'\t'"$_TAG"$'\t'"${comm//[$'\t\r\n']/ }"$'\t'"$ports"$'\n'
   done
   # Printed only after the scan: the pipe's subshell carries the caller's tag.
-  if (( json )); then printf '%s' "$out" | _tsv_json pid tag comm; else printf '%s' "$out"; fi
+  if (( json )); then printf '%s' "$out" | _tsv_json pid tag comm ports; else printf '%s' "$out"; fi
+}
+
+# _listen_ports — "pid<TAB>port" per TCP LISTEN socket of this user: ss -ltnp (Linux), else
+# lsof (macOS). Neither present: warn and list no ports (never fail the process listing).
+_listen_ports() {
+  if command -v ss > /dev/null 2>&1; then
+    ss -Hltnp 2>/dev/null | awk '{ n = split($4, a, ":"); s = $0
+      while (match(s, /pid=[0-9]+/)) { print substr(s, RSTART + 4, RLENGTH - 4) "\t" a[n]; s = substr(s, RSTART + RLENGTH) } }'
+  elif command -v lsof > /dev/null 2>&1; then
+    lsof -nP -iTCP -sTCP:LISTEN -Fpn 2>/dev/null | awk '/^p/ { pid = substr($0, 2) } /^n/ { n = split($0, a, ":"); print pid "\t" a[n] }'
+  else
+    _warn 'cannot list LISTEN ports: needs ss (Linux) or lsof (macOS)'
+  fi
 }
 
 _cmd_sandbox() {
