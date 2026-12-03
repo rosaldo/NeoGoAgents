@@ -53,8 +53,10 @@
 #                                     its tagged processes and reap; exits with CMD's status
 #   policy [--id S[/A]] [--cwd DIR] < CMD   hook decision on one shell command: exit 0 allow,
 #                                     exit 5 deny + one reason line (pgrep -f/pkill -f in a
-#                                     while/until loop; a recursive rm reaching a live other
-#                                     session/agent, or whose target uses $(…)/`…`)
+#                                     while/until loop; a recursive rm or find -delete reaching a
+#                                     live other session/agent, a target using $(…)/`…`, or one
+#                                     unresolvable while another session lives). A guard rail
+#                                     against accidents, not a sandbox (see _cmd_policy)
 #
 # Registry columns 11-14 (session, agent, harness_pid, harness_start) are empty on rows
 # written before they existed; readers address columns by index, so old rows stay valid.
@@ -1020,26 +1022,374 @@ _policy_alive() {
   grep -Eqsz -e "^NEOGO_ART_ID=${tag//./\\.}(/|\$)" "$_PROC"/[0-9]*/environ 2> /dev/null
 }
 
+# _POLICY_AWK — the policy's shell lexer: one awk pass over the command (LC_ALL=C, byte-wise),
+# no shell is run. It prints one record per finding, for the recursive rm commands only:
+#   L               pgrep -f/pkill -f inside a while/until loop (condition, body, or a
+#                   process substitution feeding `done`)
+#   S               a target uses command substitution
+#   U<TAB>reason    a target cannot be resolved before it runs ($1, ${X%…}, read/for
+#                   variables, xargs input, a relative path after an unresolvable cd, …)
+#   T<TAB>path      a resolved absolute target; a glob, brace or $$ reaches its directory
+# It follows quotes ('…', "…", $'…'), backslashes, cd/pushd, NAME=value assignments
+# (also export/local/declare), ${X:-default}, brace expansion, xargs rm and
+# find -delete/-exec rm (the find roots are the targets), and skips heredoc bodies and
+# comments. Text that is an argument of another command (echo rm -r /, git commit -m …)
+# is not a command.
+# shortcut: options taking a value are known only for sudo/nice/timeout/env-like
+# prefixes, xargs, git and read; `case` patterns and `[[ ( … ) ]]` may confuse the
+# nesting. Upgrade to a full shell grammar if a real command slips through.
+_POLICY_AWK='
+BEGIN { Q = sprintf("%c", 39); cwd = ENVIRON["_AW_CWD"]; home = ENVIRON["HOME"]; rw(); rs() }
+{ lex($0) }
+END { endword(); endseg() }
+
+function rw() { w = ""; wq = 0; wS = 0; wU = "" }
+function rs() { mode = ""; r = 0; eo = 0; cmdpos = 1; pfx = ""; skipn = 0; xin = 0; sdone = 0
+  fexpr = 0; fdel = 0; fexec = 0; cdarg = 0; redir = 0; pn = 0 }
+function unres(x) { if (wU == "") wU = "unresolved " x }
+function demark(s) { gsub("\001", "{", s); gsub("\002", ",", s); gsub("\003", "}", s); return s }
+function base(x) { x = demark(x); sub(/.*\//, "", x); return x }
+
+function lex(line,   i, len, c, c2, j, t) {
+  if (st == "hd") {
+    t = line; if (hds_[hdi]) sub(/^\t+/, "", t)
+    if (t == hdq[hdi] && ++hdi > hdn) { st = ""; hdn = 0 }
+    return
+  }
+  len = length(line); i = 1
+  while (i <= len) {
+    if (st == "sq") {
+      j = index(substr(line, i), Q)
+      if (!j) { w = w substr(line, i) "\n"; return }
+      w = w substr(line, i, j - 1); i += j; st = ""; continue
+    }
+    c = substr(line, i, 1)
+    if (st == "dsq") {
+      if (c == "\\") { w = w substr(line, i + 1, 1); i += 2 } else if (c == Q) { st = ""; i++ } else { w = w c; i++ }
+      continue
+    }
+    if (st == "dq") {
+      if (c == "\"") { st = ""; i++; continue }
+      if (c == "\\") {
+        if (i == len) return
+        c2 = substr(line, i + 1, 1); w = w (index("$`\"\\", c2) ? c2 : c c2); i += 2; continue
+      }
+      if (c == "$") { i = dollar(line, i, len); continue }
+      if (c == "`") { i++; tick(); continue }
+      w = w c; i++; continue
+    }
+    if (c == "\\") { if (i == len) return; w = w substr(line, i + 1, 1); wq = 1; i += 2; continue }
+    if (c == Q) { st = "sq"; wq = 1; i++; continue }
+    if (c == "\"") { st = "dq"; wq = 1; i++; continue }
+    if (c == "$") { i = dollar(line, i, len); continue }
+    if (c == "`") { i++; tick(); continue }
+    if (c == " " || c == "\t") { endword(); i++; continue }
+    if (c == "#" && w == "" && !wq && !wS && wU == "") break
+    if (c == "<" || c == ">") { i = redirect(line, i); continue }
+    if (c == "&" && substr(line, i + 1, 1) == ">") { endword(); i = redirect(line, i + 1); continue }
+    if (c == ";" || c == "&" || c == "|") { endword(); endseg(); i++; continue }
+    if (c == "(") { endword(); push("("); i++; continue }
+    if (c == ")") { endword(); endseg(); if (d && (T[d] == "(" || T[d] == "$(")) pop(); i++; continue }
+    if (c == "{") { w = w "\001"; } else if (c == "}") w = w "\003"; else if (c == ",") w = w "\002"; else w = w c
+    i++
+  }
+  if (st == "dq" || st == "dsq") { w = w "\n"; return }
+  endword(); endseg()
+  if (hdn && st == "") { st = "hd"; hdi = 1 }
+}
+
+function tick() { if (d && T[d] == "`") { endword(); endseg(); pop() } else { wS = 1; push("`") } }
+
+function dollar(line, i, len,   c, j, depth) {
+  c = substr(line, i + 1, 1)
+  if (c == "(") {
+    if (substr(line, i + 2, 1) == "(") { unres("$((…))"); push("$("); push("("); return i + 3 }
+    wS = 1; push("$("); return i + 2
+  }
+  if (c == "{") {
+    depth = 1; j = i + 2
+    while (j <= len && depth) { c = substr(line, j, 1); if (c == "{") depth++; else if (c == "}") depth--; j++ }
+    if (depth) { unres("${ (no closing brace)"); return len + 1 }
+    w = w param(substr(line, i + 2, j - i - 3)); return j
+  }
+  if (c ~ /[A-Za-z_]/) {
+    j = i + 1; while (j <= len && substr(line, j, 1) ~ /[A-Za-z0-9_]/) j++
+    w = w look(substr(line, i + 1, j - i - 1)); return j
+  }
+  if (c ~ /[0-9@*]/) { unres("$" c); return i + 2 }
+  if (c ~ /[#?$!-]/) { w = w "*"; return i + 2 }   # a value known only when it runs: reach like a glob
+  if (c == Q && st == "") { st = "dsq"; wq = 1; return i + 2 }
+  if (c == "\"" && st == "") { st = "dq"; wq = 1; return i + 2 }
+  w = w "$"; return i + 1
+}
+
+function isset(n) { return (n in A) || (n in AU) || (n in ENVIRON) }
+function look(n) {
+  if (n in AU) { unres("$" n " (set by " AU[n] ")"); return "" }
+  if (n in A) return A[n]
+  return (n in ENVIRON) ? ENVIRON[n] : ""
+}
+function param(b,   n, op, rest, v, set) {
+  if (b ~ /^#[A-Za-z_][A-Za-z0-9_]*$/) return "*"
+  if (!match(b, /^[A-Za-z_][A-Za-z0-9_]*/)) { unres("${" b "}"); return "" }
+  n = substr(b, 1, RLENGTH); rest = substr(b, RLENGTH + 1)
+  if (rest == "") return look(n)
+  if (!match(rest, /^:?[-=?+]/)) { unres("${" b "}"); return "" }
+  op = substr(rest, 1, RLENGTH); rest = substr(rest, RLENGTH + 1)
+  v = look(n); set = (op ~ /^:/) ? (v != "") : isset(n)
+  if (op ~ /\+/) return set ? simple(rest) : ""
+  if (set) return v
+  v = simple(rest); if (op ~ /=/) A[n] = v
+  return v
+}
+# simple TEXT — a ${X:-TEXT} default: quotes dropped, $NAME/${NAME} looked up, anything else unresolved.
+function simple(s,   out, j, nm) {
+  gsub(/["\047]/, "", s); out = ""
+  while ((j = index(s, "$"))) {
+    out = out substr(s, 1, j - 1); s = substr(s, j + 1)
+    if (!match(s, /^[A-Za-z_][A-Za-z0-9_]*/) && !match(s, /^\{[A-Za-z_][A-Za-z0-9_]*\}/)) { unres("$" s " in a ${…} default"); return out }
+    nm = substr(s, 1, RLENGTH); s = substr(s, RLENGTH + 1); gsub(/[{}]/, "", nm); out = out look(nm)
+  }
+  if (index(s, "`")) unres("command substitution in a ${…} default")
+  return out s
+}
+
+function redirect(line, i,   c, c2) {
+  c = substr(line, i, 1); c2 = substr(line, i + 1, 1)
+  if (c2 == "(") { endword(); redir = 0; push("("); return i + 2 }   # <(…) / >(…)
+  if (w ~ /^[0-9]+$/ && !wq) w = ""   # 2>, 1>&2: a descriptor, not a word
+  endword()
+  if (c == "<" && c2 == "<") {
+    if (substr(line, i + 2, 1) == "<") { redir = 1; return i + 3 }
+    hdw = 1; hds = 0; i += 2; if (substr(line, i, 1) == "-") { hds = 1; i++ }
+    return i
+  }
+  i++; while (substr(line, i, 1) ~ /[>&|]/) i++
+  redir = 1; return i
+}
+
+function endword(   x, q, s, u) {
+  if (w == "" && !wq && !wS && wU == "") return
+  x = w; q = wq; s = wS; u = wU; rw()
+  if (redir) { redir = 0; return }
+  if (hdw) { hdw = 0; hdq[++hdn] = demark(x); hds_[hdn] = hds; return }
+  word(x, q, s, u)
+}
+
+function word(x, q, s, u,   b) {
+  if (skipn) { skipn = 0; return }
+  if (cmdpos) {
+    if (pfx != "") {   # options, NAME=value and the duration of sudo/env/timeout-like prefixes
+      if (x ~ /^-/) { if (x ~ /^-[ugnckspCDU]$/) skipn = 1; return }
+      if (pfx == "env" && x ~ /^[A-Za-z_][A-Za-z0-9_]*=/) return
+      if (pfx == "timeout") { pfx = "-"; return }
+    }
+    if (x ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) { assign(x, s, u); return }
+    cmd(base(x)); return
+  }
+  if (mode == "rm") {
+    if (!eo && x ~ /^-./) {
+      if (x == "--") eo = 1
+      else if (x ~ /^--/) { if (length(x) >= 3 && index("--recursive", x) == 1) r = 1 }
+      else if (x ~ /[rR]/) r = 1
+      return
+    }
+    target(x, s, u); return
+  }
+  if (mode == "pgrep") {
+    if ((x ~ /^--/ && length(x) >= 3 && index("--full", x) == 1) || x ~ /^-[^-]*f/) { if (ld || xloop) print "L" }
+    return
+  }
+  if (mode == "find") {
+    if (fexec) { fexec = 0; if (base(x) == "rm") fdel = 1; return }
+    if (!fexpr && x ~ /^-([HLP]|D|O[0-9])$/) return
+    if (!fexpr && x !~ /^[-(!)]/) { target(x, s, u); return }
+    fexpr = 1
+    if (x == "-delete") fdel = 1; else if (x ~ /^-(exec|execdir|ok|okdir)$/) fexec = 1
+    return
+  }
+  if (mode == "cd") { if (x !~ /^-[LPe@]+$/ && !cdarg) { cdarg = 1; cdto(x, s, u) }; return }
+  if (mode == "asg") { if (x ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) assign(x, s, u); return }
+  if (mode == "for") { AU[x] = "a for loop"; delete A[x]; mode = "skip"; return }
+  if (mode == "read") {
+    if (x ~ /^-/) { if (x ~ /^-[pdnNtuai]$/) skipn = 1; return }
+    AU[x] = "read"; delete A[x]; return
+  }
+  if (mode == "xargs") { if (x ~ /^-/) { if (x ~ /^-[InPdLsaE]$/) skipn = 1; return }; xin = 1; cmd(base(x)); return }
+  if (mode == "git") { if (x ~ /^-/) { if (x == "-C" || x == "-c") skipn = 1; return }; mode = (x == "rm") ? "rm" : ""; return }
+}
+
+function cmd(b) {
+  if (b ~ /^([{}!]|if|then|else|elif|do|time)$/) return   # still at command position
+  if (b == "while" || b == "until") { ld++; return }
+  if (b == "done") { if (ld) ld--; sdone = 1; cmdpos = 0; return }
+  if (b ~ /^(sudo|doas|command|builtin|exec|nice|nohup|env|stdbuf|ionice|setsid|timeout|chrt)$/) { pfx = b; return }
+  cmdpos = 0; pfx = ""; mode = ""
+  if (b == "rm") mode = "rm"
+  else if (b == "pgrep" || b == "pkill") mode = "pgrep"
+  else if (b == "find") mode = "find"
+  else if (b == "cd" || b == "pushd") mode = "cd"
+  else if (b == "popd") cwd = ""
+  else if (b ~ /^(export|local|declare|typeset|readonly)$/) mode = "asg"
+  else if (b == "for" || b == "select") mode = "for"
+  else if (b == "case") mode = "skip"
+  else if (b == "read") mode = "read"
+  else if (b == "xargs") mode = "xargs"
+  else if (b == "git") mode = "git"
+}
+
+function assign(x, s, u,   nm, v) {
+  nm = x; sub(/\+?=.*/, "", nm); v = demark(substr(x, index(x, "=") + 1))
+  if (s) { AU[nm] = "a command substitution"; delete A[nm]; return }
+  if (u != "") { AU[nm] = u; delete A[nm]; return }
+  if (x ~ /^[A-Za-z_][A-Za-z0-9_]*\+=/) v = look(nm) v
+  delete AU[nm]; A[nm] = v
+}
+
+function cdto(x, s, u) {
+  if (s || u != "" || x == "-") { cwd = ""; return }
+  x = demark(x)
+  if (x == "~" || substr(x, 1, 2) == "~/") { if (home == "") { cwd = ""; return }; x = home substr(x, 2) }
+  else if (substr(x, 1, 1) == "~") { cwd = ""; return }
+  if (substr(x, 1, 1) != "/") { if (cwd == "") return; x = cwd "/" x }
+  cwd = norm(x)
+}
+
+function pend(x) { pt[++pn] = x }
+function target(x, s, u,   list, k, i) {
+  if (s) { pend("S"); return }
+  if (u != "") { pend("U\t" u); return }
+  k = bexp(x, list)
+  for (i = 1; i <= k; i++) path(list[i])
+}
+function path(p,   t, rest, h, c, line, f) {
+  if (p == "") return
+  if (p == "~" || substr(p, 1, 2) == "~/") {
+    if (home == "") { pend("U\tunresolved ~ (no HOME)"); return }
+    p = home substr(p, 2)
+  } else if (substr(p, 1, 1) == "~") {
+    rest = p; sub(/^~[^\/]*/, "", rest); t = substr(p, 2, length(p) - length(rest) - 1)
+    if (t !~ /^[A-Za-z0-9._][A-Za-z0-9._-]*$/) { pend("U\tunresolved ~" t); return }
+    h = ""; c = "getent passwd " t " 2>/dev/null"
+    if ((c | getline line) > 0) { split(line, f, ":"); h = f[6] }
+    close(c)
+    if (h == "") { pend("U\tunresolved ~" t " (no getent entry)"); return }
+    p = h rest
+  }
+  if (substr(p, 1, 1) != "/") {
+    if (cwd == "") { pend("U\ta relative target after a cd that cannot be resolved"); return }
+    p = cwd "/" p
+  }
+  if (match(p, /[*?[{]/)) { t = substr(p, 1, RSTART - 1); sub(/\/[^\/]*$/, "", t); p = t }
+  pend("T\t" norm(p))
+}
+# bexp WORD LIST — brace expansion of the unquoted {a,b} (marked \001 \002 \003), at most 64 words.
+function bexp(x, out,   todo, tn, k, s, a, j, depth, nc, cm, pre, suf, prev, ch, found, m) {
+  tn = 1; todo[1] = x; k = 0
+  while (tn) {
+    s = todo[tn--]; found = 0; m = length(s)
+    for (a = 1; a <= m && !found; a++) {
+      if (substr(s, a, 1) != "\001") continue
+      depth = 0; nc = 0
+      for (j = a; j <= m; j++) {
+        ch = substr(s, j, 1)
+        if (ch == "\001") depth++
+        else if (ch == "\003") { if (--depth == 0) break }
+        else if (ch == "\002" && depth == 1) cm[++nc] = j
+      }
+      if (j > m || !nc) continue
+      found = 1; pre = substr(s, 1, a - 1); suf = substr(s, j + 1); prev = a
+      cm[++nc] = j
+      for (ch = 1; ch <= nc; ch++) { if (tn + k < 64) todo[++tn] = pre substr(s, prev + 1, cm[ch] - prev - 1) suf; prev = cm[ch] }
+    }
+    if (!found) out[++k] = demark(s)
+  }
+  return k
+}
+function norm(p,   n, parts, i, k, stk, out) {
+  n = split(p, parts, "/"); k = 0
+  for (i = 1; i <= n; i++) {
+    if (parts[i] == "" || parts[i] == ".") continue
+    if (parts[i] == "..") { if (k) k--; continue }
+    stk[++k] = parts[i]
+  }
+  out = ""; for (i = 1; i <= k; i++) out = out "/" stk[i]
+  return out == "" ? "/" : out
+}
+
+function endseg(   i) {
+  if ((mode == "rm" && r) || (mode == "find" && fdel)) {
+    if (mode == "find" && !pn) path(".")
+    for (i = 1; i <= pn; i++) print pt[i]
+    if (mode == "rm" && xin) print "U\txargs supplies the rm targets from its input"
+  }
+  if (mode == "cd" && !cdarg) cwd = home
+  rs()
+}
+
+# push/pop — a nested command list (subshell, $(…), `…`, <(…)) keeps its own segment state.
+function push(t,   i, p) {
+  p = ""; for (i = 1; i <= pn; i++) p = p (i > 1 ? "\035" : "") pt[i]
+  d++; T[d] = t
+  SV[d] = st "\034" w "\034" wq "\034" wS "\034" wU "\034" wB "\034" mode "\034" r "\034" eo "\034" cmdpos "\034" pfx "\034" skipn "\034" xin "\034" sdone "\034" fexpr "\034" fdel "\034" fexec "\034" cdarg "\034" redir "\034" cwd "\034" xloop "\034" pn "\034" p
+  i = (ld || sdone || xloop) ? 1 : 0
+  rw(); rs(); st = ""; xloop = i
+}
+function pop(   v, i) {
+  split(SV[d], v, "\034")
+  st = v[1]; w = v[2]; wq = v[3] + 0; wS = v[4] + 0; wU = v[5]; wB = v[6] + 0; mode = v[7]; r = v[8] + 0; eo = v[9] + 0
+  cmdpos = v[10] + 0; pfx = v[11]; skipn = v[12] + 0; xin = v[13] + 0; sdone = v[14] + 0; fexpr = v[15] + 0; fdel = v[16] + 0
+  fexec = v[17] + 0; cdarg = v[18] + 0; redir = v[19] + 0; cwd = v[20]; xloop = v[21] + 0; pn = v[22] + 0
+  if (pn) split(v[23], pt, "\035")
+  d--
+}
+'
+
+# _policy_reach TARGETS ME — sets _HIT to "tag<TAB>path" of the first active path registered to
+# a live other session/agent that a target (one per line; "/" reaches all) is, holds or lies in.
+_policy_reach() {
+  local tag path
+  _HIT=''
+  while IFS=$'\t' read -r tag path; do
+    [[ -n "$2" && ( "$tag" == "$2" || "$tag" == "$2"/* ) ]] && continue
+    _policy_alive "$tag" || continue
+    _HIT="$tag"$'\t'"$path"; return 0
+  done < <(_AW_T="$1" awk -F '\t' 'BEGIN { n = split(ENVIRON["_AW_T"], t, "\n") }
+    $0 !~ /^#/ && $9 == "active" && $11 != "" { p = $5
+      for (i = 1; i <= n; i++) if (t[i] != "" && (t[i] == "/" || p == t[i] || index(p, t[i] "/") == 1 || index(t[i], p "/") == 1)) {
+        print $11 ($12 == "" ? "" : "/" $12) "\t" p; break } }' "$_REG")
+  return 1
+}
+
+# _has_symlink PATH — some existing component of PATH is a symlink (stat only, no fork).
+_has_symlink() {
+  local p="$1"
+  while [[ -n "$p" && "$p" != / ]]; do [[ -L "$p" ]] && return 0; p="${p%/*}"; done
+  return 1
+}
+
 # policy [--id S[/A]] [--cwd DIR] — reads one shell command on stdin and decides for the
 # harness hooks (PreToolUse, execute.before): exit 0 allows and prints nothing; exit 5 denies
 # with one reason line on stdout. It never prints a changed command. Denied:
-#   (i)  pgrep -f / pkill -f (--full) in a command with an until/while loop: the pattern also
+#   (i)  pgrep -f / pkill -f (--full, --f…) inside an until/while loop: the pattern also
 #        matches the loop's own command line, so the loop waits forever or kills its caller;
-#   (ii) a recursive rm (-r, -R, --recursive; with or without -f: without a TTY it deletes
-#        the same) whose target uses command substitution ($(…) or `…`, unknown until it runs);
-#   (iii) a recursive rm whose target is, holds or lies inside an active path registered to
-#        another session/agent that still lives (its harness runs, or a process tagged with it).
+#   (ii) a recursive rm (-r, -R, --recursive or an abbreviation; with or without -f: without a
+#        TTY it deletes the same) whose target uses command substitution ($(…) or `…`);
+#   (iii) a recursive rm, or find -delete / -exec rm, whose target (also through a symlink)
+#        is, holds or lies inside an active path registered to another session/agent that
+#        still lives (its harness runs, or a process tagged with it);
+#   (iv) a recursive rm whose target cannot be resolved before it runs ($1, ${X%…}, ~user
+#        without getent, read/for variables, xargs input, a relative path after `cd -`),
+#        while some other live session/agent has an active path.
 # The caller is --id, else NEOGO_ART_ID; a session owns its agents' entries. --cwd resolves a
-# relative target (default: the current directory); ~, ~/…, $VAR and ${VAR} resolve from the
-# caller's environment (the hook's, which is the harness's).
-# shortcut: words are split on shell operators with quotes dropped (no shell parser); a target
-# still holding $ after that ($1, ${VAR:-x}, …) or starting with ~user is not resolved and
-# stays allowed. Upgrade to a real tokenizer if a real command slips through.
+# relative target (default: the current directory), and a cd/pushd earlier in the command
+# moves it; ~, ~/…, $VAR and ${VAR} resolve from assignments earlier in the command, then
+# from the caller's environment (the hook's, which is the harness's).
+# Limit: a guard rail against an agent's accidental cleanup, not a sandbox. python/perl
+# rmtree, mv, git clean, rmdir, sh -c '…' strings and eval are not parsed.
 _cmd_policy() {
-  local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd s seg w loop=0 pf=0 targets='' segt mode r eo t tag path
-  local segs subst=0 x out re='^([A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})'
-  local -a words kv
-  local -A env=()
+  local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd out kind val loop=0 subst=0 why='' hit targets
+  local -a paths=()
   while (( $# )); do
     case "$1" in
       --id) me="${2:-}"; shift 2 ;;
@@ -1047,61 +1397,21 @@ _cmd_policy() {
       *) _die "unknown policy option '$1' (usage: policy [--id S[/A]] [--cwd DIR] < command)" ;;
     esac
   done
-  IFS= read -r -d '' cmd || true
-  [[ "$cmd" == *pgrep* || "$cmd" == *pkill* || "$cmd" == *rm* ]] || return 0
-  s="${cmd//[\"\']/}"
-  # A substitution opens with \x01 (kept in the word that follows), then splits like an operator.
-  s="${s//\$\(/$'\x01\n'}"
-  while [[ "$s" == *'`'* ]]; do s="${s/\`/$'\x01\n'}"; s="${s/\`/$'\n'}"; done
-  # $VAR/${VAR} left to right from the caller's environment (a value is never expanded again),
-  # read from /proc/$$/environ so this script's own variables ($path, $s, …) never shadow it.
-  # shortcut: without /proc the lookup is ${!VAR}, which this function's locals can shadow.
-  if [[ "$s" == *'$'* && -r "/proc/$$/environ" ]]; then
-    mapfile -d '' kv < "/proc/$$/environ"
-    for x in ${kv[@]+"${kv[@]}"}; do [[ "$x" != *=* ]] || env["${x%%=*}"]="${x#*=}"; done
-  fi
-  out=''
-  while [[ "$s" == *'$'* ]]; do
-    out+="${s%%\$*}"; s="${s#*\$}"
-    if [[ "$s" =~ $re ]]; then
-      x="${BASH_REMATCH[1]#\{}"; x="${x%\}}"; if (( ${#env[@]} )); then out+="${env[$x]-}"; else out+="${!x-}"; fi; s="${s:${#BASH_REMATCH[1]}}"
-    else
-      out+='$'
-    fi
-  done
-  s="$out$s"
-  s="${s//[;&|(){\}]/$'\n'}"
-  while IFS= read -r seg; do
-    read -ra words <<< "$seg" || true
-    mode='' r=0 eo=0 segt='' segs=0
-    for w in ${words[@]+"${words[@]}"}; do
-      case "$w" in while|until) loop=1 ;; esac
-      if [[ "$mode" == rm ]]; then
-        if (( ! eo )) && [[ "$w" == -* ]]; then
-          case "$w" in
-            --) eo=1 ;;
-            --recursive) r=1 ;;
-            --*) ;;
-            *) [[ "$w" != *[rR]* ]] || r=1 ;;
-          esac
-        elif [[ "$w" == *$'\x01'* ]]; then
-          segs=1
-        else
-          [[ "$w" == '~' || "$w" == '~/'* ]] && [[ -n "${HOME:-}" ]] && w="$HOME${w#\~}"
-          [[ "$w" != *\$* && "$w" != '~'* ]] || continue
-          [[ "$w" == /* ]] || w="$cwd/$w"
-          t="${w%%[*?[]*}"; [[ "$t" == "$w" ]] || t="${t%/*}"   # a glob reaches its directory
-          segt="$segt$(_norm "${t:-/}")"$'\n'
-        fi
-      elif [[ "$mode" == pgrep ]]; then
-        [[ "$w" == --full || ( "$w" == -[!-]* && "$w" == *f* ) ]] && pf=1
-      else
-        case "${w##*/}" in rm) mode=rm ;; pgrep|pkill) mode=pgrep ;; esac
-      fi
-    done
-    (( ! r )) || { targets="$targets$segt"; (( ! segs )) || subst=1; }
-  done <<< "$s"
-  if (( loop && pf )); then
+  # $(<…) reads in bulk (read -d '' reads a pipe byte by byte); only a command naming
+  # rm/pgrep/pkill/find/xargs as a word (also \rm, r\m) pays the awk parse.
+  cmd="$(< /dev/stdin)"
+  [[ "$cmd" =~ (^|[^[:alnum:]_.-])\\?(r\\?m|pgrep|pkill|find|xargs)([^[:alnum:]_.-]|$) ]] || return 0
+  out="$(_AW_CWD="$cwd" LC_ALL=C awk "$_POLICY_AWK" <<< "$cmd")" || _die 'policy: awk failed to read the command'
+  [[ -n "$out" ]] || return 0
+  while IFS=$'\t' read -r kind val; do
+    case "$kind" in
+      L) loop=1 ;;
+      S) subst=1 ;;
+      U) [[ -n "$why" ]] || why="$val" ;;
+      T) paths+=("$val") ;;
+    esac
+  done <<< "$out"
+  if (( loop )); then
     printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
     return 5
   fi
@@ -1109,16 +1419,23 @@ _cmd_policy() {
     printf 'denied: a recursive rm target uses command substitution ($(…) or `…`), so the path it deletes is unknown until it runs — run the substitution first and pass the literal path\n'
     return 5
   fi
-  [[ -n "$targets" && -f "$_REG" ]] || return 0
-  while IFS=$'\t' read -r tag path; do
-    [[ -n "$me" && ( "$tag" == "$me" || "$tag" == "$me"/* ) ]] && continue
-    _policy_alive "$tag" || continue
-    printf "denied: a recursive rm reaches %s, registered to the live session/agent '%s' — remove only your own scratch (\$TMPDIR); see: neogo-artifacts status\n" "$path" "$tag"
+  [[ -f "$_REG" ]] || return 0
+  if (( ${#paths[@]} )); then
+    targets=''
+    for hit in "${paths[@]}"; do
+      targets+="$hit"$'\n'
+      # A symlink in the path deletes where it points: check the resolved path too.
+      ! _has_symlink "$hit" || targets+="$(realpath -m -- "$hit" 2> /dev/null)"$'\n' || true
+    done
+    if _policy_reach "$targets" "$me"; then
+      printf "denied: a recursive rm reaches %s, registered to the live session/agent '%s' — remove only your own scratch (\$TMPDIR); see: neogo-artifacts status\n" "${_HIT#*$'\t'}" "${_HIT%%$'\t'*}"
+      return 5
+    fi
+  fi
+  if [[ -n "$why" ]] && _policy_reach / "$me"; then
+    printf "denied: a recursive rm target cannot be resolved before it runs (%s) while the live session/agent '%s' has registered paths — write the literal path\n" "$why" "${_HIT%%$'\t'*}"
     return 5
-  done < <(_AW_T="$targets" awk -F '\t' 'BEGIN { n = split(ENVIRON["_AW_T"], t, "\n") }
-    $0 !~ /^#/ && $9 == "active" && $11 != "" { p = $5
-      for (i = 1; i <= n; i++) if (t[i] != "" && (t[i] == "/" || p == t[i] || index(p, t[i] "/") == 1 || index(t[i], p "/") == 1)) {
-        print $11 ($12 == "" ? "" : "/" $12) "\t" p; break } }' "$_REG")
+  fi
   return 0
 }
 

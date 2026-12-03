@@ -2,9 +2,10 @@
 #
 # test-artifacts.sh — deterministic regression tests for scripts/artifacts.sh.
 #
-# Every case runs in a managed sandbox (NEOGO_ARTIFACT_ROOT). Standalone runs
-# create an ephemeral root under $TMPDIR and remove it on exit; gate runs
-# inherit the root set by the caller. Nothing is written to the real HOME; no
+# Every case runs in a managed sandbox (NEOGO_ARTIFACT_ROOT): each run creates its own
+# ephemeral root under $TMPDIR and removes it on exit, even when the caller exports
+# NEOGO_ARTIFACT_ROOT (two runs sharing a registry collide on session names and reap
+# each other's ended rows). Nothing is written to the real HOME; no
 # Python is used.
 #
 # Usage: ./tests/test-artifacts.sh
@@ -59,10 +60,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -z "${NEOGO_ARTIFACT_ROOT:-}" ]]; then
-  TEST_ROOT="$(tmp_dir)" || { echo 'FAIL: cannot create a test root under $TMPDIR' >&2; exit 1; }
-  export NEOGO_ARTIFACT_ROOT="$TEST_ROOT"
-fi
+TEST_ROOT="$(tmp_dir)" || { echo 'FAIL: cannot create a test root under $TMPDIR' >&2; exit 1; }
+export NEOGO_ARTIFACT_ROOT="$TEST_ROOT"
 
 echo "artifacts.sh"
 
@@ -597,10 +596,10 @@ fi
 # T11: the deny policy lives in the core (`policy`, read by the harness hooks). It only allows
 # (exit 0, no output) or denies (exit 5, one "denied:" line), never prints a changed command.
 if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
-  PR="$(tmp_dir)"; mkdir -p "$PR/root"
+  PR="$(tmp_dir)"; mkdir -p "$PR/root" "$PR/n"
   pol() { NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" "$@"; }
   # decide <id> <command> — sets P_RC and P_OUT.
-  decide() { P_OUT="$(printf '%s' "$2" | pol policy --id "$1")"; P_RC=$?; }
+  decide() { P_OUT="$(printf '%s' "$2" | pol policy --id "$1" --cwd "$PR/n")"; P_RC=$?; }
   denied() { [[ "$P_RC" == 5 && "$P_OUT" == 'denied: '* && "$P_OUT" != *$'\n'* ]] && echo 1 || echo 0; }
   allowed() { [[ "$P_RC" == 0 && -z "$P_OUT" ]] && echo 1 || echo 0; }
   "$TIMEOUT_BIN" 60 sleep 300 & p_live=$!; PROC_PIDS+=("$p_live")   # untagged stand-in for a live harness
@@ -651,17 +650,58 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   assert 'policy denies a recursive rm whose target uses $(...) and says why' "$([[ "$(denied)" == 1 && "$P_OUT" == *'command substitution'* ]] && echo 1 || echo 0)"
   decide pb 'rm -r `pwd`'
   assert 'policy denies a recursive rm whose target uses backticks and says why' "$([[ "$(denied)" == 1 && "$P_OUT" == *'command substitution'* ]] && echo 1 || echo 0)"
-  # Passo 7: the decision path stays under 50 ms p95 over 60 runs of the mixed cases above.
+  # T11 t2 (QA round 2): what an agent writes by accident or habit. Relative targets follow a
+  # cd/pushd in the same command; assignments in the command resolve; \rm, r\m, \/path and
+  # $'…' are the plain words; --rec…, symlinks, braces, xargs rm and find -delete/-exec rm
+  # are checked; an unresolvable target is denied while another live entry exists.
+  P_S="${pa_x%/*}" P_L="${pa_x##*/}"; ln -s "$P_S" "$PR/n/lnk"
+  for p_case in "cd $P_S && rm -rf *" "cd $P_S; rm -rf ./$P_L" "pushd $P_S; rm -rf $P_L" \
+    "D=$pa_x; rm -rf \$D" "D=$pa_x rm -rf \$D" "export D=$pa_x; rm -rf \"\$D\"" \
+    "\\rm -rf $pa_x" "r\\m -rf $pa_x" "rm -rf \\$pa_x" "rm -rf \$'$pa_x'" \
+    "rm --rec $pa_x" "rm --recu -f $pa_x" "rm -rf lnk/$P_L" 'rm -rf lnk/' "rm -rf {$pa_x,/x}" \
+    "find $pa_x -delete" "find $P_S -name $P_L -exec rm -rf {} +" "rm -rf \${P_UNSET:-$pa_x}"; do
+    decide pb "$p_case"
+    assert "policy denies: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *"reaches"* ]] && echo 1 || echo 0)"
+  done
+  for p_case in 'while \pgrep -f x; do sleep 1; done' 'while pgrep --f x; do sleep 1; done' \
+    'while read p; do kill $p; done < <(pgrep -f srv)'; do
+    decide pb "$p_case"
+    assert "policy denies: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'procs --id'* ]] && echo 1 || echo 0)"
+  done
+  for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
+    'cd -; rm -rf x' "for d in $pa_x; do rm -rf \$d; done" 'while read d; do rm -rf "$d"; done < list'; do
+    decide pb "$p_case"
+    assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
+  done
+  for p_case in "git commit -m 'rm -rf /'" 'echo rm -r /' 'pgrep -f while' 'while :; do sleep 1; done; pgrep -f x' \
+    "cat > f <<'EOF'"$'\n'"rm -rf $pa_x"$'\n''while pgrep -f x; do :; done'$'\n''EOF' "cd $P_S/../.. && rm -rf build"; do
+    decide pb "$p_case"
+    assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
+  done
+  # Passo 7: the decision path stays under 50 ms p95 (N >= 50), also for a 300-line heredoc
+  # (M3: the cost is linear); 2 000 lines stay far inside the hooks' 10 s timeout.
   if [[ -n "${EPOCHREALTIME:-}" ]]; then
-    p_cmds=('while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*")
-    p_ms=() p_bad=0
-    for (( i = 0; i < 60; i++ )); do
-      t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "${p_cmds[i % 6]}" | pol policy --id pb > /dev/null || [[ $? == 5 ]] || p_bad=1; t1="${EPOCHREALTIME/[.,]/}"
-      p_ms+=("$(( (t1 - t0) / 1000 ))")
-    done
-    p95="$(printf '%s\n' "${p_ms[@]}" | sort -n | awk '{ v[NR] = $1 } END { print v[int(NR * 0.95 + 0.999)] }')"
-    printf '  info policy p95 = %s ms over %s runs\n' "$p95" "${#p_ms[@]}"
-    assert "policy decision path p95 < 50 ms, every run a decision (got ${p95} ms)" "$([[ $p_bad == 0 && "$p95" =~ ^[0-9]+$ && "$p95" -lt 50 ]] && echo 1 || echo 0)"
+    # p_lat <runs> <cmd>… — sets P95 (ms) and P_BAD (1 when a run was neither allow nor deny).
+    p_lat() {
+      local runs="$1" i t0 t1; shift; local -a ms=(); P_BAD=0
+      for (( i = 0; i < runs; i++ )); do
+        t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "${@:i % $# + 1:1}" | pol policy --id pb --cwd "$PR/n" > /dev/null || [[ $? == 5 ]] || P_BAD=1; t1="${EPOCHREALTIME/[.,]/}"
+        ms+=("$(( (t1 - t0) / 1000 ))")
+      done
+      P95="$(printf '%s\n' "${ms[@]}" | sort -n | awk '{ v[NR] = $1 } END { print v[int(NR * 0.95 + 0.999)] }')"
+    }
+    # p_doc <lines> — a heredoc of that many lines that names rm/pgrep (the parser runs), then a real rm.
+    p_doc() { local i out="cat > notes.md <<'EOF'"$'\n'; for (( i = 0; i < $1; i++ )); do out+="step $i: rm -rf $pa_x, then pgrep -f x in a while loop; format the terminal"$'\n'; done; printf '%sEOF\nrm -rf %s\n' "$out" "$pa_x"; }
+    p_lat 60 'while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*" "cd ${pa_x%/*} && rm -rf *" "D=$pa_x; rm -rf \$D"
+    printf '  info policy p95 = %s ms over 60 runs\n' "$P95"
+    assert "policy decision path p95 < 50 ms, every run a decision (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 50 ]] && echo 1 || echo 0)"
+    p_lat 50 "$(p_doc 300)"
+    printf '  info policy p95 = %s ms over 50 runs of a 300-line heredoc\n' "$P95"
+    assert "policy p95 < 50 ms on a 300-line heredoc (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 50 ]] && echo 1 || echo 0)"
+    p_echo="rm -rf build"; for (( i = 0; i < 2000; i++ )); do p_echo+=$'\n''echo $HOME/x'; done
+    p_lat 4 "$(p_doc 2000)" "$p_echo"
+    printf '  info policy max = %s ms over 4 runs of a 2000-line heredoc and 2000 command lines\n' "$P95"
+    assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
   else
     printf '  skip policy latency case (needs bash 5 EPOCHREALTIME)\n'
   fi

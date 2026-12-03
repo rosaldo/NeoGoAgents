@@ -1409,10 +1409,11 @@ n1_shim() {
   chmod 755 "$n1_home/bin/neogo-artifacts"
 }
 # n1_run <TMPDIR mode> — runs the wrapper with its own TMPDIR; sets N1_RC, N1_RUNS, N1_LEFT (neogo-wrap.* entries left).
-# N1_REAL picks another real binary directory; N1_PRE is prepended to PATH.
+# N1_REAL picks another real binary directory; N1_PRE is prepended to PATH. The wrapper's PID is
+# written to $n1_home/pid before it starts (sh execs it), for shims that signal it.
 n1_run() {
   local t; t="$(mktemp -d "$n1_home/tmp.XXXXXX")"; chmod "$1" "$t"; : > "$n1_home/runs"
-  (cd "$n1_home" && env -u NEOGO_ART_ID N1_TMP="$t" TMPDIR="$t" PATH="${N1_PRE:-}$n1_home/bin:${N1_REAL:-$n1_real}:$PATH" timeout 30 "$n1_home/bin/claude" q >/dev/null 2>"$n1_home/err"); N1_RC=$?
+  (cd "$n1_home" && env -u NEOGO_ART_ID N1_TMP="$t" TMPDIR="$t" PATH="${N1_PRE:-}$n1_home/bin:${N1_REAL:-$n1_real}:$PATH" timeout 30 sh -c 'echo $$ > "$1/pid"; exec "$1/bin/claude" q' sh "$n1_home" >/dev/null 2>"$n1_home/err"); N1_RC=$?
   N1_RUNS="$(cat "$n1_home/runs")"; N1_LEFT="$(find "$t" -maxdepth 1 -name 'neogo-wrap.*' ! -name '*.old' | wc -l | tr -d ' ')"
   chmod -R u+w "$t"
 }
@@ -1435,6 +1436,15 @@ assert_eq "129 0" "$N1_RC $N1_LEFT$N1_RUNS" "T10 N3: a hangup before the start l
 n1_shim 'exec "$L" "$@"'
 n1_run 700
 assert_eq "7 x 0" "$N1_RC $N1_RUNS $N1_LEFT" "T10 N3: a normal run leaves no marker directory behind"
+# T11 t2 B1: a signal right after mktemp, before the wrapper recorded the inode (it lands
+# during the $(…) that reads the name), leaves no marker and runs nothing.
+n3_bin="$n1_home/mktempsig"; mkdir -p "$n3_bin"; chmod 755 "$n3_bin"
+printf '#!/bin/sh\nd="$(%s "$@")"; kill -s "$N3_SIG" "$(cat "%s/pid")"; sleep 0.2; printf "%%s\\n" "$d"\n' "$(command -v mktemp)" "$n1_home" > "$n3_bin/mktemp"
+chmod 755 "$n3_bin/mktemp"
+for n3_sig in TERM:143 HUP:129; do
+  N3_SIG="${n3_sig%%:*}" N1_PRE="$n3_bin:" n1_run 700
+  assert_eq "${n3_sig#*:} 0" "$N1_RC $N1_LEFT$N1_RUNS" "T11 B1: a ${n3_sig%%:*} right after mktemp leaves no marker directory and runs nothing"
+done
 # N7: an inherited or forged NEOGO_WRAP_MARK that is not a wrapper's own marker is never deleted.
 mkdir -p "$n1_home/v/neogo-wrap.d"; chmod 755 "$n1_home/v/neogo-wrap.d"
 printf 'keep\n' > "$n1_home/v/neogo-wrap.victim"; printf 'keep\n' > "$n1_home/v/neogo-wrap.d/mark"

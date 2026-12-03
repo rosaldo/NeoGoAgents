@@ -60,15 +60,20 @@ private_dir() {
 ours() { [[ -n "$mdir_id" ]] && private_dir "$mdir" && [[ "$(ls -di -- "$mdir" 2>/dev/null)" == "$mdir_id" ]]; }
 # Cleanup touches the marker directory only while it is still ours, and never recursively: a
 # directory swapped in under that name (another one of ours, renamed there) is left alone.
-# It never fails the wrapper nor changes its exit status.
-cleanup() { ! ours || { rm -f -- "$mark"; rmdir -- "$mdir"; } 2>/dev/null || true; }
-unmanaged() { cleanup; warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
-# A signal before the launcher starts ends the wrapper (nothing ran). Once it started, the
+# It never fails the wrapper nor changes its exit status. A signal right after mktemp, before
+# the inode is recorded, still removes the directory: rmdir only removes it while empty.
+cleanup() {
+  if [[ -z "$mdir_id" ]]; then [[ -z "$mdir" ]] || rmdir -- "$mdir" 2>/dev/null || true; return 0; fi
+  ! ours || { rm -f -- "$mark"; rmdir -- "$mdir"; } 2>/dev/null || true
+}
+unmanaged() { (( sig == 0 )) || exit "$sig"; cleanup; warn "$1 — running $real unmanaged (reinstall: install.sh)"; exec "$real" "${@:2}"; }
+# A signal before the launcher starts is recorded and ends the wrapper once the marker
+# directory is known (so EXIT removes it), and nothing runs. Once the launcher started, the
 # signal is passed on to the launcher (which stops CMD), and the wrapper exits 128+n with
 # nothing started by it. EXIT cleans the marker directory in all cases.
 on_signal() {
   sig="$1" signame="$2"
-  [[ -n "$started" ]] || exit "$1"
+  [[ -n "$started" ]] || return 0   # setup: a $(…) read resumes, the check after it exits
   [[ -z "$lpid" ]] || kill -s "$2" "$lpid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -81,6 +86,7 @@ trap 'on_signal 129 HUP' HUP; trap 'on_signal 130 INT' INT; trap 'on_signal 143 
 mdir="$(mktemp -d "${TMPDIR:-/tmp}/neogo-wrap.XXXXXX" 2>/dev/null)" && mdir_id="$(ls -di -- "$mdir")" \
   && chmod 700 "$mdir" && mark="$mdir/mark" && : > "$mark" \
   || unmanaged "cannot create a private marker directory in ${TMPDIR:-/tmp}" "$@"
+(( sig == 0 )) || exit "$sig"
 # In the background so a signal to this PID is handled now (a foreground child defers the trap).
 # Without job control a background child ignores INT/QUIT and reads /dev/null: undo both.
 started=1

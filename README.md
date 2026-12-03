@@ -1158,7 +1158,20 @@ denies (it never returns a changed command). It denies `pgrep -f`/`pkill -f` ins
 recursive `rm` (`-r`, `-R` or `--recursive`, with or without `-f`) whose target is, holds or
 lies inside an active path registered to another session or agent that is still alive, or
 whose target uses command substitution (`$(…)` or backticks). `~`, `~/…`, `$VAR` and
-`${VAR}` resolve from the caller's environment. A session owns its agents' entries.
+`${VAR}` resolve from assignments earlier in the command (`D=…; rm -rf $D`, `export D=…`),
+then from the caller's environment; `${VAR:-default}` uses the default when unset. A
+relative target follows a `cd`/`pushd` earlier in the command, a glob reaches its directory,
+and a symlink in the path is resolved. Quotes, `\rm`, `$'…'`, brace expansion and
+abbreviations (`--rec`, `pgrep --f`) are read as the shell reads them. `find … -delete` and
+`find … -exec rm` are checked on their roots. A recursive `rm` whose target cannot be known
+before it runs (`$1`, `${X%…}`, `read`/`for` variables, `xargs rm`, a relative path after
+`cd -`) is denied while another live session has registered paths. Text that is an argument
+of another command (`echo rm -r /`, `git commit -m '…'`) and heredoc bodies are not commands.
+A session owns its agents' entries.
+
+`policy` is a guard rail against an agent's accidental cleanup, not a sandbox: it parses
+`rm`, `find`, `xargs` and `pgrep`/`pkill` only. Python `shutil.rmtree`, Perl `rmtree`,
+`mv`, `git clean`, `rmdir`, `sh -c '…'` strings and `eval` are outside its reach.
 
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
 reparented to init and never matches its own command line (unlike `pgrep -f`).
