@@ -1191,9 +1191,9 @@ so a PID reused by another process does not keep entries forever (rows without a
 time trust the PID alone).
 
 **Launcher and wrappers.** A user-scope install copies the helper to
-`$HOME/bin/neogo-artifacts` and, for each selected harness, a wrapper
-`$HOME/bin/claude`, `$HOME/bin/opencode` or `$HOME/bin/codex` (copies, never links
-into this repository). The wrapper runs the real binary (the first one in `PATH`
+`$HOME/bin/neogo-artifacts` and, for each selected harness, one wrapper per name in
+its `launcher.bins` in `tools.json` (for example `$HOME/bin/claude` for Claude Code;
+copies, never links into this repository; a harness without `launcher.bins` gets none). The wrapper runs the real binary (the first one in `PATH`
 that is not itself, not in its directory and not another wrapper; none found:
 exit 127 with a message) as `neogo-artifacts exec -- <real> <args>`: reap at entry,
 then the harness runs as its own session (session scratch as `TMPDIR`, caches,
@@ -1203,6 +1203,18 @@ reaped; if that reap kept entries (dirty worktree, repo), one stderr line says h
 `$HOME/bin/.neogo-agents-bin` lists what the installer put there: a file of the same
 name that NeoGoAgents did not install is refused (exit 3), never overwritten, and
 `./scripts/install.sh --uninstall-artifacts` removes exactly the listed files.
+
+**PATH order.** A wrapper only takes effect when your shell finds `$HOME/bin/<name>`
+before the real binary, so it depends on the order of `PATH`, which varies by
+distribution, OS and your own shell startup files. On openSUSE Tumbleweed,
+`/etc/profile` puts `$HOME/bin` (and `$HOME/.local/bin`) ahead of `/usr/local/bin` and
+`/usr/bin`, but a harness whose own installer adds its directory in front of `PATH`
+(for example `$HOME/.local/bin` or a tool-specific `bin` directory) still wins over
+the wrapper. Other distributions and macOS were not checked and may differ. After it
+installs a wrapper, the installer runs `command -v <name>`; when that does not resolve
+to `$HOME/bin/<name>` it prints a warning on stderr naming what comes first and how
+to fix it. It never edits `.bashrc`, `.zshrc` or any profile: move `$HOME/bin` to the
+front of `PATH` yourself, or start the harness as `$HOME/bin/<name>`.
 
 ```bash
 neogo-artifacts exec -- bash -c 'sleep 300 & echo $TMPDIR'   # TMPDIR in the root; sleep dies at exit

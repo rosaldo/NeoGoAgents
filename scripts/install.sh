@@ -55,7 +55,7 @@
 #                         exit without installing anything
 #   --dry-run             Print the plan and exit without writing anything
 #   --uninstall-artifacts  Remove what the installer put in $HOME/bin (neogo-artifacts
-#                         and the claude/opencode/codex wrappers, as listed in
+#                         and the harness wrappers of tools.json launcher.bins, as listed in
 #                         $HOME/bin/.neogo-agents-bin) and the artifacts registration
 #                         of the selected tools (the lookup one stays); with --dry-run,
 #                         only print it
@@ -181,11 +181,15 @@ CATALOG_USER=()
 CATALOG_PROJECT=()
 CATALOG_DEST_USER=()
 CATALOG_DEST_PROJECT=()
+CATALOG_LAUNCH=()      # launcher.bins: $HOME/bin shortcuts of the tool (space-separated)
+CATALOG_DBINS=()       # detect.bins: binaries whose presence means the tool is installed
+CATALOG_DDIRS=()       # detect.dirs: HOME-relative directories with the same meaning
+CATALOG_DENV=()        # detect.envDir: env var that, when set, replaces detect.dirs
 SCOPE=user
 CATALOG_INDEX=-1
 
 load_catalog() {
-  local tmp k u p du dp sorted_all sorted_json
+  local tmp k u p du dp lb db dd de sorted_all sorted_json
   [[ -f "$CATALOG" ]] || {
     err "tools.json not found at $CATALOG — restore it from the repo; install.sh cannot derive destinations without it"
     exit 1
@@ -209,6 +213,22 @@ except Exception as exc:
 if not isinstance(tools, dict) or not tools:
     die("'tools' must be a non-empty object")
 
+import re
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+REL = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._/-]*$")
+owners = {}
+
+def names(key, entry, where, pattern=NAME):
+    node = entry
+    for part in where.split("."):
+        node = node.get(part) if isinstance(node, dict) else None
+    if node is None:
+        return []
+    if not isinstance(node, list) or not all(isinstance(v, str) and pattern.match(v) and ".." not in v
+                                             for v in node):
+        die(f"entry '{key}' needs {where} as a list of plain names")
+    return node
+
 for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
     if not isinstance(entry, dict):
         die(f"entry '{key}' must be an object")
@@ -223,6 +243,13 @@ for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
             die(f"entry '{key}' needs dest.{name} as a list of strings")
         if flag and not templates:
             die(f"entry '{key}' has scope.{name}=true but no dest.{name} templates")
+    launch = names(key, entry, "launcher.bins")
+    for name in launch:
+        if name == "neogo-artifacts" or owners.setdefault(name, key) != key:
+            die(f"launcher.bins name '{name}' of '{key}' is already taken by '{owners.get(name, 'neogo-artifacts')}'")
+    env_dir = (entry.get("detect") or {}).get("envDir", "")
+    if not isinstance(env_dir, str) or (env_dir and not re.match(r"^[A-Z_][A-Z0-9_]*$", env_dir)):
+        die(f"entry '{key}' needs detect.envDir as an environment variable name")
     # Unit separator (not whitespace) keeps empty user/project dest fields
     # distinct: a tab would collapse the two tabs of a project-only tool.
     print("\x1f".join((
@@ -231,6 +258,10 @@ for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
         "1" if scope["project"] else "0",
         ",".join(dest["user"]),
         ",".join(dest["project"]),
+        " ".join(launch),
+        " ".join(names(key, entry, "detect.bins")),
+        " ".join(names(key, entry, "detect.dirs", REL)),
+        env_dir,
     )))
 PY
   then
@@ -238,8 +269,9 @@ PY
     err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool tools.json"
     exit 1
   fi
-  while IFS=$'\x1f' read -r k u p du dp; do
+  while IFS=$'\x1f' read -r k u p du dp lb db dd de; do
     [[ -n "$k" ]] || continue
+    CATALOG_LAUNCH+=("$lb"); CATALOG_DBINS+=("$db"); CATALOG_DDIRS+=("$dd"); CATALOG_DENV+=("$de")
     CATALOG_KEYS+=("$k")
     CATALOG_USER+=("$u")
     CATALOG_PROJECT+=("$p")
@@ -267,6 +299,13 @@ catalog_index() {
     if [[ "${CATALOG_KEYS[$i]}" == "$1" ]]; then CATALOG_INDEX=$i; return 0; fi
   done
   return 1
+}
+
+# catalog_get <ARRAY> <tool> — that tool's value in one of the CATALOG_* arrays (empty if unknown).
+catalog_get() {
+  local ref
+  catalog_index "$2" || return 0
+  ref="$1[$CATALOG_INDEX]"; printf '%s' "${!ref}"
 }
 
 # tool_scope_allows <tool> [scope] — tools.json scope.<scope> is the gate.
@@ -600,17 +639,11 @@ resolve_dest() {
 }
 
 # resolve_tool_path <tool> — best-effort binary path for the detection UI.
+# The binaries are tools.json detect.bins.
 resolve_tool_path() {
-  local bin=""
-  case "$1" in
-    claude-code) bin="claude" ;; copilot) bin="code" ;; gemini-cli) bin="gemini" ;;
-    opencode) bin="opencode" ;; openclaw) bin="openclaw" ;; cursor) bin="cursor" ;;
-    aider) bin="aider" ;; windsurf) bin="windsurf" ;; qwen) bin="qwen" ;;
-    zcode) bin="zcode" ;;
-    kimi) bin="kimi" ;; codex) bin="codex" ;; antigravity) bin="" ;;
-    osaurus) bin="osaurus" ;; hermes) bin="hermes" ;; vibe) bin="vibe" ;;
-  esac
-  [[ -n "$bin" ]] && command -v "$bin" 2>/dev/null
+  local bin
+  for bin in $(catalog_get CATALOG_DBINS "$1"); do command -v "$bin" 2>/dev/null && return 0; done
+  return 1
 }
 
 # integration_ready <tool> — true when the tool's ACTUAL converter output is
@@ -1486,43 +1519,15 @@ check_integrations() {
 # ---------------------------------------------------------------------------
 # Tool detection
 # ---------------------------------------------------------------------------
-detect_claude_code() { [[ -d "${CLAUDE_CONFIG_DIR:-${HOME}/.claude}" ]]; }
-detect_copilot()      { command -v code >/dev/null 2>&1 || [[ -d "${HOME}/.github" || -d "${HOME}/.copilot" ]]; }
-detect_antigravity()  { [[ -d "${HOME}/.gemini/config/skills" ]]; }
-detect_gemini_cli()   { command -v gemini >/dev/null 2>&1 || [[ -d "${HOME}/.gemini" ]]; }
-detect_cursor()       { command -v cursor >/dev/null 2>&1 || [[ -d "${HOME}/.cursor" ]]; }
-detect_opencode()     { command -v opencode >/dev/null 2>&1 || [[ -d "${HOME}/.config/opencode" ]]; }
-detect_aider()        { command -v aider >/dev/null 2>&1; }
-detect_openclaw()     { command -v openclaw >/dev/null 2>&1 || [[ -d "${HOME}/.openclaw" ]]; }
-detect_windsurf()     { command -v windsurf >/dev/null 2>&1 || [[ -d "${HOME}/.codeium" ]]; }
-detect_qwen()         { command -v qwen >/dev/null 2>&1 || [[ -d "${HOME}/.qwen" ]]; }
-detect_zcode()        { command -v zcode >/dev/null 2>&1 || [[ -d "${HOME}/.zcode" ]]; }
-detect_kimi()         { command -v kimi >/dev/null 2>&1; }
-detect_codex()        { command -v codex >/dev/null 2>&1 || [[ -d "${HOME}/.codex" ]]; }
-detect_osaurus()      { command -v osaurus >/dev/null 2>&1 || [[ -d "${HOME}/.osaurus" ]]; }
-detect_hermes()       { command -v hermes >/dev/null 2>&1 || [[ -d "${HERMES_HOME:-${HOME}/.hermes}" ]]; }
-detect_vibe()         { command -v vibe >/dev/null 2>&1 || [[ -d "${VIBE_HOME:-${HOME}/.vibe}" ]]; }
-
+# is_detected <tool> — one of its tools.json detect.bins is in PATH, or its detect.envDir
+# directory (when that variable is set) or one of its detect.dirs exists under HOME.
 is_detected() {
-  case "$1" in
-    claude-code) detect_claude_code ;;
-    copilot)     detect_copilot     ;;
-    antigravity) detect_antigravity ;;
-    gemini-cli)  detect_gemini_cli  ;;
-    opencode)    detect_opencode    ;;
-    openclaw)    detect_openclaw    ;;
-    cursor)      detect_cursor      ;;
-    aider)       detect_aider       ;;
-    windsurf)    detect_windsurf    ;;
-    qwen)        detect_qwen        ;;
-    zcode)       detect_zcode       ;;
-    kimi)        detect_kimi        ;;
-    codex)       detect_codex       ;;
-    osaurus)     detect_osaurus     ;;
-    hermes)      detect_hermes      ;;
-    vibe)        detect_vibe        ;;
-    *)           return 1 ;;
-  esac
+  local d env
+  resolve_tool_path "$1" >/dev/null && return 0
+  env="$(catalog_get CATALOG_DENV "$1")"
+  if [[ -n "$env" && -n "${!env:-}" ]]; then [[ -d "${!env}" ]]; return; fi
+  for d in $(catalog_get CATALOG_DDIRS "$1"); do [[ -d "$HOME/$d" ]] && return 0; done
+  return 1
 }
 
 # Fixed-width labels: name (14) + detail (24) = 38 visible chars
@@ -1967,8 +1972,25 @@ report_skill_refusals() {
 # which otherwise removes exactly our files, so PATH falls back to the real binaries.
 BIN_MANIFEST=.neogo-agents-bin
 BIN_REFUSED=()
-bin_wrapper_name() { case "$1" in claude-code) echo claude ;; opencode|codex) echo "$1" ;; esac; }
+# bin_wrapper_name <tool> — its shortcuts in $HOME/bin: tools.json launcher.bins (none if absent).
+bin_wrapper_name() { catalog_get CATALOG_LAUNCH "$1"; }
+# bin_tool <name> — the tool whose launcher.bins holds name (fails for any other name).
+bin_tool() {
+  local i n
+  for (( i=0; i<${#CATALOG_KEYS[@]}; i++ )); do
+    for n in ${CATALOG_LAUNCH[$i]}; do [[ "$n" == "$1" ]] && { printf '%s' "${CATALOG_KEYS[$i]}"; return 0; }; done
+  done
+  return 1
+}
 bin_src() { if [[ "$1" == neogo-artifacts ]]; then echo "$SCRIPT_DIR/artifacts.sh"; else echo "$SCRIPT_DIR/neogo-wrapper.sh"; fi; }
+# bin_render <name> — what this version installs as $HOME/bin/<name>: the wrapper carries its
+# tool id (the wrapper never reads tools.json at run time).
+bin_render() {
+  local tool
+  if [[ "$1" == neogo-artifacts ]]; then cat "$(bin_src "$1")"; return; fi
+  tool="$(bin_tool "$1")" || return 1
+  sed "s/^tool=''  # set by install.sh/tool='$tool'  # set by install.sh/" "$(bin_src "$1")"
+}
 # bin_hash <file> — sha256 of a regular file (never through a symlink).
 bin_hash() {
   local h
@@ -1980,6 +2002,8 @@ bin_hash() {
 bin_ours() {
   local f="$HOME/bin/$1" listed h
   [[ -f "$f" && ! -L "$f" ]] || return 1
+  # Identical to what this version installs, or to the unrendered wrapper an older one copied.
+  { bin_render "$1" | cmp -s - "$f"; } && return 0
   cmp -s "$(bin_src "$1")" "$f" && return 0
   listed="$(awk -F '\t' -v n="$1" '$1 == n { print $2; exit }' "$HOME/bin/$BIN_MANIFEST" 2>/dev/null)" || return 1
   h="$(bin_hash "$f")" || return 1
@@ -1997,7 +2021,7 @@ bin_record() {
 install_artifacts_bin() {
   local bin="$HOME/bin" t name tmp h names=(neogo-artifacts)
   for t in "${SELECTED_TOOLS[@]}"; do
-    name="$(bin_wrapper_name "$t")"; [[ -z "$name" ]] || names+=("$name")
+    for name in $(bin_wrapper_name "$t"); do names+=("$name"); done
   done
   mkdir -p "$bin"
   if [[ -e "$bin/$BIN_MANIFEST" && ! -f "$bin/$BIN_MANIFEST" ]]; then
@@ -2010,13 +2034,28 @@ install_artifacts_bin() {
       BIN_REFUSED+=("$name"); continue
     fi
     # mktemp: a fresh, unpredictable name created exclusively, so no pre-existing symlink is followed.
-    if ! tmp="$(mktemp "$bin/.$name.XXXXXX")" || ! cat "$(bin_src "$name")" > "$tmp" || ! chmod 755 "$tmp" \
+    if ! tmp="$(mktemp "$bin/.$name.XXXXXX")" || ! bin_render "$name" > "$tmp" || ! chmod 755 "$tmp" \
       || ! mv -f "$tmp" "$bin/$name" || ! h="$(bin_hash "$bin/$name")" || ! bin_record "$name" "$h"; then
       [[ -z "${tmp:-}" ]] || rm -f -- "$tmp"
       err "$bin/$name: could not install (check that $bin is writable)"; BIN_REFUSED+=("$name"); continue
     fi
     ok "$bin/$name"
+    [[ "$name" == neogo-artifacts ]] || bin_path_check "$name"
   done
+}
+
+# bin_path_check <name> — the shortcut only takes effect when PATH finds $HOME/bin/<name> before
+# the real binary; PATH order depends on the distro, the OS and the user's shell files. Checked
+# against this installer's PATH, warned on stderr; shell startup files are never edited.
+bin_path_check() {
+  local found
+  found="$(command -v -- "$1" 2>/dev/null)" || found=""
+  [[ -n "$found" && "$found" -ef "$HOME/bin/$1" ]] && return 0
+  if [[ -z "$found" ]]; then
+    warn "$HOME/bin/$1 is installed, but $HOME/bin is not in PATH, so '$1' does not run through the NeoGoAgents wrapper. Fix: add $HOME/bin to the front of PATH in your shell startup file (the installer never edits it)." >&2
+  else
+    warn "'$1' resolves to $found, not to the NeoGoAgents wrapper $HOME/bin/$1: ${found%/*} comes before $HOME/bin in PATH, so that session runs unmanaged. Fix: put $HOME/bin before ${found%/*} in PATH in your shell startup file (the installer never edits it), or start it as $HOME/bin/$1." >&2
+  fi
 }
 
 # uninstall_artifacts_bin — removes only the manifest's files (known names, never a path) that
@@ -2026,7 +2065,8 @@ uninstall_artifacts_bin() {
   [[ -e "$m" ]] || { ok "nothing to remove: no $m (NeoGoAgents installed nothing in $bin)"; return 0; }
   [[ -f "$m" ]] || { err "$m is not a regular file — not the NeoGoAgents manifest; remove nothing. Move it away, then rerun."; exit 1; }
   while IFS=$'\t' read -r name _; do
-    case "$name" in neogo-artifacts|claude|opencode|codex) ;; *) continue ;; esac
+    # Known names only (never a path): neogo-artifacts or a launcher.bins name of tools.json.
+    [[ "$name" == neogo-artifacts ]] || bin_tool "$name" >/dev/null || continue
     [[ -e "$bin/$name" || -L "$bin/$name" ]] || continue
     if ! bin_ours "$name"; then
       warn "$bin/$name kept: it changed since NeoGoAgents installed it (or is not a regular file) — remove it yourself if you do not need it"
@@ -3747,7 +3787,7 @@ main() {
       printf '    - %s\n' "$_t"
       tool_plan_operations "$_t" "$SCOPE"
       maestro_sync "$_t" "$SCOPE" 0 || exit 1
-      if [[ "$SCOPE" == user ]]; then printf '      %s/bin/neogo-artifacts%s\n' "$HOME" "$(n="$(bin_wrapper_name "$_t")"; [[ -z "$n" ]] || printf ' + %s (wrapper)' "$n")"; fi
+      if [[ "$SCOPE" == user ]]; then printf '      %s/bin/neogo-artifacts%s\n' "$HOME" "$(for n in $(bin_wrapper_name "$_t"); do printf ' + %s (wrapper)' "$n"; done)"; fi
       _cap="$(tool_cap "$_t")"
       [[ "$_cap" -gt 0 && "$agents" -gt "$_cap" ]] && \
         warn "$_t before $OPENCODE_QUIET_CAP_VERSION can silently skip ~$(( agents - _cap )) of $agents (anomalyco/opencode#27988)"

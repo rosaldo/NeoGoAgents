@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# neogo-agents-wrapper — installed by NeoGoAgents install.sh as $HOME/bin/{claude,opencode,codex}.
+# neogo-agents-wrapper — installed by NeoGoAgents install.sh as $HOME/bin/<name>, one per launcher.bins name in tools.json.
 #
 # Runs the real binary of the same name under `neogo-artifacts exec`, so the whole session
 # gets its own TMPDIR/caches and NEOGO_ART_ID, and its leftover processes and scratch are
@@ -13,7 +13,8 @@ set -euo pipefail
 
 name="${0##*/}"
 self_dir="$(cd "${0%/*}" && pwd -P)"
-case "$name" in claude) tool=claude-code ;; *) tool="$name" ;; esac
+tool=''  # set by install.sh: the tools.json id of the integration this shortcut runs
+tool="${tool:-$name}"
 
 warn() { printf 'neogo: warning: %s\n' "$*" >&2; }
 # writable_by_others <path> — group or other write bit (ls -L: follows symlinks, portable).

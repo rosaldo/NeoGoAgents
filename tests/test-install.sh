@@ -1340,6 +1340,55 @@ RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scrip
 assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'alvo neogo-artifacts.mjs: bloco divergente'* ]] && echo 1 || echo 0)" \
   "check-agent-lookup: an installer that skips the artifacts registration fails the gate"
 
+# Case: $HOME/bin shortcuts come from tools.json launcher.bins (no harness name in the code).
+# Each installed tool with launcher.bins gets its shortcut, rendered with its tool id; a tool
+# not installed gets none; --uninstall-artifacts leaves only the user's file.
+lb_home="$(sandbox launcher-bins)"
+mkdir -p "$lb_home/bin" && printf 'mine\n' > "$lb_home/bin/alien"
+lb_path="$lb_home/bin:/usr/local/bin:/usr/bin:/bin"
+RUN_OUT="$(env PATH="$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --tool claude-code,copilot,codex 2>&1)"; RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+assert_eq "0|alien claude codex copilot neogo-artifacts|tool='claude-code' tool='codex' tool='copilot'" \
+  "$RUN_STATUS|$(ls "$lb_home/bin" | tr '\n' ' ' | sed 's/ $//')|$(for b in claude codex copilot; do grep -o "^tool='[a-z-]*'" "$lb_home/bin/$b"; done | tr '\n' ' ' | sed 's/ $//')" \
+  "launcher.bins: claude-code, copilot and codex get their shortcut (with their tool id); other tools get none"
+assert_eq 0 "$(grep -c 'NeoGoAgents wrapper' <<< "$RUN_OUT")" \
+  "launcher.bins: no PATH warning when \$HOME/bin comes first in PATH"
+RUN_OUT="$(env PATH="$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --uninstall-artifacts 2>&1)"; RUN_STATUS=$?
+assert_eq "0 alien" "$RUN_STATUS $(ls -A "$lb_home/bin" | tr '\n' ' ' | sed 's/ $//')" \
+  "launcher.bins: --uninstall-artifacts removes every shortcut and the manifest, keeps the user's file"
+# PATH order: a real binary earlier in PATH than $HOME/bin wins over the wrapper; the installer
+# says so on stderr, names it and the fix, and edits no shell file.
+lb_early="$lb_home/early"; mkdir -p "$lb_early"
+printf '#!/bin/sh\necho real\n' > "$lb_early/claude"; chmod 755 "$lb_early/claude"
+lb_rc_before="$(ls -A "$lb_home")"
+lb_err="$(env PATH="$lb_early:$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --tool claude-code 2>&1 >/dev/null)"
+assert_eq "1 0 $lb_rc_before" \
+  "$([[ "$lb_err" == *"'claude' resolves to $lb_early/claude, not to the NeoGoAgents wrapper $lb_home/bin/claude: $lb_early comes before $lb_home/bin in PATH"*"Fix: put $lb_home/bin before $lb_early"* ]] && echo 1 || echo 0) $(grep -c "NeoGoAgents wrapper $lb_home/bin/neogo-artifacts" <<< "$lb_err") $(ls -A "$lb_home")" \
+  "launcher.bins: a real binary before \$HOME/bin in PATH is warned on stderr with the fix; no shell file written"
+# A PATH with the system tools but no claude anywhere (this machine may have a real one).
+lb_sys="$lb_home/sys"; mkdir -p "$lb_sys"
+for lb_f in /usr/local/bin/* /usr/bin/* /bin/*; do
+  [[ "${lb_f##*/}" == claude || -e "$lb_sys/${lb_f##*/}" ]] || ln -s "$lb_f" "$lb_sys/${lb_f##*/}"
+done
+lb_err="$(env PATH="$lb_sys" HOME="$lb_home" "$INSTALL" --no-interactive --tool claude-code 2>&1 >/dev/null)"
+assert_eq 1 "$([[ "$lb_err" == *"$lb_home/bin is not in PATH"* ]] && echo 1 || echo 0)" \
+  "launcher.bins: \$HOME/bin missing from PATH is warned on stderr"
+env PATH="$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --uninstall-artifacts >/dev/null 2>&1
+# Detection from tools.json detect.bins/dirs/envDir: Copilot CLI is `copilot` / ~/.copilot
+# (or $COPILOT_HOME), never VS Code's `code` or ~/.github; Antigravity's binary is `agy`.
+dt_home="$(sandbox detect-data)"; dt_bin="$dt_home/fakebin"; mkdir -p "$dt_bin" "$dt_home/.github"
+printf '#!/bin/sh\n' > "$dt_bin/code"; printf '#!/bin/sh\n' > "$dt_bin/agy"; chmod 755 "$dt_bin/code" "$dt_bin/agy"
+dt_probe() {
+  env -u COPILOT_HOME HOME="$dt_home" PATH="$dt_bin:/usr/bin:/bin" "$@" bash -c '. "$1"; load_catalog >/dev/null
+    for t in copilot antigravity; do is_detected "$t" && printf "%s:1 " "$t" || printf "%s:0 " "$t"; done
+    printf "agy=%s" "$(resolve_tool_path antigravity)"' _ "$INSTALL"
+}
+assert_eq "copilot:0 antigravity:1 agy=$dt_bin/agy" "$(dt_probe)" \
+  "detect: copilot is not detected by code or ~/.github; antigravity resolves agy"
+mkdir -p "$dt_home/.copilot"
+assert_eq "copilot:1" "$(dt_probe | cut -d' ' -f1)" "detect: ~/.copilot detects copilot"
+assert_eq "copilot:0" "$(dt_probe COPILOT_HOME="$dt_home/nope" | cut -d' ' -f1)" "detect: a set COPILOT_HOME replaces ~/.copilot"
+
 # Case: global acceptance (owner, 2026-12-01) — every harness, both scopes,
 # installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: nothing the
 # installer writes references the repo (absolute path, folder name or the
