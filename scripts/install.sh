@@ -2703,6 +2703,7 @@ maestro_sync() {
 import json
 import os
 import re
+import shutil
 import stat
 import sys
 import tempfile
@@ -2880,42 +2881,104 @@ def append_line(existing, line, label):
     return (prefix + line + nl).encode("utf-8"), "append missing line"
 
 
-def owned_by(entry, begin_key, resource):
-    """A JSON entry belongs to one registration: it carries its BEGIN marker (the first entry
-    of the block) or "neogo": "<resource>" (every entry). A "neogo" entry with neither a marker
-    nor a known resource predates the markers and is stale. Anything else is the user's."""
-    if not isinstance(entry, dict) or "neogo" not in entry:
+def neogo_holder(entry):
+    """The object of an entry that carries "neogo": the entry itself (marker on the group) or,
+    when the group must stay as the harness defines it, one of its nested hook objects."""
+    if not isinstance(entry, dict):
+        return None
+    if "neogo" in entry:
+        return entry
+    nested = entry.get("hooks")
+    for sub in nested if isinstance(nested, list) else []:
+        if isinstance(sub, dict) and "neogo" in sub:
+            return sub
+    return None
+
+
+def owned_by(entry, begin_key, resource, values=()):
+    """A JSON array item belongs to one registration: an object whose neogo holder carries its
+    BEGIN marker (the block's first entry) or "neogo": "<resource>" (every entry), or a string
+    the block appends (it names neogo). A "neogo" holder with neither a marker nor a known
+    resource predates the markers and is stale. Anything else is the user's."""
+    if isinstance(entry, str):
+        return entry in values
+    holder = neogo_holder(entry)
+    if holder is None:
         return False
-    if begin_key in entry or entry["neogo"] == resource:
+    if begin_key in holder or holder["neogo"] == resource:
         return True
-    return (entry["neogo"] not in RESOURCES
-            and not any(isinstance(k, str) and k.startswith("BEGIN neogo-") for k in entry))
+    return (holder["neogo"] not in RESOURCES
+            and not any(isinstance(k, str) and k.startswith("BEGIN neogo-") for k in holder))
 
 
-def merge_json_array(current, incoming, label, begin_key, resource):
-    if current is None:
-        current = []
-    if not isinstance(current, list) or not isinstance(incoming, list):
-        error(EXIT_FAIL_CLOSED, "invalid hooks/plugins structure in %s" % label,
-              "fix the JSON to use arrays in hooks/plugins")
-    return [entry for entry in current if not owned_by(entry, begin_key, resource)] + list(incoming)
+def block_strings(node):
+    """Every string array item of a fragment: the values a registration appends."""
+    if isinstance(node, dict):
+        return [s for value in node.values() for s in block_strings(value)]
+    if isinstance(node, list):
+        return [item for item in node if isinstance(item, str)] + \
+            [s for item in node if isinstance(item, (dict, list)) for s in block_strings(item)]
+    return []
 
 
-def mark_incoming(entries, marker_keys, fragment, resource, label, injected):
-    """Markers go on the block's first entry only (one BEGIN/END per file); each entry
-    of a non-lookup resource must say which resource it is."""
-    for entry in entries:
-        if not (isinstance(entry, dict) and "neogo" in entry):
-            continue
-        if resource != "lookup" and entry["neogo"] != resource:
-            error(EXIT_FAIL_CLOSED, "entry of the %s registration in %s has \"neogo\": %r"
-                  % (resource, label, entry["neogo"]),
-                  "set \"neogo\": \"%s\" on every entry of its registration.block" % resource)
-        if not injected:
-            for marker in marker_keys:
-                entry[marker] = fragment[marker]
-            injected = True
-    return injected
+def merge_node(current, incoming, where, state):
+    """Merges the fragment into the config along its own shape: an object recurses (so the
+    event container and its sibling flags sit wherever the harness wants them), an array gets
+    its owned items replaced, a scalar is set (a flag the harness needs, e.g. version)."""
+    if isinstance(incoming, dict):
+        if current is None:
+            current = {}
+        if not isinstance(current, dict):
+            error(EXIT_FAIL_CLOSED, "%s is not a JSON object" % where,
+                  "fix %s to be an object, as the registration.block expects" % where)
+        for key, value in incoming.items():
+            current[key] = merge_node(current.get(key), value, "%s.%s" % (where, key), state)
+        return current
+    if isinstance(incoming, list):
+        if current is None:
+            current = []
+        if not isinstance(current, list):
+            error(EXIT_FAIL_CLOSED, "%s is not a JSON array" % where,
+                  "fix %s to be an array, as the registration.block expects" % where)
+        for entry in incoming:
+            if isinstance(entry, str):
+                if "neogo" not in entry:
+                    error(EXIT_FAIL_CLOSED, "the value %r appended to %s does not name neogo" % (entry, where),
+                          "append only values that carry neogo (e.g. the @NEOGO_INSTALL_DIR@ path), so the uninstall knows its own")
+                state["owned"] = True
+                continue
+            holder = neogo_holder(entry)
+            if holder is None:
+                continue
+            if state["resource"] != "lookup" and holder["neogo"] != state["resource"]:
+                error(EXIT_FAIL_CLOSED, "entry of the %s registration in %s has \"neogo\": %r"
+                      % (state["resource"], where, holder["neogo"]),
+                      "set \"neogo\": \"%s\" on every entry of its registration.block" % state["resource"])
+            state["owned"] = True
+            if not state["injected"]:
+                holder.update(state["markers"])
+                state["injected"] = True
+        kept = [entry for entry in current
+                if not owned_by(entry, state["begin"], state["resource"], state["values"])]
+        return kept + [entry for entry in incoming if entry not in kept]
+    return incoming
+
+
+def parse_fragment(block_text, label):
+    try:
+        fragment = json.loads("{\n" + block_text + "\n}")
+    except json.JSONDecodeError as exc:
+        error(EXIT_FAIL_CLOSED, "invalid JSON fragment in %s (line %d column %d)"
+              % (label, exc.lineno, exc.colno),
+              "registration.block must be a valid JSON object fragment")
+    marker_keys = [key for key in fragment if key.startswith("BEGIN ") or key.startswith("END ")]
+    begin_keys = [k for k in marker_keys if k.startswith("BEGIN ")]
+    end_keys = [k for k in marker_keys if k.startswith("END ")]
+    if len(begin_keys) != 1 or len(end_keys) != 1:
+        error(EXIT_FAIL_CLOSED, "incomplete marker pair in the fragment of %s" % label,
+              "provide exactly one BEGIN/END pair in registration.block")
+    payload = {k: v for k, v in fragment.items() if k not in marker_keys}
+    return fragment, marker_keys, begin_keys[0], end_keys[0], payload
 
 
 def merge_json(existing, block_text, label, resource):
@@ -2928,58 +2991,149 @@ def merge_json(existing, block_text, label, resource):
     if not isinstance(base, dict):
         error(EXIT_FAIL_CLOSED, "root of %s is not a JSON object" % label,
               "the root of %s must be an object" % label)
-    try:
-        fragment = json.loads("{\n" + block_text + "\n}")
-    except json.JSONDecodeError as exc:
-        error(EXIT_FAIL_CLOSED, "invalid JSON fragment in %s (line %d column %d)"
-              % (label, exc.lineno, exc.colno),
-              "registration.block must be a valid JSON object fragment")
-    marker_keys = [key for key in fragment if key.startswith("BEGIN ") or key.startswith("END ")]
-    if not marker_keys or not any(k.startswith("BEGIN ") for k in marker_keys) \
-            or not any(k.startswith("END ") for k in marker_keys):
-        error(EXIT_FAIL_CLOSED, "incomplete marker pair in the fragment of %s" % label,
-              "provide exactly one BEGIN/END pair in registration.block")
+    fragment, marker_keys, begin_key, end_key, payload = parse_fragment(block_text, label)
     for marker in marker_keys:
         if text.count(marker) > 1:
             error(EXIT_FAIL_CLOSED, "marker %s duplicated in %s" % (marker, label),
                   "remove the extra occurrences before syncing")
-    begin_keys = [k for k in marker_keys if k.startswith("BEGIN ")]
-    end_keys = [k for k in marker_keys if k.startswith("END ")]
-    if (text.count(begin_keys[0]) == 0) != (text.count(end_keys[0]) == 0):
+    if (text.count(begin_key) == 0) != (text.count(end_key) == 0):
         error(EXIT_FAIL_CLOSED, "partial marker in %s (BEGIN=%d END=%d)"
-              % (label, text.count(begin_keys[0]), text.count(end_keys[0])),
-              "restore the %s / %s pair in %s" % (begin_keys[0], end_keys[0], label))
+              % (label, text.count(begin_key), text.count(end_key)),
+              "restore the %s / %s pair in %s" % (begin_key, end_key, label))
     for marker in marker_keys:
         base.pop(marker, None)
-    payload = {k: v for k, v in fragment.items() if k not in marker_keys}
-    if not payload or set(payload) - {"hooks", "plugin", "plugins"}:
-        error(EXIT_FAIL_CLOSED, "unsupported keys in the fragment of %s" % label,
-              "use only hooks, plugin or plugins with one neogo object entry")
-    begin_key = begin_keys[0]
-    injected = False
-    for key, value in payload.items():
-        if key == "hooks":
-            if not isinstance(value, dict):
-                error(EXIT_FAIL_CLOSED, "invalid hooks in the fragment of %s" % label,
-                      "hooks must be an object of events")
-            target_hooks = base.setdefault("hooks", {})
-            if not isinstance(target_hooks, dict):
-                error(EXIT_FAIL_CLOSED, "invalid hooks in %s" % label, "fix hooks to be a JSON object")
-            for event, entries in value.items():
-                where = "%s:hooks.%s" % (label, event)
-                merged = merge_json_array(target_hooks.get(event), entries, where, begin_key, resource)
-                injected = mark_incoming(entries, marker_keys, fragment, resource, where, injected)
-                target_hooks[event] = merged
-        else:
-            where = "%s:%s" % (label, key)
-            merged = merge_json_array(base.get(key), value, where, begin_key, resource)
-            injected = mark_incoming(value, marker_keys, fragment, resource, where, injected)
-            base[key] = merged
-    if not injected:
-        error(EXIT_FAIL_CLOSED, "no neogo object entry found in %s" % label,
-              "add an entry with the neogo key and an object value to registration.block")
+    if not payload:
+        error(EXIT_FAIL_CLOSED, "empty fragment in %s" % label,
+              "registration.block must hold the config the harness reads, between its markers")
+    state = {"resource": resource, "begin": begin_key, "values": block_strings(payload),
+             "markers": {m: fragment[m] for m in marker_keys}, "injected": False, "owned": False}
+    merge_node(base, payload, label, state)
+    if not state["owned"]:
+        error(EXIT_FAIL_CLOSED, "no neogo entry found in %s" % label,
+              "add an object with the neogo key, or a value naming neogo, to an array of registration.block")
     return (json.dumps(base, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), \
         "JSON merge of the neogo entry (with markers)"
+
+
+def prune_node(current, incoming, begin_key, resource, values):
+    """Removes the registration along the fragment's shape; arrays it empties go, flags stay."""
+    if isinstance(incoming, dict) and isinstance(current, dict):
+        for key, value in incoming.items():
+            if key not in current or not isinstance(value, (dict, list)):
+                continue
+            had = bool(current[key])
+            current[key] = prune_node(current[key], value, begin_key, resource, values)
+            if had and current[key] in ({}, []):
+                del current[key]
+        # An event the block no longer declares can still hold a stale entry of this registration.
+        if any(isinstance(v, list) for v in incoming.values()):
+            for key in [k for k, v in current.items() if k not in incoming and isinstance(v, list)]:
+                kept = [e for e in current[key] if not owned_by(e, begin_key, resource, values)]
+                if kept != current[key]:
+                    if kept:
+                        current[key] = kept
+                    else:
+                        del current[key]
+        return current
+    if isinstance(incoming, list) and isinstance(current, list):
+        return [e for e in current if not owned_by(e, begin_key, resource, values)]
+    return current
+
+
+
+YAML_APPEND = re.compile(r"^#\s*neogo-append\s+([A-Za-z0-9_.-]+)\s+(\S+)\s*$")
+
+
+def yaml_appends(block_text, label):
+    """(path, value) of every '# neogo-append <dotted.path> <value>' line of a YAML block."""
+    found = []
+    for line in block_text.splitlines():
+        match = YAML_APPEND.match(line.strip())
+        if match:
+            if "neogo" not in match.group(2):
+                error(EXIT_FAIL_CLOSED, "the value %s appended by %s does not name neogo" % (match.group(2), label),
+                      "append only values that carry neogo, so the uninstall knows its own")
+            found.append((match.group(1), match.group(2)))
+    return found
+
+
+def yaml_indent(line):
+    return len(line) - len(line.lstrip(" "))
+
+
+def yaml_content(line):
+    stripped = line.strip()
+    return bool(stripped) and not stripped.startswith("#")
+
+
+def yaml_block_end(lines, start, indent):
+    """First line after lines[start] (a key at indent) that leaves its block."""
+    i = start + 1
+    while i < len(lines):
+        line = lines[i]
+        if yaml_content(line) and (yaml_indent(line) < indent or (
+                yaml_indent(line) == indent and not line.lstrip().startswith("- "))):
+            break
+        i += 1
+    return i
+
+
+def yaml_list(text, path, value, add, label):
+    """Appends (add) or removes one value of the block-style YAML list at a dotted path, by text,
+    keeping every other byte. Missing keys are created on add; a flow list must be [] (empty)."""
+    nl = newline_of(text)
+    lines = text.splitlines()
+    keys = path.split(".")
+    start, end, parent_indent, at = 0, len(lines), -1, None
+    for depth, key in enumerate(keys):
+        child_indent, at = None, None
+        for i in range(start, end):
+            line = lines[i]
+            if not yaml_content(line) or yaml_indent(line) <= parent_indent:
+                continue
+            if child_indent is None:
+                child_indent = yaml_indent(line)
+            if yaml_indent(line) == child_indent and re.match(r"%s\s*:" % re.escape(key), line.strip()):
+                at = i
+                break
+        if at is None:
+            if not add:
+                return text
+            indent = child_indent if child_indent is not None else parent_indent + 2
+            insert = end
+            while insert > start and not yaml_content(lines[insert - 1]):
+                insert -= 1
+            new = ["%s%s:" % (" " * (indent + 2 * n), k) for n, k in enumerate(keys[depth:])]
+            new.append("%s- %s" % (" " * (indent + 2 * (len(keys) - depth - 1) + 2), value))
+            lines[insert:insert] = new
+            return nl.join(lines) + nl
+        parent_indent = yaml_indent(lines[at])
+        start, end = at + 1, yaml_block_end(lines, at, parent_indent)
+    rest = lines[at].split(":", 1)[1].strip()
+    if rest == "[]":
+        if not add:
+            return text
+        lines[at] = lines[at].split(":", 1)[0] + ":"
+    elif rest and not rest.startswith("#"):
+        error(EXIT_FAIL_CLOSED, "%s in %s is not a block list (%s)" % (path, label, rest),
+              "write %s as a block list ('- item' lines) or [] before installing" % path)
+    items = [i for i in range(start, end)
+             if yaml_content(lines[i]) and lines[i].lstrip().startswith("- ")]
+    values = [lines[i].lstrip()[2:].strip().strip("\"'") for i in items]
+    if add:
+        if value in values:
+            return nl.join(lines) + nl
+        indent = yaml_indent(lines[items[0]]) if items else parent_indent + 2
+        lines.insert((items[-1] + 1) if items else at + 1, "%s- %s" % (" " * indent, value))
+    else:
+        mine = [i for i, v in zip(items, values) if v == value]
+        if not mine:
+            return text
+        for i in reversed(mine):
+            del lines[i]
+        if len(mine) == len(items):
+            lines[at] = lines[at].split(":", 1)[0] + ": []"
+    return nl.join(lines) + nl
 
 
 def style_for(path):
@@ -3131,12 +3285,16 @@ def discover_adapters(table):
 
 
 def registrations_of(directory, entry, lookup_spec):
-    """One item per resource registered in the directory (lookup always, artifacts if declared)."""
+    """One item per resource registered in the directory (lookup always, artifacts if declared).
+    The artifacts registration is always user scope (the core it calls is installed per user),
+    whatever the lookup's scope, and each resource has its own install-dir: never inside the
+    other's, so uninstalling one removes its whole directory and nothing of the other."""
     items = []
     for resource, prefix in RESOURCES.items():
         block_path = directory / (prefix + "registration.block")
         if not block_path.is_file():
             continue
+        scope = "user" if prefix else entry["escopo"]
         spec, own_target = lookup_spec, directory / (prefix + "target")
         if prefix and own_target.is_file():
             lines = [line.strip() for line in decode(read_bytes(own_target, str(own_target)),
@@ -3145,10 +3303,10 @@ def registrations_of(directory, entry, lookup_spec):
                 error(EXIT_FAIL_CLOSED, "invalid destination in %s" % own_target,
                       "the target file must hold exactly one non-empty line")
             spec = lines[0]
-            if spec_parts(spec, directory.name)[0] != entry["escopo"]:
-                error(EXIT_FAIL_CLOSED, "%s is in a different scope than adapter %s (%s)"
-                      % (own_target, entry["id"], entry["escopo"]),
-                      "point %s at a ~/ target for user scope or repo: for project scope" % own_target)
+        if spec_parts(spec, directory.name)[0] != scope:
+            error(EXIT_FAIL_CLOSED, "the %s registration of %s targets %s, outside its %s scope"
+                  % (resource, directory.name, spec, scope),
+                  "declare %starget with a ~/ path: the artifacts registration is always user scope" % prefix)
         begin, end, block = block_contract(
             read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
         name = MARKER_TOKEN.search(begin).group(2)
@@ -3156,12 +3314,20 @@ def registrations_of(directory, entry, lookup_spec):
             error(EXIT_FAIL_CLOSED, "marker %s of %s does not name its resource" % (name, block_path),
                   "end the BEGIN/END marker name with -%s" % resource)
         install_dir = install_dir_of(directory, prefix + "install-dir")
-        if install_dir is None and prefix:
-            install_dir = install_dir_of(directory, "install-dir")
-        items.append({"entry": entry, "directory": directory, "resource": resource,
+        if install_dir is not None and install_dir_scope(directory, prefix + "install-dir") != scope:
+            error(EXIT_FAIL_CLOSED, "%sinstall-dir of %s is outside the %s scope" % (prefix, directory.name, scope),
+                  "declare %sinstall-dir with a ~/ path" % prefix)
+        items.append({"entry": entry, "directory": directory, "resource": resource, "scope": scope,
                       "manifest": directory / (prefix + "resource"), "install_dir": install_dir,
                       "destination": resolve_target(spec, directory.name),
                       "begin": begin, "end": end, "block": block})
+    dirs = [item["install_dir"] for item in items if item["install_dir"] is not None]
+    for one in dirs:
+        for other in dirs:
+            if one is not other and (one == other or one.is_relative_to(other)):
+                error(EXIT_FAIL_CLOSED, "two resources of %s share the install-dir %s" % (directory.name, one),
+                      "give each resource its own install-dir (e.g. ~/.<harness>/neogo-artifacts), "
+                      "never inside another's")
     # Removing one resource must never take what another one installed or reads.
     seen = {}
     for item in items:
@@ -3204,6 +3370,11 @@ def install_dir_of(directory, filename="install-dir"):
     return base
 
 
+def install_dir_scope(directory, filename):
+    """Scope of an install-dir file: repo for repo:..., user for ~/... (install_dir_of validated it)."""
+    raw = decode(read_bytes(directory / filename, filename), filename)
+    return spec_parts([line.strip() for line in raw.splitlines() if line.strip()][0], directory.name)[0]
+
 def install_dir_text(base, scope):
     """Como o registro cita a copia: relativo a raiz do projeto (portavel) ou absoluto no HOME."""
     return base.relative_to(PROJECT).as_posix() if scope == "repo" else str(base)
@@ -3242,7 +3413,7 @@ def render_block(item):
         error(EXIT_FAIL_CLOSED, "%s and install-dir must come together" % label,
               "declare install-dir and use %s in the block, or neither" % INSTALL_DIR_PLACEHOLDER)
     if base is not None:
-        block = block.replace(INSTALL_DIR_PLACEHOLDER, install_dir_text(base, item["entry"]["escopo"]))
+        block = block.replace(INSTALL_DIR_PLACEHOLDER, install_dir_text(base, item["scope"]))
     # Vale para todo adapter: nada do que o instalador escreve cita o repo.
     assert_no_repo_reference(block, label)
     return block
@@ -3365,27 +3536,23 @@ def unregister(existing, item, style, label):
         except json.JSONDecodeError as exc:
             error(EXIT_FAIL_CLOSED, "invalid JSON in %s (line %d)" % (label, exc.lineno),
                   "fix the JSON of %s before uninstalling" % label)
-        marker = json.loads("{" + begin.rstrip(",").lstrip(",") + "}")
-        begin_key = next(iter(marker))
-        end_key = next(iter(json.loads("{" + end.lstrip(",").rstrip(",") + "}")))
-        for key in (begin_key, end_key):
+        _, marker_keys, begin_key, _, payload = parse_fragment(render_block(item), label)
+        for key in marker_keys:
             base.pop(key, None)
-        hooks = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
-        for holder, key in [(hooks, event) for event in list(hooks)] + [(base, "plugin"), (base, "plugins")]:
-            if not isinstance(holder, dict) or not isinstance(holder.get(key), list):
-                continue
-            kept = [entry for entry in holder[key]
-                    if not owned_by(entry, begin_key, item["resource"])]
-            if kept:
-                holder[key] = kept
-            else:
-                del holder[key]
-        if base.get("hooks") == {}:
-            del base["hooks"]
+        # The top-level hooks/plugin/plugins arrays are swept too: an entry of this registration
+        # left by an older block (another event, another key) goes with it.
+        legacy = {"hooks": {k: [] for k, v in (base.get("hooks") or {}).items() if isinstance(v, list)}
+                  if isinstance(base.get("hooks"), dict) else {}, "plugin": [], "plugins": []}
+        values = block_strings(payload)
+        for shape in (payload, legacy):
+            prune_node(base, shape, begin_key, item["resource"], values)
         return (json.dumps(base, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if style == "yaml":
+        for path, value in yaml_appends(render_block(item), label):
+            text = yaml_list(text, path, value, False, label)
     b_lines, e_lines = exact_lines(text, begin), exact_lines(text, end)
     if not b_lines and not e_lines:
-        return existing
+        return text.encode("utf-8")
     if len(b_lines) != 1 or len(e_lines) != 1 or b_lines[0] >= e_lines[0]:
         error(EXIT_FAIL_CLOSED, "partial or duplicated block in %s" % label,
               "restore exactly one %s / %s pair before uninstalling" % (begin, end))
@@ -3406,6 +3573,13 @@ def removal_ops(item, current):
     for _, _, name, _ in manifest_entries(item["manifest"]):
         if (base / name).exists():
             ops.append(("resource %s" % name, base / name, None, "remove file"))
+    # The resource's own install-dir goes whole (a file an older version left included), but only
+    # a directory the installer owns: some component of it, below HOME/project, is neogo-*.
+    owned = item["install_dir"]
+    if owned is not None and owned.is_dir():
+        root = PROJECT if item["scope"] == "repo" else HOME
+        if any(part.lstrip(".").startswith("neogo-") for part in owned.relative_to(root).parts):
+            ops.append(("installed copy %s" % item["resource"], owned, None, "remove directory"))
     return ops
 
 
@@ -3468,7 +3642,7 @@ try:
     for item in selected:
         entry, directory = item["entry"], item["directory"]
         destination, begin, end = item["destination"], item["begin"], item["end"]
-        if entry["escopo"] != adapter_scope:
+        if item["resource"] == "lookup" and entry["escopo"] != adapter_scope:
             print("PENDING\tadapter %s: target is in scope %s; nothing written in scope %s"
                   % (TOOL, entry["escopo"], SCOPE))
             continue
@@ -3485,6 +3659,9 @@ try:
         else:
             data, action = splice_text(existing, block, begin, end,
                                        str(destination), style)
+            for path, value in (yaml_appends(block, str(destination)) if style == "yaml" else []):
+                data = yaml_list(decode(data, str(destination)), path, value, True,
+                                 str(destination)).encode("utf-8")
         pending[destination] = data
         # Copia antes do registro: o registro nunca aponta para arquivo ausente.
         ops.extend(companion_ops(item))
@@ -3496,7 +3673,7 @@ try:
 
     if REMOVE:
         # Regra e import sao do par (tool, escopo), nao do adapter: ficam.
-        ops = [op for op in ops if op[0].startswith(("registration ", "resource "))]
+        ops = [op for op in ops if op[0].startswith(("registration ", "resource ", "installed copy "))]
     changed = [op for op in ops
                if not (op[1].exists() and op[2] is not None and op[1].read_bytes() == op[2])
                and (op[2] is not None or op[1].exists())]
@@ -3511,7 +3688,7 @@ try:
         tmp = None
         try:
             if data is None:
-                target.unlink()
+                shutil.rmtree(target) if target.is_dir() else target.unlink()
                 print("APPLY\t%s\t%s\t%s" % (label, target, action))
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)

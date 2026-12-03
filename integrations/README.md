@@ -160,6 +160,45 @@ adapter table fail closed. The read-only gate (`scripts/check-agent-lookup.sh`)
 checks the same table and detects drift outside the selected `(tool, scope)`.
 Python, when needed, runs through `uvx python`.
 
+### Registration contract (per resource)
+
+An adapter directory registers one resource per file set: `registration.block`,
+`target`, `install-dir`, `resource` for the lookup, and the same names prefixed
+with `artifacts.` for the artifacts adapter. Its BEGIN/END marker name ends with
+`-<resource>`. The installer has no harness names: how it merges a block comes
+only from the block and the target's file type.
+
+- **Scope.** The lookup follows its table entry (`~/` user or `repo:` project).
+  The artifacts registration is **always user scope**, whatever the lookup's:
+  `artifacts.target` (default: the lookup `target`) and `artifacts.install-dir`
+  must be `~/` paths, and it is written in every install run of the tool.
+- **Install dir.** Each resource has its own `install-dir` (for example
+  `~/.claude/neogo-artifacts`), never inside another resource's; there is no
+  fallback to the lookup one. `--uninstall-<resource>` removes that directory
+  whole when a component of it is named `neogo-*`. A block that cites
+  `@NEOGO_INSTALL_DIR@` needs an `install-dir`, and the other way round.
+- **JSON targets.** The block is a JSON object fragment between its marker keys,
+  merged along its own shape: an object recurses, so the event container can sit
+  anywhere (`hooks.<event>`, `hooks.events.<event>`) with sibling flags; a scalar
+  is set (a flag the harness needs, such as `"version": 1` or `hooks.enabled`,
+  and left in place on uninstall); an array keeps the user's items and replaces
+  the registration's own. An object item is owned through `"neogo": "<resource>"`,
+  on the group or, when the harness validates groups strictly, on a nested hook
+  object (`hooks[]`); the BEGIN/END markers go on that same object. A string
+  item (for example `"plugins": {"load": {"paths": ["@NEOGO_INSTALL_DIR@"]}}`)
+  is appended once and removed on uninstall; it must contain `neogo`.
+- **YAML targets** (`.yaml`, `.yml`). Every block line is a YAML comment (`# `;
+  an empty line is `#`), so the file stays valid. A line
+  `# neogo-append <dotted.path> <value>` appends `<value>` to the block-style
+  list at that path (created when missing; `[]` is accepted) and the uninstall
+  removes it; the value must contain `neogo`.
+- **Other targets** (Markdown, TOML, JS) take the block byte for byte between
+  its markers, with the comment syntax of the file type.
+
+Reinstalling changes no byte; `--uninstall-lookup` and `--uninstall-artifacts`
+each remove only their own registration, values and install dir, and keep the
+user's entries.
+
 ### Adapter coverage (16 ids)
 
 | Mode | IDs | Evidenced surface |

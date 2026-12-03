@@ -1207,6 +1207,7 @@ artifacts_fixture() {
   local ev cmd='"command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""'
   printf '// fixture artifacts adapter\n' > "$1/hooks/claude/artifacts.mjs"
   printf 'hooks/claude/artifacts.mjs artifacts.mjs\n' > "$1/hooks/claude/artifacts.resource"
+  printf '~/.claude/neogo-artifacts\n' > "$1/hooks/claude/artifacts.install-dir"
   cat > "$1/hooks/claude/artifacts.registration.block" <<EOF
 "BEGIN neogo-claude-artifacts": ""
 ,"hooks": {
@@ -1223,6 +1224,7 @@ artifacts_fixture() {
 EOF
   printf '// fixture artifacts adapter\n' > "$1/hooks/codex/artifacts.mjs"
   printf 'hooks/codex/artifacts.mjs artifacts.mjs\n' > "$1/hooks/codex/artifacts.resource"
+  printf '~/.codex/neogo-artifacts\n' > "$1/hooks/codex/artifacts.install-dir"
   {
     printf '# <!-- BEGIN neogo-codex-artifacts -->\n'
     for ev in PreToolUse SessionStart SubagentStart SubagentStop SessionEnd; do
@@ -1274,8 +1276,13 @@ cmds = [(ev, "lookup" if "hook.mjs" in h["command"] else "artifacts" if "artifac
         for ev, gs in t.get("hooks", {}).items() for g in gs for h in g["hooks"]]
 codex = ",".join("%s:%s" % x for x in sorted(cmds))
 lookup_dir, oc = home / ".claude/neogo-maestro-lookup", home / ".config/opencode/plugin"
-files = [p for p in ("hook.mjs", "artifacts.mjs") if (lookup_dir / p).exists()]
-files += ["codex/" + p for p in ("hook.mjs", "artifacts.mjs") if (home / ".codex/neogo-maestro-lookup" / p).exists()]
+# Each resource has its own install-dir: neogo-maestro-lookup/hook.mjs, neogo-artifacts/artifacts.mjs.
+files = [p for p, d in (("hook.mjs", lookup_dir), ("artifacts.mjs", home / ".claude/neogo-artifacts"))
+         if (d / p).exists()]
+files += ["codex/" + p for p, d in (("hook.mjs", home / ".codex/neogo-maestro-lookup"),
+                                    ("artifacts.mjs", home / ".codex/neogo-artifacts")) if (d / p).exists()]
+files += ["dirs-left" for d in (".claude/neogo-artifacts", ".codex/neogo-artifacts")
+          if (home / d).is_dir() and not (home / d / "artifacts.mjs").exists()]
 files += sorted(p.name for p in oc.glob("*.mjs") if p.name in (
     "mine.mjs", "neogo-maestro-lookup.mjs", "neogo-maestro-lookup-index.mjs", "neogo-artifacts.mjs", "neogo-artifacts-core.mjs"))
 print("claude[%s] codex[%s] model=%s files[%s]" % (claude, codex, t.get("model"), ",".join(files)))
@@ -1314,6 +1321,96 @@ printf '"%s/scripts/x.sh"\n' "$mr_repo" > "$mr_refs/inside"
 REPO_PATTERNS=("$mr_repo")
 assert_eq "0 1" "$(repo_refs "$mr_refs/sibling") $(repo_refs "$mr_refs/inside")" \
   "anti-reference: <repo>-scratch is not a reference to <repo>; <repo>/scripts is"
+
+# Case: an artifacts registration is merged by the shape of its own block, with no harness
+# name in the installer (owner, 2026-12-03): an event container under hooks.events with a
+# sibling flag hooks.enabled and a top-level version (zcode-like), the marker on the hook
+# object when the group must stay strict; a value appended to a JSON array by path
+# (plugins.load.paths) and to a YAML list (plugins.enabled). The artifacts registration is
+# always user scope (also when the lookup is repo scope) and has its own install-dir, which
+# --uninstall-artifacts removes whole; --uninstall-lookup leaves it.
+gl_repo="$(sandbox generic-layout-repo)/NeoGoAgents"
+mkdir -p "$gl_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$gl_repo" -xf -
+gl_cmd='"command": "node \"@NEOGO_INSTALL_DIR@/a.mjs\""'
+for gl_h in zcode openclaw hermes; do
+  printf '// fixture\n' > "$gl_repo/integrations/$gl_h/artifacts-fixture.mjs"
+  printf 'integrations/%s/artifacts-fixture.mjs a.mjs\n' "$gl_h" > "$gl_repo/integrations/$gl_h/artifacts.resource"
+done
+printf '~/.zcode/cli/config.json\n' > "$gl_repo/integrations/zcode/artifacts.target"
+printf '~/.zcode/neogo-artifacts\n' > "$gl_repo/integrations/zcode/artifacts.install-dir"
+cat > "$gl_repo/integrations/zcode/artifacts.registration.block" <<EOF
+"BEGIN neogo-zcode-artifacts": ""
+,"version": 1
+,"hooks": {"enabled": true, "events": {
+  "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "neogo": "artifacts", $gl_cmd}]}],
+  "SessionStart": [{"hooks": [{"type": "command", "neogo": "artifacts", $gl_cmd}]}]
+}}
+,"END neogo-zcode-artifacts": ""
+EOF
+printf '~/.openclaw/openclaw.json\n' > "$gl_repo/integrations/openclaw/artifacts.target"
+printf '~/.openclaw/neogo-artifacts\n' > "$gl_repo/integrations/openclaw/artifacts.install-dir"
+cat > "$gl_repo/integrations/openclaw/artifacts.registration.block" <<'EOF'
+"BEGIN neogo-openclaw-artifacts": ""
+,"plugins": {"load": {"paths": ["@NEOGO_INSTALL_DIR@"]}}
+,"END neogo-openclaw-artifacts": ""
+EOF
+printf '~/.hermes/plugins/neogo-artifacts\n' > "$gl_repo/integrations/hermes/artifacts.install-dir"
+printf '# <!-- BEGIN neogo-hermes-artifacts -->\n# plugin copy: @NEOGO_INSTALL_DIR@\n# neogo-append plugins.enabled neogo-artifacts\n# <!-- END neogo-hermes-artifacts -->\n' \
+  > "$gl_repo/integrations/hermes/artifacts.registration.block"
+gl_home="$(sandbox generic-layout-home)"; gl_pwd="$(sandbox generic-layout-pwd)"
+mkdir -p "$gl_home/.zcode/cli" "$gl_home/.openclaw" "$gl_home/.hermes"
+printf '%s\n' '{"theme": "x", "hooks": {"enabled": false, "events": {"PreToolUse": [{"matcher": "Read", "hooks": [{"type": "command", "command": "echo mine"}]}]}}}' \
+  > "$gl_home/.zcode/cli/config.json"
+printf '%s\n' '{"plugins": {"load": {"paths": ["/opt/mine"]}, "entries": {"x": {"enabled": true}}}}' > "$gl_home/.openclaw/openclaw.json"
+printf 'model: x\nplugins:\n    enabled:\n        - other\n' > "$gl_home/.hermes/config.yaml"
+gl_run() {
+  RUN_OUT="$(cd "$gl_pwd" && HOME="$gl_home" "$gl_repo/scripts/install.sh" --no-interactive "$@" 2>&1)"; RUN_STATUS=$?
+  $VERBOSE && printf '%s\n' "$RUN_OUT"
+  return 0
+}
+gl_all() { gl_run --tool openclaw,hermes "$@"; gl_rc="$RUN_STATUS"; gl_run --tool zcode --scope project "$@"; gl_rc+=" $RUN_STATUS"; }
+# gl_state — one line per harness: what its config holds and which artifacts dirs exist.
+gl_state() {
+  uvx --with pyyaml python - "$gl_home" <<'PY'
+import json, sys, yaml
+from pathlib import Path
+home = Path(sys.argv[1])
+z = json.loads((home / ".zcode/cli/config.json").read_text())
+ev = z["hooks"].get("events", {})
+groups = ["%s:%s:%s" % (e, g.get("matcher", "-"), "neogo" if any("neogo" in h for h in g["hooks"]) else "user")
+          for e, gs in sorted(ev.items()) for g in gs]
+strict = all(set(g) <= {"matcher", "hooks"} for gs in ev.values() for g in gs)
+o = json.loads((home / ".openclaw/openclaw.json").read_text())
+paths = ["neogo" if "neogo-artifacts" in p else p for p in o["plugins"]["load"]["paths"]]
+h = yaml.safe_load((home / ".hermes/config.yaml").read_text())
+dirs = [d for d in (".zcode/neogo-artifacts", ".openclaw/neogo-artifacts", ".hermes/plugins/neogo-artifacts")
+        if (home / d / "a.mjs").is_file()]
+print("zcode[v=%s enabled=%s %s strict=%s theme=%s] openclaw[%s %s] hermes[%s %s] dirs=%d" % (
+    z.get("version"), z["hooks"]["enabled"], ",".join(groups), strict, z["theme"],
+    ",".join(paths), sorted(o["plugins"]["entries"]), h["model"], ",".join(h["plugins"]["enabled"]), len(dirs)))
+PY
+}
+gl_bytes() { cat "$gl_home/.zcode/cli/config.json" "$gl_home/.openclaw/openclaw.json" "$gl_home/.hermes/config.yaml" | cksum; }
+gl_full="zcode[v=1 enabled=True PreToolUse:Read:user,PreToolUse:Bash:neogo,SessionStart:-:neogo strict=True theme=x] openclaw[/opt/mine,neogo ['x']] hermes[x other,agency-agents-router,neogo-artifacts] dirs=3"
+gl_all
+assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" \
+  "generic layout: hooks.events + flags, marker on the hook object, JSON array and YAML list appends, user scope"
+gl_first="$(gl_bytes)"
+gl_all; gl_all
+assert_eq "0 0 $gl_first" "$gl_rc $(gl_bytes)" "generic layout: two more installs change no byte (nothing duplicated)"
+gl_all --uninstall-lookup
+assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" "generic layout: --uninstall-lookup keeps every artifacts registration and dir"
+gl_all; gl_all --uninstall-artifacts; gl_all --uninstall-artifacts
+assert_eq "0 0 zcode[v=1 enabled=True PreToolUse:Read:user strict=True theme=x] openclaw[/opt/mine ['x']] hermes[x other,agency-agents-router] dirs=0 0" \
+  "$gl_rc $(gl_state) $(find "$gl_home" -name 'neogo-artifacts' | wc -l | tr -d ' ')" \
+  "generic layout: --uninstall-artifacts twice removes only its entries, values and whole install-dirs (flags stay)"
+printf '"BEGIN neogo-zcode-artifacts": ""\n,"hooks": {"PreToolUse": [{"neogo": "artifacts"}]}\n,"END neogo-zcode-artifacts": ""\n' \
+  > "$gl_repo/integrations/zcode/artifacts.registration.block"
+printf 'repo:.zcode/cli/config.json\n' > "$gl_repo/integrations/zcode/artifacts.target"
+gl_run --tool zcode --scope project
+assert_eq "1" "$([[ "$RUN_STATUS" != 0 && "$RUN_OUT" == *"always user scope"* ]] && echo 1 || echo 0)" \
+  "generic layout: an artifacts target outside the user scope fails with the fix"
 
 # Case: the lookup drift gate lets an adapter file call the artifact core by its repo path
 # (scripts/artifacts.sh, the CLI of the artifacts adapters), as the T12-T14 tests do.

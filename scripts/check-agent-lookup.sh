@@ -449,7 +449,8 @@ def contract_files(directory: Path) -> list[Path]:
 INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
 # One registration per resource in an adapter directory, as scripts/install.sh RESOURCES:
 # lookup = registration.block/target/install-dir/resource; artifacts = the same names with the
-# "artifacts." prefix, where a missing artifacts.target or artifacts.install-dir is the lookup one.
+# "artifacts." prefix, where a missing artifacts.target is the lookup one. The artifacts install-dir
+# is its own (never the lookup one) and the artifacts registration is always user scope.
 RESOURCE_PREFIXES = ("", "artifacts.")
 
 
@@ -468,8 +469,6 @@ def resource_target(directory: Path, prefix: str, lookup_target: Path | None,
 
 def install_spec(directory: Path, prefix: str = "") -> str | None:
     path = directory / (prefix + "install-dir")
-    if prefix and not path.is_file():
-        return install_spec(directory)
     if not path.is_file():
         return None
     lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -543,7 +542,9 @@ def discover_from_table():
 
 def is_neogo_entry(entry) -> bool:
     if isinstance(entry, dict):
-        return "neogo" in entry
+        nested = entry.get("hooks")
+        return "neogo" in entry or any(isinstance(sub, dict) and "neogo" in sub
+                                       for sub in (nested if isinstance(nested, list) else []))
     return isinstance(entry, str) and "neogo" in entry
 
 
@@ -573,8 +574,28 @@ def command_strings(value) -> list[str]:
     return found
 
 
+def payload_arrays(node, path=()) -> list:
+    """(path, items) of every array of a registration payload, at any depth: the event container
+    and its arrays sit wherever the harness wants them (hooks.<event>, hooks.events.<event>,
+    plugins.load.paths), as the installer merges them."""
+    if isinstance(node, dict):
+        return [found for key, value in node.items() for found in payload_arrays(value, path + (key,))]
+    if isinstance(node, list):
+        return [(path, node)]
+    return []
+
+
+def at_path(node, path) -> list:
+    """The array at a key path of a parsed config, or [] when there is none."""
+    for key in path:
+        node = node.get(key) if isinstance(node, dict) else None
+    return node if isinstance(node, list) else []
+
+
 def structural_signature(entry) -> dict:
     """Identidade da entry: matcher/what e comandos, sem depender de marcadores."""
+    if isinstance(entry, str):
+        return {"value": entry}   # an appended value (e.g. a plugin path) is its own identity
     if not isinstance(entry, dict):
         return {}
     signature = {key: entry[key] for key in ("matcher", "what", "type", "event")
@@ -1206,9 +1227,9 @@ for entry in ADAPTERS:
                     if not isinstance(base, dict):
                         raise ValueError("raiz nao e objeto")
                     structural_ok = True
-                    actual_hooks = base.get("hooks") if isinstance(base.get("hooks"), dict) else {}
-                    for event, exp_entries in (expected.get("hooks") or {}).items():
-                        actual_entries = actual_hooks.get(event)
+                    for path, exp_entries in payload_arrays(expected):
+                        event = ".".join(path)
+                        actual_entries = at_path(base, path)
                         actual_entries = actual_entries if isinstance(actual_entries, list) else []
                         hits = [e for e in actual_entries
                                 if any(structurally_matches(e, x) for x in exp_entries)]
@@ -1224,21 +1245,6 @@ for entry in ADAPTERS:
                         else:
                             ok(f"adapter {harness}: hook {event} identificado pela entry "
                                f"estrutural em {where}")
-                    for key in ("plugin", "plugins"):
-                        exp_entries = expected.get(key) or []
-                        if not exp_entries:
-                            continue
-                        actual_entries = base.get(key)
-                        actual_entries = actual_entries if isinstance(actual_entries, list) else []
-                        hits = [e for e in actual_entries
-                                if any(structurally_matches(e, x) for x in exp_entries)]
-                        if len(hits) != len(exp_entries):
-                            structural_ok = False
-                            fail(f"adapter {harness}: entry {key} ausente/duplicada em {where}")
-                            shown = neogo_entries(actual_entries) or actual_entries
-                            show_diff(f"{where} {key}", dump_json(exp_entries), dump_json(shown))
-                        else:
-                            ok(f"adapter {harness}: entry {key} estrutural presente em {where}")
                 except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
                     structural_ok = False
                     fail(f"adapter {harness}: JSON invalido em {where}: {exc}")
@@ -1379,12 +1385,7 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
     registration = registration_of(item["directory"] if item else None)
     reg, reg_raw, reg_lines, reg_name = registration if registration else (None, b"", [], "")
     payload = expected_payload(reg_raw)
-    expected_entries = [entry
-                        for entries in (payload.get("hooks") or {}).values()
-                        for entry in entries]
-    expected_entries += [entry
-                         for key in ("plugin", "plugins")
-                         for entry in (payload.get(key) or [])]
+    expected_entries = [entry for _, entries in payload_arrays(payload) for entry in entries]
 
     def relevant(entry) -> bool:
         if is_neogo_entry(entry):
@@ -1397,11 +1398,11 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
     found = neogo_report(text)
     json_entries = []
     if suffix == ".json" and isinstance(parsed, dict):
-        for key in ("plugin", "plugins"):
-            json_entries.extend(relevant_entries(parsed.get(key)))
+        paths = {path for path, _ in payload_arrays(payload)} | {("plugin",), ("plugins",)}
         if isinstance(parsed.get("hooks"), dict):
-            for entries in parsed["hooks"].values():
-                json_entries.extend(relevant_entries(entries))
+            paths |= {("hooks", event) for event in parsed["hooks"]}
+        for path in sorted(paths):
+            json_entries.extend(relevant_entries(at_path(parsed, path)))
     if suffix != ".json" and not found:
         continue  # sem bloco: NA antes do sync
     if suffix == ".json" and not json_entries and not found:
@@ -1463,9 +1464,11 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
         if not json_entries:
             fail(f"{label(path)}: entry neogo ausente")
             show_diff(f"{label(path)} entry neogo", dump_json(payload), dump_json(parsed))
-        for event, entries in (payload.get("hooks") or {}).items():
-            actual_entries = relevant_entries(
-                parsed.get("hooks", {}).get(event)) if isinstance(parsed.get("hooks"), dict) else []
+        for array_path, entries in payload_arrays(payload):
+            if array_path in (("plugin",), ("plugins",)):
+                continue
+            event = ".".join(array_path)
+            actual_entries = relevant_entries(at_path(parsed, array_path))
             hits = [e for e in actual_entries
                     if any(structurally_matches(e, x) for x in entries)]
             if len(hits) != len(entries) or any(
@@ -1479,7 +1482,7 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
             else:
                 ok(f"{label(path)}: hook {event} com matcher/comando/what esperados")
                 for expected_entry in entries:
-                    for sub in expected_entry.get("hooks", []):
+                    for sub in (expected_entry.get("hooks", []) if isinstance(expected_entry, dict) else []):
                         if isinstance(sub, dict) and isinstance(sub.get("command"), str):
                             check_hook_command(sub["command"], harness, path)
         for key in ("plugin", "plugins"):
@@ -1672,17 +1675,20 @@ def allowed_for(ident: str, scope: str, home: Path,
             if target is not None:
                 allowed.add(target)
     for entry in ADAPTERS:
-        if entry.get("id") != ident or entry.get("escopo") != adapter_scope:
+        if entry.get("id") != ident:
             continue
+        in_scope = entry.get("escopo") == adapter_scope
         target = resolve_target(entry["alvo"], home, project)
         if target is None:
             fail(f"adapter {ident}: alvo nao resolvido no sandbox: {entry['alvo']!r}")
             continue
-        allowed.add(target)
+        if in_scope:
+            allowed.add(target)
         directory = MAPPING.get(ident, {}).get("directory")
         if directory is None:
             continue
-        for prefix in registered_prefixes(directory) or [""]:
+        # The artifacts registration is always user scope: the installer writes it in every run.
+        for prefix in [p for p in registered_prefixes(directory) or [""] if in_scope or p]:
             own = resource_target(directory, prefix, target, home, project)
             if own is None:
                 fail(f"adapter {ident}: {prefix}target nao resolvido no sandbox")
@@ -1755,12 +1761,11 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
             reg_raw = b"".join(reg_raws)
             if path.suffix.lower() == ".json":
                 expected_entries = []
+                paths = set()
                 for one in reg_raws:
-                    payload = expected_payload(one)
-                    expected_entries += ([e for v in (payload.get("hooks") or {}).values()
-                                          for e in v]
-                                         + [e for key in ("plugin", "plugins")
-                                            for e in (payload.get(key) or [])])
+                    for array_path, entries in payload_arrays(expected_payload(one)):
+                        expected_entries += entries
+                        paths.add(array_path)
                 try:
                     actual = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -1769,10 +1774,12 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
                 if not isinstance(actual, dict):
                     fail(f"({ident}, {scope}) alvo {path.name}: raiz do JSON nao e objeto")
                     continue
-                actual_entries = [e for key in ("plugin", "plugins")
-                                  for e in (actual.get(key) or [])]
                 if isinstance(actual.get("hooks"), dict):
-                    actual_entries += [e for v in actual["hooks"].values() for e in v]
+                    paths |= {("hooks", event) for event in actual["hooks"]
+                              if isinstance(actual["hooks"][event], list)}
+                paths |= {("plugin",), ("plugins",)}
+                actual_entries = [e for array_path in sorted(paths)
+                                  for e in (at_path(actual, array_path) or [])]
                 ok_entries = bool(expected_entries) and len(actual_entries) == len(expected_entries) and all(
                     any(structurally_matches(e, x) for x in expected_entries)
                     for e in actual_entries)
