@@ -490,20 +490,24 @@ _proc_tag() {
     done; } 2>/dev/null < "$_PROC/$1/environ" || true
 }
 
-# _tagged_pids ID — sets _PIDS to the PIDs whose tag is ID or ID/<agent>. Builtins only, in
-# this process: no forked copy of the caller's tag exists during the scan. PIDs come from the
+# _tagged_pids ID — sets _PIDS to the PIDs whose tag is ID or ID/<agent>. One grep lists the
+# environ files that name NEOGO_ART_ID at all (a superset; reading ~600 environs byte by byte in
+# bash took ~1 s); the decision is then made with builtins, in this process, after the grep was
+# reaped, so no forked copy of the caller's tag exists while tags are read. PIDs come from the
 # /proc directory names and a tag must be a well-formed session[/agent], so a hostile tag
 # (newline, TAB, extra levels) can neither forge a PID nor match. Skips $$.
 _tagged_pids() {
-  local id="$1" f pid
+  local id="$1" f pid cand
   _PIDS=''
-  for f in "$_PROC"/[0-9]*/environ; do
+  cand="$(grep -las 'NEOGO_ART_ID=' "$_PROC"/[0-9]*/environ)" || true
+  [[ -n "$cand" ]] || return 0
+  while IFS= read -r f; do
     pid="${f#"$_PROC"/}"; pid="${pid%/environ}"
     [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] || continue
     _proc_tag "$pid"
     [[ "$_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || continue
     if [[ "$_TAG" == "$id" || "$_TAG" == "$id"/* ]]; then _PIDS="$_PIDS $pid"; fi
-  done
+  done <<< "$cand"
   return 0
 }
 
@@ -551,10 +555,13 @@ _stop_tagged() {
   for pid in $targets; do
     kill -TERM "$pid" 2>/dev/null && _log_event "kill pid=$pid tag=$id sig=TERM"
   done
+  # The grace is wall-clock (each `sleep 0.1` costs more than 0.1 s under load); the count bounds it without EPOCHREALTIME.
+  local end=''; [[ -z "${EPOCHREALTIME:-}" ]] || end=$(( ${EPOCHREALTIME/[.,]/} + grace * 1000000 ))
   for (( i = 0; i < grace * 10; i++ )); do
     left=''
     for pid in $targets; do _alive "$pid" && left="$left $pid"; done
     [[ -n "$left" ]] || return 0
+    [[ -z "$end" ]] || (( ${EPOCHREALTIME/[.,]/} < end )) || break
     sleep 0.1
   done
   for pid in $targets; do
@@ -1035,7 +1042,11 @@ function rw() { w = ""; wq = 0; wS = 0; wU = ""; wF = 0 }
 function rs() { mode = ""; r = 0; eo = 0; cmdpos = 1; pfx = ""; skipn = 0; xin = 0; sdone = 0
   fexpr = 0; fdel = 0; fexec = 0; cdarg = 0; redir = 0; pn = 0 }
 function unres(x) { if (wU == "") wU = "unresolved " x }
-function demark(s) { gsub("\001", "{", s); gsub("\002", ",", s); gsub("\003", "}", s); return s }
+function demark(s) { gsub("\005", "", s); return unbrace(s) }
+function unbrace(s) { gsub("\001", "{", s); gsub("\002", ",", s); gsub("\003", "}", s); return s }
+# fs VALUE — an unquoted $X/${X} splits on IFS (space, TAB, LF) like the shell: each blank gets a
+# \005 mark in front, and endword cuts the word there. A quoted "$X" stays one word.
+function fs(v) { if (st == "") gsub(/[ \t\n]/, "\005&", v); return v }
 function base(x) { x = demark(x); sub(/.*\//, "", x); return x }
 
 function lex(line,   i, len, c, c2, j, t) {
@@ -1104,11 +1115,11 @@ function dollar(line, i, len,   c, j, depth) {
     depth = 1; j = i + 2
     while (j <= len && depth) { c = substr(line, j, 1); if (c == "{") depth++; else if (c == "}") depth--; j++ }
     if (depth) { unres("${ (no closing brace)"); return len + 1 }
-    w = w param(substr(line, i + 2, j - i - 3)); return j
+    w = w fs(param(substr(line, i + 2, j - i - 3))); return j
   }
   if (c ~ /[A-Za-z_]/) {
     j = i + 1; while (j <= len && substr(line, j, 1) ~ /[A-Za-z0-9_]/) j++
-    w = w look(substr(line, i + 1, j - i - 1)); return j
+    w = w fs(look(substr(line, i + 1, j - i - 1))); return j
   }
   if (c ~ /[0-9@*]/) { unres("$" c); return i + 2 }
   if (c ~ /[#?$!-]/) { w = w "*"; return i + 2 }   # a value known only when it runs: reach like a glob
@@ -1169,7 +1180,16 @@ function endword(   x, q, s, u, f) {
   x = w; q = wq; s = wS; u = wU; f = wF; rw()
   if (redir) { redir = 0; return }
   if (hdw) { hdw = 0; hdq[++hdn] = demark(x); hds_[hdn] = hds; return }
-  word(x, q, s, u, f)
+  # An assignment word is never split (D=$X keeps the blanks); every other word is.
+  if (index(x, "\005") && !((cmdpos || mode == "asg") && x ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/)) splitw(x, q, s, u, f)
+  else word(x, q, s, u, f)
+}
+# splitw WORD … — the fields of a word with an unquoted blank-holding expansion: brace expansion
+# first, then the split, as the shell does; each non-empty field is a word of its own.
+function splitw(x, q, s, u, f,   L, k, i, n, fp, j) {
+  bxo = 0; k = bexp(x, L)
+  if (bxo && u == "") u = "a brace expansion with more than 64 words"
+  for (i = 1; i <= k; i++) { n = split(L[i], fp, /(\005[ \t\n])+/); for (j = 1; j <= n; j++) if (fp[j] != "") word(fp[j], q, s, u, f) }
 }
 
 function word(x, q, s, u, f,   b, k, i, list) {
@@ -1324,7 +1344,7 @@ function bexp(x, out,   todo, tn, k, s, a, j, depth, nc, cm, pre, suf, prev, ch,
       cm[++nc] = j
       for (ch = 1; ch <= nc; ch++) { if (tn + k < 64) todo[++tn] = pre substr(s, prev + 1, cm[ch] - prev - 1) suf; else bxo = 1; prev = cm[ch] }
     }
-    if (!found) out[++k] = demark(s)
+    if (!found) out[++k] = unbrace(s)
   }
   return k
 }
@@ -1385,7 +1405,7 @@ function pop(   v, i, fr) {
 _policy_reach() {
   local env=0
   [[ -r "$_PROC/self/environ" ]] && env=1
-  _HIT="$(_AW_T="$1" _AW_ME="$2" _AW_P="$_PROC" _AW_E="$env" awk -F '\t' '
+  _HIT="$(_AW_T="$1" _AW_ME="$2" _AW_P="$_PROC" _AW_E="$env" LC_ALL=C awk -F '\t' '
     BEGIN { n = split(ENVIRON["_AW_T"], t, "\n"); me = ENVIRON["_AW_ME"]; P = ENVIRON["_AW_P"] }
     $0 ~ /^#/ { next }
     $11 != "" && $13 ~ /^[0-9]+$/ { hp[$11] = $13; hs[$11] = $14 }   # the last recorded harness wins

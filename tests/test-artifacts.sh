@@ -654,6 +654,7 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   # cd/pushd in the same command; assignments in the command resolve; \rm, r\m, \/path and
   # $'…' are the plain words; --rec…, symlinks, braces, xargs rm and find -delete/-exec rm
   # are checked; an unresolvable target is denied while another live entry exists.
+  # B-c1: an unquoted $D splits on blanks as in the shell, so any field that reaches denies; "$D" stays one word.
   P_S="${pa_x%/*}" P_L="${pa_x##*/}"; ln -s "$P_S" "$PR/n/lnk"
   for p_case in "cd $P_S && rm -rf *" "cd $P_S; rm -rf ./$P_L" "pushd $P_S; rm -rf $P_L" \
     "D=$pa_x; rm -rf \$D" "D=$pa_x rm -rf \$D" "export D=$pa_x; rm -rf \"\$D\"" \
@@ -664,7 +665,8 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     "f() { rm -rf $pa_x; }; f" "function f { rm -rf $pa_x; }; f" "cleanup() { rm -rf \"$pa_x\"; }; trap cleanup EXIT" \
     'echo $((1<<2))'$'\n'"rm -rf $pa_x" '(( n = 1 << 3 ))'$'\n'"rm -rf $pa_x" 'x=$((1<<2))'$'\n'"rm -rf $pa_x" \
     'let "n = 1 << 2"; let n=1<<2'$'\n'"rm -rf $pa_x" \
-    "for d in build $pa_x; do rm -rf \"\$d\"; done" "for d in {build,$P_S}/$P_L; do rm -rf \$d; done"; do
+    "for d in build $pa_x; do rm -rf \"\$d\"; done" "for d in {build,$P_S}/$P_L; do rm -rf \$d; done" \
+    "D=\"a $pa_x\"; rm -rf \$D" "for d in \"a $pa_x\"; do rm -rf \$d; done" "D=\"-rf $pa_x\"; rm \$D" "D=\"a  $P_S\"; rm -rf \${D}/$P_L"; do
     decide pb "$p_case"
     assert "policy denies: ${p_case//$'\n'/\\n}" "$([[ "$(denied)" == 1 && "$P_OUT" == *"reaches"* ]] && echo 1 || echo 0)"
   done
@@ -685,7 +687,8 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     "cat > f <<'EOF'"$'\n'"rm -rf $pa_x"$'\n''while pgrep -f x; do :; done'$'\n''EOF' "cd $P_S/../.. && rm -rf build" \
     'tmp=$(mktemp -d); rm -rf "$tmp"' 'tmp="$(mktemp -d -t x.XXXX)" && cd "$tmp" && rm -rf build' \
     'export W=`mktemp -d`; trap '"'"'rm -rf "$W"'"'"' EXIT; rm -rf "$W"/out' \
-    'for d in build dist; do rm -rf "$d"; done' 'for d in {build,dist}/cache node_modules; do rm -rf ./$d; done'; do
+    'for d in build dist; do rm -rf "$d"; done' 'for d in {build,dist}/cache node_modules; do rm -rf ./$d; done' \
+    "D=\"a $pa_x\"; rm -rf \"\$D\"" 'D="a b"; rm -rf $D'; do
     decide pb "$p_case"
     assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
   done
@@ -700,42 +703,57 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   else
     printf '  skip Node socketpair stdin case (needs node)\n'
   fi
-  # Passo 7: the decision path stays under 50 ms p95 (N >= 50), also for a 300-line heredoc
-  # (M3: the cost is linear); 2 000 lines stay far inside the hooks' 10 s timeout.
+  # Passo 7 + M-c1: latency is checked so that host load cannot fail the gate. Each run of the
+  # subject is paired with a run of the baseline `rm -rf build` (same awk parse, same registry
+  # read) after 3 warm-up pairs, so load slows both alike: the subject's median must stay within
+  # a measured multiple of the baseline's (a superlinear parse or a probe per entry breaks it),
+  # and its p95 under a safety ceiling far from the adapter's 3 s fail-open. Measured on 32
+  # cores, ~600 processes (median ms subject/baseline, ratio, p95 ms; 2 runs idle, 2 under `yes` x32):
+  #   mixed            idle 18-23/17-26 r 0.88-1.03 p95 30-38 · loaded 57-60/57-62 r 0.98-1.00 p95 87-89
+  #   300-line heredoc idle 22-24/17-19 r 1.25-1.29 p95 37-40 · loaded 76-80/57-64 r 1.24-1.34 p95 101-113
+  #   1000 dead        idle 29-35/22-33 r 1.08-1.28 p95 50-54 · loaded 103-115/82-93 r 1.23-1.25 p95 155-173
+  # Limits: ratio <= 3 (2.2x the worst 1.34); p95 < 1000 ms (5.8x the worst 173 ms, 3x under the 3 s).
   if [[ -n "${EPOCHREALTIME:-}" ]]; then
-    # p_lat <runs> <cmd>… — sets P95 (ms) and P_BAD (1 when a run was neither allow nor deny).
+    # p_lat <runs> <cmd>… — pairs each subject run with a baseline run; sets P50/P95/B50 (ms, one
+    # decimal), P_RATIO (P50/B50, two decimals) and P_BAD (1 when a run was neither allow nor deny).
+    p_one() { local t0 t1; t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "$1" | pol policy --id pb --cwd "$PR/n" > /dev/null || [[ $? == 5 ]] || P_BAD=1; t1="${EPOCHREALTIME/[.,]/}"; P_US=$(( t1 - t0 )); }
     p_lat() {
-      local runs="$1" i t0 t1; shift; local -a ms=(); P_BAD=0
-      for (( i = 0; i < runs; i++ )); do
-        t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "${@:i % $# + 1:1}" | pol policy --id pb --cwd "$PR/n" > /dev/null || [[ $? == 5 ]] || P_BAD=1; t1="${EPOCHREALTIME/[.,]/}"
-        ms+=("$(( (t1 - t0) / 1000 ))")
+      local runs="$1" i; shift; local -a us=() bs=(); P_BAD=0
+      for (( i = -3; i < runs; i++ )); do
+        p_one 'rm -rf build'; (( i < 0 )) || bs+=("$P_US")
+        p_one "${@:(i + 3) % $# + 1:1}"; (( i < 0 )) || us+=("$P_US")
       done
-      P95="$(printf '%s\n' "${ms[@]}" | sort -n | awk '{ v[NR] = $1 } END { print v[int(NR * 0.95 + 0.999)] }')"
+      read -r P50 P95 B50 P_RATIO < <({ printf 's %s\n' "${us[@]}"; printf 'b %s\n' "${bs[@]}"; } | sort -k1,1 -k2,2n | LC_ALL=C awk '
+        { v[$1, ++n[$1]] = $2 }
+        END { s50 = v["s", int(n["s"] * 0.5 + 0.999)]; s95 = v["s", int(n["s"] * 0.95 + 0.999)]; b50 = v["b", int(n["b"] * 0.5 + 0.999)]
+              printf "%.1f %.1f %.1f %.2f\n", s50 / 1000, s95 / 1000, b50 / 1000, s50 / (b50 ? b50 : 1) }')
     }
+    # p_ok <max-ratio> <ceiling-ms> — 1 when every run decided, P_RATIO <= max and P95 < ceiling.
+    p_ok() { LC_ALL=C awk -v bad="$P_BAD" -v r="$P_RATIO" -v m="$1" -v p="$P95" -v c="$2" 'BEGIN { print (bad == 0 && r <= m && p < c) ? 1 : 0 }'; }
+    p_info() { printf '  info policy %s: median %s ms (baseline %s ms, ratio %s), p95 %s ms\n' "$1" "$P50" "$B50" "$P_RATIO" "$P95"; }
     # p_doc <lines> — a heredoc of that many lines that names rm/pgrep (the parser runs), then a real rm.
     p_doc() { local i out="cat > notes.md <<'EOF'"$'\n'; for (( i = 0; i < $1; i++ )); do out+="step $i: rm -rf $pa_x, then pgrep -f x in a while loop; format the terminal"$'\n'; done; printf '%sEOF\nrm -rf %s\n' "$out" "$pa_x"; }
     p_lat 60 'while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*" "cd ${pa_x%/*} && rm -rf *" "D=$pa_x; rm -rf \$D"
-    printf '  info policy p95 = %s ms over 60 runs\n' "$P95"
-    assert "policy decision path p95 < 50 ms, every run a decision (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 50 ]] && echo 1 || echo 0)"
+    p_info 'over 60 mixed decisions'
+    assert "policy decision path: every run a decision, median <= 3 x baseline, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
     p_lat 50 "$(p_doc 300)"
-    printf '  info policy p95 = %s ms over 50 runs of a 300-line heredoc\n' "$P95"
-    assert "policy p95 < 50 ms on a 300-line heredoc (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 50 ]] && echo 1 || echo 0)"
+    p_info 'over 50 runs of a 300-line heredoc'
+    assert "policy on a 300-line heredoc: median <= 3 x baseline, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
     p_echo="rm -rf build"; for (( i = 0; i < 2000; i++ )); do p_echo+=$'\n''echo $HOME/x'; done
-    p_lat 4 "$(p_doc 2000)" "$p_echo"
+    P95=0; P_BAD=0; for p_case in "$(p_doc 2000)" "$p_echo" "$(p_doc 2000)" "$p_echo"; do p_one "$p_case"; (( P_US / 1000 > P95 )) && P95=$(( P_US / 1000 )); done
     printf '  info policy max = %s ms over 4 runs of a 2000-line heredoc and 2000 command lines\n' "$P95"
-    assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
-    # M-n3: 1 000 active entries of dead sessions (a reap that lags) cost one registry read, not
-    # one /proc probe each — a probe per entry passed the adapter's 3 s at ~230 entries.
+    assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
+    # M-n3 + B-c2: 1 000 active entries of dead sessions (a reap that lags), each with its own
+    # harness PID (above pid_max, so none runs), cost one registry pass, not one /proc probe each.
     p_reg="$PR/root/registry.tsv"; cp "$p_reg" "$p_reg.keep"
-    awk -v d="$PR/dead" -v h="$p_dead" 'BEGIN { for (i = 0; i < 1000; i++)
-      printf "d%d\tscratch\tt\tt\t%s/d%d\t1\t9999999999\t0\tactive\t0\td%d\t\t%s\t\n", i, d, i, i, h }' >> "$p_reg"
+    awk -v d="$PR/dead" 'BEGIN { for (i = 0; i < 1000; i++)
+      printf "d%d\tscratch\tt\tt\t%s/d%d\t1\t9999999999\t0\tactive\t0\td%d\t\t%d\t\n", i, d, i, i, 4194305 + i }' >> "$p_reg"
     P_OUT="$(printf 'rm -rf %s' "$PR/dead" | "$TIMEOUT_BIN" 3 env NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" policy --id pb --cwd "$PR/n")"; P_RC=$?
     if [[ "$(allowed)" == 1 ]]; then
       p_lat 60 "rm -rf $PR/dead" "rm -rf $PR/dead/d999" 'rm -rf $1' "rm -rf ${pa_x%/*}/*"
-      printf '  info policy p95 = %s ms over 60 runs with 1000 dead entries\n' "$P95"
-      # No live owner, so each decision also pays one grep over every /proc/*/environ: a cost of the
-      # host's process count, not of the registry (~18 ms at 550 processes), hence 100 ms here.
-      assert "policy p95 < 100 ms with 1000 dead registry entries (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 100 ]] && echo 1 || echo 0)"
+      p_info 'over 60 runs with 1000 dead entries (distinct harness PIDs)'
+      # No live owner, so a reaching decision also pays one grep over every /proc/*/environ.
+      assert "policy with 1000 dead registry entries: median <= 3 x baseline, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
       decide pb 'rm -rf $1'
       assert 'policy still denies an unresolvable target behind 1000 dead entries' "$(denied)"
     else
