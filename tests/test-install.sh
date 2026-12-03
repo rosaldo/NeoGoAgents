@@ -1202,42 +1202,47 @@ assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc 
 mr_repo="$(sandbox multi-res-repo)/NeoGoEcoSystem/NeoGoAgents"
 mkdir -p "$mr_repo"
 tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$mr_repo" -xf -
-mr_cmd='"command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""'
-printf '// fixture artifacts adapter\n' > "$mr_repo/hooks/claude/artifacts.mjs"
-printf 'hooks/claude/artifacts.mjs artifacts.mjs\n' > "$mr_repo/hooks/claude/artifacts.resource"
-cat > "$mr_repo/hooks/claude/artifacts.registration.block" <<EOF
+# artifacts_fixture <repo> — fixture artifacts registrations (claude JSON, codex TOML, opencode
+# plugin file) next to the lookup ones, written only into a repo copy.
+artifacts_fixture() {
+  local ev cmd='"command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""'
+  printf '// fixture artifacts adapter\n' > "$1/hooks/claude/artifacts.mjs"
+  printf 'hooks/claude/artifacts.mjs artifacts.mjs\n' > "$1/hooks/claude/artifacts.resource"
+  cat > "$1/hooks/claude/artifacts.registration.block" <<EOF
 "BEGIN neogo-claude-artifacts": ""
 ,"hooks": {
   "PreToolUse": [
-    {"neogo": "artifacts", "matcher": "Bash", "hooks": [{"type": "command", $mr_cmd}]},
-    {"neogo": "artifacts", "matcher": "Agent|Task", "hooks": [{"type": "command", $mr_cmd}]}
+    {"neogo": "artifacts", "matcher": "Bash", "hooks": [{"type": "command", $cmd}]},
+    {"neogo": "artifacts", "matcher": "Agent|Task", "hooks": [{"type": "command", $cmd}]}
   ],
-  "SessionStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
-  "SubagentStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
-  "SubagentStop": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
-  "SessionEnd": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}]
+  "SessionStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $cmd}]}],
+  "SubagentStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $cmd}]}],
+  "SubagentStop": [{"neogo": "artifacts", "hooks": [{"type": "command", $cmd}]}],
+  "SessionEnd": [{"neogo": "artifacts", "hooks": [{"type": "command", $cmd}]}]
 }
 ,"END neogo-claude-artifacts": ""
 EOF
-printf '// fixture artifacts adapter\n' > "$mr_repo/hooks/codex/artifacts.mjs"
-printf 'hooks/codex/artifacts.mjs artifacts.mjs\n' > "$mr_repo/hooks/codex/artifacts.resource"
-{
-  printf '# <!-- BEGIN neogo-codex-artifacts -->\n'
-  for mr_event in PreToolUse SessionStart SubagentStart SubagentStop SessionEnd; do
-    printf '[[hooks.%s]]\n' "$mr_event"
-    [[ "$mr_event" == PreToolUse ]] && printf 'matcher = "^Bash$"\n'
-    printf '\n[[hooks.%s.hooks]]\ntype = "command"\ncommand = '\''exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'\''\n\n' "$mr_event"
-  done
-  printf '# <!-- END neogo-codex-artifacts -->\n'
-} > "$mr_repo/hooks/codex/artifacts.registration.block"
-printf 'export default { id: "neogo-artifacts-core" }\n' > "$mr_repo/hooks/opencode/artifacts.mjs"
-printf 'hooks/opencode/artifacts.mjs neogo-artifacts-core.mjs\n' > "$mr_repo/hooks/opencode/artifacts.resource"
-printf '~/.config/opencode/plugin/neogo-artifacts.mjs\n' > "$mr_repo/hooks/opencode/artifacts.target"
-cat > "$mr_repo/hooks/opencode/artifacts.registration.block" <<'EOF'
+  printf '// fixture artifacts adapter\n' > "$1/hooks/codex/artifacts.mjs"
+  printf 'hooks/codex/artifacts.mjs artifacts.mjs\n' > "$1/hooks/codex/artifacts.resource"
+  {
+    printf '# <!-- BEGIN neogo-codex-artifacts -->\n'
+    for ev in PreToolUse SessionStart SubagentStart SubagentStop SessionEnd; do
+      printf '[[hooks.%s]]\n' "$ev"
+      [[ "$ev" == PreToolUse ]] && printf 'matcher = "^Bash$"\n'
+      printf '\n[[hooks.%s.hooks]]\ntype = "command"\ncommand = '\''exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'\''\n\n' "$ev"
+    done
+    printf '# <!-- END neogo-codex-artifacts -->\n'
+  } > "$1/hooks/codex/artifacts.registration.block"
+  printf 'export default { id: "neogo-artifacts-core" }\n' > "$1/hooks/opencode/artifacts.mjs"
+  printf 'hooks/opencode/artifacts.mjs neogo-artifacts-core.mjs\n' > "$1/hooks/opencode/artifacts.resource"
+  printf '~/.config/opencode/plugin/neogo-artifacts.mjs\n' > "$1/hooks/opencode/artifacts.target"
+  cat > "$1/hooks/opencode/artifacts.registration.block" <<'EOF'
 // <!-- BEGIN neogo-opencode-artifacts -->
 export { default } from "./neogo-artifacts-core.mjs"
 // <!-- END neogo-opencode-artifacts -->
 EOF
+}
+artifacts_fixture "$mr_repo"
 home="$(sandbox multi-res-home)"
 project="$(sandbox multi-res-pwd)"
 mkdir -p "$home/.claude" "$home/.codex" "$home/.config/opencode/plugin"
@@ -1320,6 +1325,20 @@ printf '// fixture: the core is ../../scripts/artifacts.sh\n' > "$ck_repo/hooks/
 RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
 $VERBOSE && printf '%s\n' "$RUN_OUT"
 assert_eq 0 "$RUN_STATUS" "check-agent-lookup: an adapter file may reference scripts/artifacts.sh"
+# The same gate with adapters that register lookup AND artifacts (artifacts.registration.block,
+# artifacts.target, artifacts.resource): it passes, and it really checks the artifacts side —
+# an installer that skips the artifacts registrations fails it.
+artifacts_fixture "$ck_repo"
+printf '// fixture: the core is ../../scripts/artifacts.sh\n' >> "$ck_repo/hooks/opencode/artifacts.mjs"
+RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+ck_verified="$(grep -cE 'OK +\((claude-code|codex|opencode), user\) (alvo (settings.json|config.toml|neogo-artifacts.mjs)|companion (artifacts.mjs|neogo-artifacts-core.mjs))' <<< "$RUN_OUT")"
+assert_eq "0 6" "$RUN_STATUS $ck_verified" \
+  "check-agent-lookup: lookup + artifacts registrations in one adapter pass, artifacts targets and companions verified"
+sed -i.bak 's/^RESOURCES = {"lookup": "", "artifacts": "artifacts."}$/RESOURCES = {"lookup": ""}/' "$ck_repo/scripts/install.sh"
+RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
+assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'alvo neogo-artifacts.mjs: bloco divergente'* ]] && echo 1 || echo 0)" \
+  "check-agent-lookup: an installer that skips the artifacts registration fails the gate"
 
 # Case: global acceptance (owner, 2026-12-01) — every harness, both scopes,
 # installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: nothing the

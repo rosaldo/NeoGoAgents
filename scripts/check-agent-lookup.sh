@@ -447,10 +447,29 @@ def contract_files(directory: Path) -> list[Path]:
 
 
 INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
+# One registration per resource in an adapter directory, as scripts/install.sh RESOURCES:
+# lookup = registration.block/target/install-dir/resource; artifacts = the same names with the
+# "artifacts." prefix, where a missing artifacts.target or artifacts.install-dir is the lookup one.
+RESOURCE_PREFIXES = ("", "artifacts.")
 
 
-def install_spec(directory: Path) -> str | None:
-    path = directory / "install-dir"
+def registered_prefixes(directory: Path) -> list[str]:
+    return [p for p in RESOURCE_PREFIXES if (directory / (p + "registration.block")).is_file()]
+
+
+def resource_target(directory: Path, prefix: str, lookup_target: Path | None,
+                    home: Path = HOME_DIR, project: Path = ROOT) -> Path | None:
+    own = directory / (prefix + "target")
+    if not prefix or not own.is_file():
+        return lookup_target
+    lines = [line.strip() for line in own.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return resolve_target(lines[0], home, project) if len(lines) == 1 else None
+
+
+def install_spec(directory: Path, prefix: str = "") -> str | None:
+    path = directory / (prefix + "install-dir")
+    if prefix and not path.is_file():
+        return install_spec(directory)
     if not path.is_file():
         return None
     lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -458,17 +477,18 @@ def install_spec(directory: Path) -> str | None:
 
 
 def companion_base(directory: Path, target: Path, home: Path = HOME_DIR,
-                   project: Path = ROOT) -> Path:
+                   project: Path = ROOT, prefix: str = "") -> Path:
     """Onde o instalador grava os companions: install-dir do adapter ou ao lado do alvo."""
-    spec = install_spec(directory)
+    spec = install_spec(directory, prefix)
     base = resolve_target(spec, home, project) if spec else None
     return base if base is not None else target.parent
 
 
-def rendered_block(directory: Path, home: Path = HOME_DIR, project: Path = ROOT) -> bytes:
+def rendered_block(directory: Path, home: Path = HOME_DIR, project: Path = ROOT,
+                   prefix: str = "") -> bytes:
     """registration.block como o instalador grava: placeholder -> diretorio instalado."""
-    raw = (directory / "registration.block").read_bytes()
-    spec = install_spec(directory)
+    raw = (directory / (prefix + "registration.block")).read_bytes()
+    spec = install_spec(directory, prefix)
     if not spec or INSTALL_DIR_PLACEHOLDER.encode() not in raw:
         return raw
     if spec.startswith("repo:"):
@@ -992,13 +1012,14 @@ if not (ROOT / "hooks").is_dir():
 RELATIVE_SPECIFIER = re.compile(r'(["\'])((?:\./|\.\./)[^"\'\n]+)\1')
 
 
-def declared_companions(directory: Path, report: bool = True) -> tuple[set[str], dict[str, str]]:
+def declared_companions(directory: Path, report: bool = True,
+                        prefix: str = "") -> tuple[set[str], dict[str, str]]:
     """Nomes instalados declarados em <adapter>/resource (sem segundo caminho).
 
     report=False e usado pela auditoria de escopo para reutilizar a mesma
     declaracao sem duplicar diagnosticos ja emitidos na secao 6.
     """
-    path = directory / "resource"
+    path = directory / (prefix + "resource")
     names: set[str] = set()
     sources: dict[str, str] = {}
     if not path.is_file():
@@ -1114,6 +1135,9 @@ for entry in ADAPTERS:
     registration = directory / "registration.block"
     target_file = directory / "target"
     companion_names, companion_sources = declared_companions(directory)
+    local_names = set(companion_names)
+    for prefix in registered_prefixes(directory)[1:]:
+        local_names |= declared_companions(directory, prefix=prefix)[0]
     relative_target = ""
     if not registration.is_file() or not target_file.is_file():
         fail(f"adapter {harness}: contrato incompleto (registration.block/target ausente)")
@@ -1142,7 +1166,7 @@ for entry in ADAPTERS:
             # Companion instalado no mesmo diretorio do plugin: nome local
             # declarado em resource, nao um segundo caminho para o repo.
             if (not low.startswith("/")
-                    and low.rsplit("/", 1)[-1] in companion_names):
+                    and low.rsplit("/", 1)[-1] in local_names):
                 continue
             if low.endswith((".py", ".sh")):
                 # O CLI de lookup (no repo ou copia instalada) e o instalador unico;
@@ -1617,9 +1641,13 @@ def seed_canaries(home: Path, project: Path) -> set[Path]:
             continue
         targets.add(target)
         directory = MAPPING.get(entry["id"], {}).get("directory")
-        if directory is not None:
-            names, _ = declared_companions(directory, report=False)
-            base_dir = companion_base(directory, target, home, project)
+        for prefix in registered_prefixes(directory) if directory is not None else []:
+            own = resource_target(directory, prefix, target, home, project)
+            if own is None:
+                continue
+            targets.add(own)
+            names, _ = declared_companions(directory, report=False, prefix=prefix)
+            base_dir = companion_base(directory, own, home, project, prefix)
             targets.update(base_dir / name for name in names)
     for target in sorted(targets):
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1654,10 +1682,16 @@ def allowed_for(ident: str, scope: str, home: Path,
         directory = MAPPING.get(ident, {}).get("directory")
         if directory is None:
             continue
-        names, sources = declared_companions(directory, report=False)
-        base_dir = companion_base(directory, target, home, project)
-        allowed.update(base_dir / name for name in names)
-        selected.append((entry, directory, target, names, sources, base_dir))
+        for prefix in registered_prefixes(directory) or [""]:
+            own = resource_target(directory, prefix, target, home, project)
+            if own is None:
+                fail(f"adapter {ident}: {prefix}target nao resolvido no sandbox")
+                continue
+            allowed.add(own)
+            names, sources = declared_companions(directory, report=False, prefix=prefix)
+            base_dir = companion_base(directory, own, home, project, prefix)
+            allowed.update(base_dir / name for name in names)
+            selected.append((entry, directory, own, names, sources, base_dir, prefix))
     return allowed, selected
 
 
@@ -1666,7 +1700,7 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
     """Byte-identico onde ha fonte textual; estrutural em JSON/entry de hook."""
     checked = 0
     companions: dict[Path, tuple[str, dict[str, str]]] = {}
-    for _, _, target, names, sources, base_dir in selected:
+    for _, _, target, names, sources, base_dir, _ in selected:
         for name in names:
             companions[base_dir / name] = (sources[name], sources)
     conventions = {rebase(path, base / "home") for _, path in CONVENTIONS}
@@ -1708,21 +1742,25 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
                 fail(f"({ident}, {scope}) import {path.name}: linha ausente/duplicada")
                 show_diff(f"sandbox {rel} import", (IMPORT_LINE_VALUE + "\n").encode(), data)
         else:
-            item = next(((e, d) for e, d, t, _, _, _ in selected if t == path), None)
-            if item is None:
+            # Every registration (resource) writing this target: all of their entries/blocks.
+            items = [(d, pre) for _, d, t, _, _, _, pre in selected if t == path]
+            if not items:
                 continue
-            entry, directory = item
-            registration = directory / "registration.block"
-            if not registration.is_file():
+            missing = [d / (pre + "registration.block") for d, pre in items
+                       if not (d / (pre + "registration.block")).is_file()]
+            if missing:
                 fail(f"adapter {ident}: registration.block ausente para {path.name}")
                 continue
-            reg_raw = rendered_block(directory, base / "home", base / "project")
+            reg_raws = [rendered_block(d, base / "home", base / "project", pre) for d, pre in items]
+            reg_raw = b"".join(reg_raws)
             if path.suffix.lower() == ".json":
-                payload = expected_payload(reg_raw)
-                expected_entries = ([e for v in (payload.get("hooks") or {}).values()
-                                     for e in v]
-                                    + [e for key in ("plugin", "plugins")
-                                       for e in (payload.get(key) or [])])
+                expected_entries = []
+                for one in reg_raws:
+                    payload = expected_payload(one)
+                    expected_entries += ([e for v in (payload.get("hooks") or {}).values()
+                                          for e in v]
+                                         + [e for key in ("plugin", "plugins")
+                                            for e in (payload.get(key) or [])])
                 try:
                     actual = json.loads(data.decode("utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -1747,7 +1785,7 @@ def verify_expected(ident: str, scope: str, base: Path, after: dict[str, bytes],
                     show_diff(f"sandbox {rel} registro", dump_json(expected_entries),
                               dump_json(actual_entries))
             else:
-                if reg_raw in data:
+                if all(one in data for one in reg_raws):
                     checked += 1
                     ok(f"({ident}, {scope}) alvo {path.name}: bloco byte a byte identico "
                        "a registration.block")
