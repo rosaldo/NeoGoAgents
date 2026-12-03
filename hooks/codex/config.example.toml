@@ -12,3 +12,44 @@ command = '''out=$(node "/home/<usuario>/.codex/neogo-maestro-lookup/hook.mjs") 
 timeout = 30
 statusMessage = "Maestro: lookup do agente no indice"
 # <!-- END neogo-codex-maestro-lookup -->
+
+# <!-- BEGIN neogo-codex-artifacts -->
+# Artifact lifecycle: each event goes to neogo-artifacts (the core decides; the hook never rewrites a command).
+[[hooks.SessionStart]]
+matcher = "^(startup|resume|clear|fork)$"
+
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+timeout = 30
+
+[[hooks.SubagentStart]]
+
+[[hooks.SubagentStart.hooks]]
+type = "command"
+command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+timeout = 30
+
+[[hooks.SubagentStop]]
+
+[[hooks.SubagentStop.hooks]]
+type = "command"
+command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+timeout = 30
+
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+timeout = 30
+
+[[hooks.SessionEnd]]
+
+[[hooks.SessionEnd.hooks]]
+type = "command"
+command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+timeout = 3
+
+# <!-- END neogo-codex-artifacts -->

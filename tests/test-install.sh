@@ -1124,7 +1124,7 @@ codex_dir="$home/.codex/neogo-maestro-lookup"
 assert_eq "$(registered_command codex "$codex_dir")|^spawn_agent\$" "$(uvx python - "$home/.codex/config.toml" <<'PY'
 import sys, tomllib
 groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse", [])
-print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
+print(" ".join(h["command"] + "|" + g["matcher"] for g in groups if g.get("matcher") == "^spawn_agent$" for h in g["hooks"]))
 PY
 )" "codex lookup: config.toml runs only the installed copy on spawn_agent"
 REPO_PATTERNS=("$codex_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents")
@@ -1150,6 +1150,60 @@ assert_eq 0 "$RUN_STATUS" "codex lookup: --uninstall-lookup exits 0"
 assert_eq 0 "$([[ -e "$codex_dir" ]] && echo 1 || echo 0)" "codex lookup: --uninstall-lookup removes the installed copy"
 assert_eq 0 "$(cat "$home/.codex/config.toml" 2>/dev/null | grep -c 'neogo-codex-maestro-lookup')" \
   "codex lookup: --uninstall-lookup removes the config.toml block"
+
+# Case: the Codex artifact adapter (T14) has its own config.toml block (marker
+# neogo-codex-artifacts), next to the lookup block: the five lifecycle events run only
+# the installed artifacts.mjs (SessionEnd within Codex's 3 s cap, PreToolUse above the
+# 3 s policy cap), installed in its own dir ~/.codex/neogo-artifacts (never inside the lookup
+# copy); a reinstall changes no byte; --uninstall-lookup keeps it and --uninstall-artifacts
+# removes only it (block and its whole dir), keeping lookup and the user's entry.
+ca_repo="$(sandbox codex-art-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$ca_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$ca_repo" -xf -
+home="$(sandbox codex-art-home)"
+project="$(sandbox codex-art-pwd)"
+mkdir -p "$home/.codex"
+printf 'model = "mine"\n\n[[hooks.PreToolUse]]\nmatcher = "^mine$"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo mine"\n' \
+  > "$home/.codex/config.toml"
+ca_run() {
+  RUN_OUT="$(cd "$project" && env -u CODEX_HOME -u XDG_CONFIG_HOME HOME="$home" \
+    "$ca_repo/scripts/install.sh" --no-interactive --tool codex "$@" 2>&1)"; RUN_STATUS=$?
+  $VERBOSE && printf '%s\n' "$RUN_OUT"
+  return 0
+}
+ca_dir="$home/.codex/neogo-artifacts"
+# ca_state — the artifacts hooks (event:timeout[:matcher]), whether lookup and the user's
+# entry are there, and whether the installed artifacts.mjs exists.
+ca_state() {
+  uvx python - "$home/.codex/config.toml" "$ca_dir" <<'PY'
+import sys, tomllib
+from pathlib import Path
+t = tomllib.load(open(sys.argv[1], "rb"))
+want = 'exec node "%s/artifacts.mjs"' % sys.argv[2]
+art = sorted("%s:%s%s" % (ev, h["timeout"], ":" + g["matcher"] if "matcher" in g else "")
+             for ev, gs in t.get("hooks", {}).items() for g in gs for h in g["hooks"] if h["command"] == want)
+cmds = [h["command"] for gs in t.get("hooks", {}).values() for g in gs for h in g["hooks"]]
+lookup = any("hook.mjs" in c for c in cmds) and (Path(sys.argv[2]).parent / "neogo-maestro-lookup" / "hook.mjs").is_file()
+user = "echo mine" in cmds and t.get("model") == "mine"
+print("art[%s] lookup=%s user=%s dir=%s" % (",".join(art), lookup, user, Path(sys.argv[2]).exists()))
+PY
+}
+ca_art='PreToolUse:30:^Bash$,SessionEnd:3,SessionStart:30:^(startup|resume|clear|fork)$,SubagentStart:30,SubagentStop:30'
+ca_run
+assert_eq "0 art[$ca_art] lookup=True user=True dir=True" "$RUN_STATUS $(ca_state)" \
+  "codex artifacts: install registers the five lifecycle events on the installed artifacts.mjs, next to lookup and the user's entry"
+assert_eq 1 "$(grep -c 'BEGIN neogo-codex-artifacts' "$home/.codex/config.toml")" "codex artifacts: one own block (marker neogo-codex-artifacts)"
+ca_bytes="$(cksum < "$home/.codex/config.toml")"
+ca_run
+ca_run
+assert_eq "0 $ca_bytes" "$RUN_STATUS $(cksum < "$home/.codex/config.toml")" "codex artifacts: two reinstalls change no byte (no duplicate)"
+ca_run --uninstall-lookup
+assert_eq "0 art[$ca_art] lookup=False user=True dir=True" "$RUN_STATUS $(ca_state)" \
+  "codex artifacts: --uninstall-lookup removes the lookup copy and keeps the artifacts block and dir"
+ca_run
+ca_run --uninstall-artifacts
+assert_eq "0 art[] lookup=True user=True dir=False" "$RUN_STATUS $(ca_state)" \
+  "codex artifacts: --uninstall-artifacts removes only the artifacts block and its dir"
 
 # Case: the OpenCode lookup plugin resolves input.agent by exact name, applies
 # OpenCode's own built-ins (harness.json) and is installed with no repo
