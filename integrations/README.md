@@ -133,8 +133,10 @@ openclaw gateway restart
 
 ## Regenerating Integration Files
 
-Installs regenerate stale integration files automatically. To refresh the
-checked-out `integrations/` tree without installing anything:
+An install renders each converted tool's files into a scratch directory of its
+own (under `$TMPDIR`, removed when the install ends), so installing never writes
+into the checkout. Only `--convert-only` writes the checked-out `integrations/`
+tree, without installing anything:
 
 ```bash
 ./scripts/install.sh --convert-only

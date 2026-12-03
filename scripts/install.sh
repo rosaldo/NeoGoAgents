@@ -153,6 +153,9 @@ box_blank() { printf "  |%*s|\n" $BOX_INNER ''; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INTEGRATIONS="$REPO_ROOT/integrations"
+# Converter output read by an install. An install points it at a scratch directory of its
+# own (main), so installing never writes into the checkout; --convert-only keeps integrations/.
+CONVERTED="$INTEGRATIONS"
 
 # Shared helpers (get_field, agent_slug, slugify, incr, ANSI + TUI primitives)
 # shellcheck source=lib.sh
@@ -651,7 +654,7 @@ resolve_tool_path() {
 # verification files ship in several integrations/ dirs, so that heuristic
 # skipped conversion and the installer then failed on the missing agents dir.
 integration_ready() {
-  local tool="$1" d="$INTEGRATIONS/$1"
+  local tool="$1" d="$CONVERTED/$1"
   case "$tool" in
     claude-code|copilot) return 0 ;;  # installed straight from source agents
     aider)      [[ -f "$d/CONVENTIONS.md" ]] ;;
@@ -693,7 +696,7 @@ convert_inputs_newer_than() {
 # integration_stale <tool> — true when the tool's generated output is older than
 # its inputs (or predates the stamp, i.e. was produced by an older installer).
 integration_stale() {
-  local stamp="$INTEGRATIONS/$1/$CONVERT_STAMP_NAME"
+  local stamp="$CONVERTED/$1/$CONVERT_STAMP_NAME"
   [[ -f "$stamp" ]] || return 0
   convert_inputs_newer_than "$stamp"
 }
@@ -1436,7 +1439,7 @@ remove_tool_output() {
 # stamp the result. The stamp is what makes staleness detection possible: an
 # install only re-renders when a source, contract, or converter is newer.
 convert_tool() {
-  local tool="$1" out="${2:-$INTEGRATIONS}"
+  local tool="$1" out="${2:-$CONVERTED}"
   local valid=false t
 
   for t in "${CONVERT_TOOLS[@]}"; do
@@ -2212,7 +2215,7 @@ install_copilot() {
 }
 
 install_antigravity() {
-  local src="$INTEGRATIONS/antigravity"
+  local src="$CONVERTED/antigravity"
   local dest; dest="$(first_target < <(tool_targets antigravity "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/antigravity missing — rerun ./scripts/install.sh --tool antigravity"; return 1; }
@@ -2229,7 +2232,7 @@ install_antigravity() {
 }
 
 install_osaurus() {
-  local src="$INTEGRATIONS/osaurus"
+  local src="$CONVERTED/osaurus"
   local dest; dest="$(first_target < <(tool_targets osaurus "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/osaurus missing — rerun ./scripts/install.sh --tool osaurus"; return 1; }
@@ -2246,7 +2249,7 @@ install_osaurus() {
 }
 
 install_gemini_cli() {
-  local src="$INTEGRATIONS/gemini-cli/agents"
+  local src="$CONVERTED/gemini-cli/agents"
   local dest; dest="$(first_target < <(tool_targets gemini-cli "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/gemini-cli/agents missing — rerun ./scripts/install.sh --tool gemini-cli"; return 1; }
@@ -2261,7 +2264,7 @@ install_gemini_cli() {
 }
 
 install_opencode() {
-  local src="$INTEGRATIONS/opencode"
+  local src="$CONVERTED/opencode"
   local dest; dest="$(first_target < <(tool_targets opencode "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/opencode missing — rerun ./scripts/install.sh --tool opencode"; return 1; }
@@ -2286,7 +2289,7 @@ install_opencode() {
 }
 
 install_openclaw() {
-  local src="$INTEGRATIONS/openclaw"
+  local src="$CONVERTED/openclaw"
   local dest; dest="$(first_target < <(tool_targets openclaw "$SCOPE"))"
   local count=0
   local existing_agents=""
@@ -2322,7 +2325,7 @@ install_openclaw() {
 }
 
 install_cursor() {
-  local src="$INTEGRATIONS/cursor/rules"
+  local src="$CONVERTED/cursor/rules"
   local dest; dest="$(first_target < <(tool_targets cursor "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/cursor missing — rerun ./scripts/install.sh --tool cursor"; return 1; }
@@ -2337,7 +2340,7 @@ install_cursor() {
 }
 
 install_aider() {
-  local src="$INTEGRATIONS/aider/CONVENTIONS.md"
+  local src="$CONVERTED/aider/CONVENTIONS.md"
   local dest; dest="$(first_target < <(tool_targets aider "$SCOPE"))"
   [[ -f "$src" ]] || { err "integrations/aider/CONVENTIONS.md missing — rerun ./scripts/install.sh --tool aider"; return 1; }
   mkdir -p "$(dirname "$dest")"
@@ -2352,7 +2355,7 @@ install_aider() {
 }
 
 install_windsurf() {
-  local src="$INTEGRATIONS/windsurf/.windsurfrules"
+  local src="$CONVERTED/windsurf/.windsurfrules"
   local dest; dest="$(first_target < <(tool_targets windsurf "$SCOPE"))"
   [[ -f "$src" ]] || { err "integrations/windsurf/.windsurfrules missing — rerun ./scripts/install.sh --tool windsurf"; return 1; }
   mkdir -p "$(dirname "$dest")"
@@ -2367,7 +2370,7 @@ install_windsurf() {
 }
 
 install_qwen() {
-  local src="$INTEGRATIONS/qwen/agents"
+  local src="$CONVERTED/qwen/agents"
   local dest; dest="$(first_target < <(tool_targets qwen "$SCOPE"))"
   local count=0
 
@@ -2388,7 +2391,7 @@ install_qwen() {
 }
 
 install_zcode() {
-  local src="$INTEGRATIONS/zcode/agents"
+  local src="$CONVERTED/zcode/agents"
   local dest; dest="$(first_target < <(tool_targets zcode "$SCOPE"))"
   local count=0
 
@@ -2408,7 +2411,7 @@ install_zcode() {
 }
 
 install_kimi() {
-  local src="$INTEGRATIONS/kimi"
+  local src="$CONVERTED/kimi"
   local dest; dest="$(first_target < <(tool_targets kimi "$SCOPE"))"
   local count=0
 
@@ -2431,7 +2434,7 @@ install_kimi() {
 }
 
 install_codex() {
-  local src="$INTEGRATIONS/codex/agents"
+  local src="$CONVERTED/codex/agents"
   local dest; dest="$(first_target < <(tool_targets codex "$SCOPE"))"
   local count=0
   [[ -d "$src" ]] || { err "integrations/codex missing — rerun ./scripts/install.sh --tool codex"; return 1; }
@@ -2446,8 +2449,8 @@ install_codex() {
 }
 
 install_vibe() {
-  local src_agents="$INTEGRATIONS/vibe/agents"
-  local src_prompts="$INTEGRATIONS/vibe/prompts"
+  local src_agents="$CONVERTED/vibe/agents"
+  local src_prompts="$CONVERTED/vibe/prompts"
   local dest; dest="$(first_target < <(tool_targets vibe "$SCOPE"))"
   local count=0
   
@@ -2652,7 +2655,7 @@ PY
 }
 
 install_hermes() {
-  local src="$INTEGRATIONS/hermes/agency-agents-router"
+  local src="$CONVERTED/hermes/agency-agents-router"
   local dest; dest="$(first_target < <(tool_targets hermes "$SCOPE"))"
   # HERMES_PLUGIN_DIR is ambiguous: its name invites setting it to the plugins
   # parent (~/.hermes/plugins) rather than the full plugin path. Always target
@@ -3716,6 +3719,12 @@ main() {
     printf "\n"; exit 0
   fi
 
+  # An install renders converter output into its own scratch directory, removed on exit:
+  # installing never writes into the checkout (integrations/ is only --convert-only's).
+  CONVERTED="$(mktemp -d "${TMPDIR:-/tmp}/neogo-convert.XXXXXX")" \
+    || { err "cannot create a scratch directory for the converted files — check TMPDIR (${TMPDIR:-/tmp})"; exit 1; }
+  trap 'rm -rf "$CONVERTED"' EXIT
+
   # Decide whether to show interactive UI
   local use_interactive=false
   if   [[ "$interactive_mode" == "yes" ]]; then
@@ -3863,7 +3872,7 @@ main() {
   box_row "${C_GREEN}${C_BOLD}${msg}${C_RESET}"
   box_bot
   printf "\n"
-  dim "  Integration files are regenerated automatically on the next install; use --convert-only to refresh them now."
+  dim "  Integration files are rendered per install in a scratch directory; --convert-only writes them to integrations/."
   printf "\n"
   report_skill_refusals
   [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed or refused a skill — see its output above"; exit 1; }

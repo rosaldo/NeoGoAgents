@@ -903,7 +903,7 @@ home="$(sandbox maestro-opencode-user)"
 project="$(sandbox maestro-opencode-user-pwd)"
 snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.before"
 snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.before"
-# Delete the generated output so this case proves install regenerates it.
+# Delete any --convert-only output so this case proves install converts on its own, outside the repo.
 rm -rf "$REPO_ROOT/integrations/opencode/agents" "$REPO_ROOT/integrations/opencode/.convert-stamp"
 run_install_at "$home" "$project" --tool opencode --scope user
 assert_eq 0 "$RUN_STATUS" "--tool opencode --scope user exits 0"
@@ -929,10 +929,8 @@ do
   [[ -f "$home/$expected" ]] && pass "opencode install wrote $expected" \
     || fail "opencode install wrote $expected" "missing"
 done
-assert_eq 1 "$([[ -f "$REPO_ROOT/integrations/opencode/agents/maestro.md" ]] && echo 1 || echo 0)" \
-  "opencode install generates its integration files on demand"
-assert_eq 1 "$([[ -f "$REPO_ROOT/integrations/opencode/.convert-stamp" ]] && echo 1 || echo 0)" \
-  "opencode conversion is stamped for staleness detection"
+assert_eq "1 0 0" "$([[ -f "$home/.config/opencode/agents/maestro.md" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/integrations/opencode/agents" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/integrations/opencode/.convert-stamp" ]] && echo 1 || echo 0)" \
+  "opencode install converts on demand into a scratch dir: agents installed, nothing written to integrations/"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
   "opencode user install writes nothing under PWD"
 # Companion instalados devem ser autocontidos: nem caminho do checkout, nem
@@ -1717,6 +1715,20 @@ run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc="$R
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc+=" $RUN_STATUS"
 assert_eq "0 0 x other agency-agents-router 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg")" \
   "hermes: --uninstall-lookup twice removes the block, keeps the YAML valid and the user's keys"
+
+# Case: installing never writes into the checkout, not even ignored files (owner, 2026-12-03):
+# the converter used to render integrations/<tool>/ in the repo. A git copy of the tracked
+# files installs every tool in both scopes; git status --ignored stays empty.
+cl_repo="$(sandbox clean-repo)/NeoGoAgents"; mkdir -p "$cl_repo"
+git -C "$REPO_ROOT" ls-files -z | (cd "$REPO_ROOT" && tar --null -T - -cf -) | tar -C "$cl_repo" -xf -
+git -C "$cl_repo" init -q && git -C "$cl_repo" add -A \
+  && git -C "$cl_repo" -c user.name=t -c user.email=t@t.invalid commit -qm base
+cl_home="$(sandbox clean-repo-home)"; cl_pwd="$(sandbox clean-repo-pwd)"
+RUN_OUT="$(cd "$cl_pwd" && HOME="$cl_home" "$cl_repo/scripts/install.sh" --no-interactive --tool all --scope user --parallel 2>&1)"; cl_rc="$?"
+RUN_OUT="$(cd "$cl_pwd" && HOME="$cl_home" "$cl_repo/scripts/install.sh" --no-interactive --tool all --scope project --parallel 2>&1)"; cl_rc+=" $?"
+assert_eq "0 0 0" "$cl_rc $(git -C "$cl_repo" status --porcelain --ignored | wc -l | tr -d ' ')" \
+  "install of every tool (user and project scope) leaves git status --ignored of the checkout empty"
+$VERBOSE && git -C "$cl_repo" status --porcelain --ignored | head -20
 
 # ---------------------------------------------------------------------------
 echo ""
