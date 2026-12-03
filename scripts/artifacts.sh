@@ -53,7 +53,8 @@
 #                                     its tagged processes and reap; exits with CMD's status
 #   policy [--id S[/A]] [--cwd DIR] < CMD   hook decision on one shell command: exit 0 allow,
 #                                     exit 5 deny + one reason line (pgrep -f/pkill -f in a
-#                                     while/until loop; rm -rf reaching a live other session/agent)
+#                                     while/until loop; a recursive rm reaching a live other
+#                                     session/agent, or whose target uses $(…)/`…`)
 #
 # Registry columns 11-14 (session, agent, harness_pid, harness_start) are empty on rows
 # written before they existed; readers address columns by index, so old rows stay valid.
@@ -1024,16 +1025,21 @@ _policy_alive() {
 # with one reason line on stdout. It never prints a changed command. Denied:
 #   (i)  pgrep -f / pkill -f (--full) in a command with an until/while loop: the pattern also
 #        matches the loop's own command line, so the loop waits forever or kills its caller;
-#   (ii) rm with -r and -f whose target is, holds or lies inside an active path registered to
+#   (ii) a recursive rm (-r, -R, --recursive; with or without -f: without a TTY it deletes
+#        the same) whose target uses command substitution ($(…) or `…`, unknown until it runs);
+#   (iii) a recursive rm whose target is, holds or lies inside an active path registered to
 #        another session/agent that still lives (its harness runs, or a process tagged with it).
 # The caller is --id, else NEOGO_ART_ID; a session owns its agents' entries. --cwd resolves a
-# relative target (default: the current directory).
+# relative target (default: the current directory); ~, ~/…, $VAR and ${VAR} resolve from the
+# caller's environment (the hook's, which is the harness's).
 # shortcut: words are split on shell operators with quotes dropped (no shell parser); a target
-# holding $ or ` or starting with ~ is not resolved and stays allowed. Upgrade to a real
-# tokenizer if a real command slips through.
+# still holding $ after that ($1, ${VAR:-x}, …) or starting with ~user is not resolved and
+# stays allowed. Upgrade to a real tokenizer if a real command slips through.
 _cmd_policy() {
-  local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd s seg w loop=0 pf=0 targets='' segt mode r f eo t tag path
-  local -a words
+  local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd s seg w loop=0 pf=0 targets='' segt mode r eo t tag path
+  local segs subst=0 x out re='^([A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})'
+  local -a words kv
+  local -A env=()
   while (( $# )); do
     case "$1" in
       --id) me="${2:-}"; shift 2 ;;
@@ -1044,10 +1050,30 @@ _cmd_policy() {
   IFS= read -r -d '' cmd || true
   [[ "$cmd" == *pgrep* || "$cmd" == *pkill* || "$cmd" == *rm* ]] || return 0
   s="${cmd//[\"\']/}"
-  s="${s//[;&|()\`\{\}]/$'\n'}"
+  # A substitution opens with \x01 (kept in the word that follows), then splits like an operator.
+  s="${s//\$\(/$'\x01\n'}"
+  while [[ "$s" == *'`'* ]]; do s="${s/\`/$'\x01\n'}"; s="${s/\`/$'\n'}"; done
+  # $VAR/${VAR} left to right from the caller's environment (a value is never expanded again),
+  # read from /proc/$$/environ so this script's own variables ($path, $s, …) never shadow it.
+  # shortcut: without /proc the lookup is ${!VAR}, which this function's locals can shadow.
+  if [[ "$s" == *'$'* && -r "/proc/$$/environ" ]]; then
+    mapfile -d '' kv < "/proc/$$/environ"
+    for x in ${kv[@]+"${kv[@]}"}; do [[ "$x" != *=* ]] || env["${x%%=*}"]="${x#*=}"; done
+  fi
+  out=''
+  while [[ "$s" == *'$'* ]]; do
+    out+="${s%%\$*}"; s="${s#*\$}"
+    if [[ "$s" =~ $re ]]; then
+      x="${BASH_REMATCH[1]#\{}"; x="${x%\}}"; if (( ${#env[@]} )); then out+="${env[$x]-}"; else out+="${!x-}"; fi; s="${s:${#BASH_REMATCH[1]}}"
+    else
+      out+='$'
+    fi
+  done
+  s="$out$s"
+  s="${s//[;&|(){\}]/$'\n'}"
   while IFS= read -r seg; do
     read -ra words <<< "$seg" || true
-    mode='' r=0 f=0 eo=0 segt=''
+    mode='' r=0 eo=0 segt='' segs=0
     for w in ${words[@]+"${words[@]}"}; do
       case "$w" in while|until) loop=1 ;; esac
       if [[ "$mode" == rm ]]; then
@@ -1055,11 +1081,14 @@ _cmd_policy() {
           case "$w" in
             --) eo=1 ;;
             --recursive) r=1 ;;
-            --force) f=1 ;;
             --*) ;;
-            *) [[ "$w" != *[rR]* ]] || r=1; [[ "$w" != *f* ]] || f=1 ;;
+            *) [[ "$w" != *[rR]* ]] || r=1 ;;
           esac
-        elif [[ "$w" != *[\$\`]* && "$w" != '~'* ]]; then
+        elif [[ "$w" == *$'\x01'* ]]; then
+          segs=1
+        else
+          [[ "$w" == '~' || "$w" == '~/'* ]] && [[ -n "${HOME:-}" ]] && w="$HOME${w#\~}"
+          [[ "$w" != *\$* && "$w" != '~'* ]] || continue
           [[ "$w" == /* ]] || w="$cwd/$w"
           t="${w%%[*?[]*}"; [[ "$t" == "$w" ]] || t="${t%/*}"   # a glob reaches its directory
           segt="$segt$(_norm "${t:-/}")"$'\n'
@@ -1070,17 +1099,21 @@ _cmd_policy() {
         case "${w##*/}" in rm) mode=rm ;; pgrep|pkill) mode=pgrep ;; esac
       fi
     done
-    (( ! r || ! f )) || targets="$targets$segt"
+    (( ! r )) || { targets="$targets$segt"; (( ! segs )) || subst=1; }
   done <<< "$s"
   if (( loop && pf )); then
     printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
+    return 5
+  fi
+  if (( subst )); then
+    printf 'denied: a recursive rm target uses command substitution ($(…) or `…`), so the path it deletes is unknown until it runs — run the substitution first and pass the literal path\n'
     return 5
   fi
   [[ -n "$targets" && -f "$_REG" ]] || return 0
   while IFS=$'\t' read -r tag path; do
     [[ -n "$me" && ( "$tag" == "$me" || "$tag" == "$me"/* ) ]] && continue
     _policy_alive "$tag" || continue
-    printf "denied: rm -rf reaches %s, registered to the live session/agent '%s' — remove only your own scratch (\$TMPDIR); see: neogo-artifacts status\n" "$path" "$tag"
+    printf "denied: a recursive rm reaches %s, registered to the live session/agent '%s' — remove only your own scratch (\$TMPDIR); see: neogo-artifacts status\n" "$path" "$tag"
     return 5
   done < <(_AW_T="$targets" awk -F '\t' 'BEGIN { n = split(ENVIRON["_AW_T"], t, "\n") }
     $0 !~ /^#/ && $9 == "active" && $11 != "" { p = $5

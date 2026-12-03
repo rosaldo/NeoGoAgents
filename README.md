@@ -1154,9 +1154,11 @@ echo "$CMD" | ./scripts/artifacts.sh policy --id S/A   # hook decision: exit 0 a
 
 `policy` is what the harness hooks ask before a shell command runs. It only allows or
 denies (it never returns a changed command). It denies `pgrep -f`/`pkill -f` inside a
-`while`/`until` loop (the pattern matches the loop itself; use `procs --id`), and an
-`rm -rf` whose target is, holds or lies inside an active path registered to another
-session or agent that is still alive. A session owns its agents' entries.
+`while`/`until` loop (the pattern matches the loop itself; use `procs --id`), and a
+recursive `rm` (`-r`, `-R` or `--recursive`, with or without `-f`) whose target is, holds or
+lies inside an active path registered to another session or agent that is still alive, or
+whose target uses command substitution (`$(…)` or backticks). `~`, `~/…`, `$VAR` and
+`${VAR}` resolve from the caller's environment. A session owns its agents' entries.
 
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
 reparented to init and never matches its own command line (unlike `pgrep -f`).

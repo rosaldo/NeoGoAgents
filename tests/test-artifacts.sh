@@ -629,8 +629,28 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   assert 'policy allows rm -rf of the scratch of another, dead session' "$(allowed)"
   decide pa "rm -rf $pc"
   assert 'policy denies rm -rf of a session whose harness died while its tagged work lives' "$(denied)"
+  # T11 f: without a TTY, rm -r deletes what rm -rf deletes — every recursive rm is checked.
   decide pb "rm -r $pa_x"
-  assert 'policy allows rm without -f (the rule is rm -rf)' "$(allowed)"
+  assert 'policy denies rm -r (no -f) of the scratch of another live agent' "$(denied)"
+  decide pb "rm -R $pa_x"
+  assert 'policy denies rm -R (no -f) of the scratch of another live agent' "$(denied)"
+  decide pb "rm --recursive -v $pa_x"
+  assert 'policy denies rm --recursive (no -f) of the scratch of another live agent' "$(denied)"
+  # T11 g: ~, ~/…, $VAR and ${VAR} resolve from the caller's environment.
+  HOME="${pa_x%/*}" decide pb "rm -rf ~/${pa_x##*/}"
+  assert 'policy resolves ~/ from the caller'"'"'s HOME and denies' "$(denied)"
+  HOME="$pa_x" decide pb 'rm -r ~'
+  assert 'policy resolves a bare ~ from the caller'"'"'s HOME and denies' "$(denied)"
+  TMPDIR="${pa_x%/*}" decide pb 'rm -rf $TMPDIR/'"${pa_x##*/}"
+  assert 'policy resolves $TMPDIR from the caller'"'"'s environment and denies' "$(denied)"
+  P_DIR="$pa_x" decide pb 'rm -rf ${P_DIR}'
+  assert 'policy resolves ${VAR} from the caller'"'"'s environment and denies' "$(denied)"
+  path="$pa_x" decide pb 'rm -rf $path'
+  assert 'policy reads $path from the caller'"'"'s environment, not its own variables' "$(denied)"
+  decide pb 'rm -rf $(cat /dev/null)/x'
+  assert 'policy denies a recursive rm whose target uses $(...) and says why' "$([[ "$(denied)" == 1 && "$P_OUT" == *'command substitution'* ]] && echo 1 || echo 0)"
+  decide pb 'rm -r `pwd`'
+  assert 'policy denies a recursive rm whose target uses backticks and says why' "$([[ "$(denied)" == 1 && "$P_OUT" == *'command substitution'* ]] && echo 1 || echo 0)"
   # Passo 7: the decision path stays under 50 ms p95 over 60 runs of the mixed cases above.
   if [[ -n "${EPOCHREALTIME:-}" ]]; then
     p_cmds=('while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*")
