@@ -86,8 +86,13 @@ for path in ARTIFACTS:
           f"crie {path.relative_to(ROOT)} antes de validar")
 
 if not errors:
-    reg_bytes = (HERE / "registration.block").read_bytes()
-    reg_text = reg_bytes.decode("utf-8")
+    raw_lines = (HERE / "registration.block").read_text(encoding="utf-8").splitlines(keepends=True)
+    # The target is YAML: every line of the block is a YAML comment ("# " + text, "#" if empty).
+    check(all(line.startswith("#") for line in raw_lines),
+          "registration.block so com comentarios YAML (config.yaml segue valido)",
+          "comece toda linha com '# ' (linha vazia: '#')")
+    reg_text = "".join(line[2:] if line.startswith("# ") else line[1:] for line in raw_lines)
+    reg_bytes = reg_text.encode("utf-8")
     lines = reg_text.splitlines()
     counts = marker_counts(HERE / "registration.block")
 

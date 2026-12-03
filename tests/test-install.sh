@@ -834,11 +834,12 @@ for path in sorted(root.rglob("*")):
 PY
 }
 
-# snapshot_sources <dir> — like snapshot_tree, but without integrations/. That
-# tree is generated output the installer now refreshes on purpose; the contract
-# this guards is "no tracked source file changes".
+# snapshot_sources <dir> — like snapshot_tree, but without integrations/ and .git/.
+# integrations/ is generated output the installer refreshes on purpose; .git/ changes
+# whenever another process touches a worktree or the index. The contract this guards
+# is "no tracked source file changes".
 snapshot_sources() {
-  snapshot_tree "$1" | awk -F '\t' '$1 !~ /^integrations\//'
+  snapshot_tree "$1" | awk -F '\t' '$1 !~ /^(integrations|\.git)\//'
 }
 
 # changed_paths <before> <after> — relative paths whose sha256/size/mode/mtime
@@ -1698,6 +1699,24 @@ mkdir -p "$b1_home"
 RUN_OUT="$(cd "$b1_home" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME HOME="$b1_home" \
   "$b1_repo/scripts/install.sh" --no-interactive --tool claude-code 2>&1)"; RUN_STATUS=$?
 assert_eq 0 "$RUN_STATUS" "lookup: HOME next to the repo with the repo name as prefix installs (exact-path check)"
+
+# Case: the Hermes lookup target is YAML. Its block is YAML comments only, so the
+# config stays parseable (a markdown block made ~/.hermes/config.yaml invalid) through
+# install, reinstall and --uninstall-lookup, with the user's keys kept.
+hy_home="$(sandbox hermes-yaml)"; hy_cfg="$hy_home/.hermes/config.yaml"
+mkdir -p "$hy_home/.hermes"; printf 'model: x\nplugins:\n  enabled:\n    - other\n' > "$hy_cfg"
+hy_yaml() {
+  uvx --from pyyaml python -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); print(d["model"], *d["plugins"]["enabled"])' "$hy_cfg" 2>&1 | tail -1
+}
+run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc="$RUN_STATUS"; hy_y1="$(hy_yaml)"; hy_b1="$(cksum < "$hy_cfg")"
+run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc+=" $RUN_STATUS"
+assert_eq "0 0 x other agency-agents-router 1" "$hy_rc $hy_y1 $(grep -c 'BEGIN neogo-hermes-maestro-lookup' "$hy_cfg")" \
+  "hermes: install and reinstall keep config.yaml valid YAML with the user's keys and one lookup block"
+assert_eq "$hy_b1" "$(cksum < "$hy_cfg")" "hermes: reinstall leaves config.yaml byte-identical"
+run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc="$RUN_STATUS"
+run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc+=" $RUN_STATUS"
+assert_eq "0 0 x other agency-agents-router 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg")" \
+  "hermes: --uninstall-lookup twice removes the block, keeps the YAML valid and the user's keys"
 
 # ---------------------------------------------------------------------------
 echo ""

@@ -1,19 +1,19 @@
-<!-- BEGIN neogo-hermes-maestro-lookup -->
-# Lookup de agentes — Hermes (hook-capable por REGISTRO EVIDENCIADO)
-
-Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do roteador lazy `~/.hermes/plugins/agency-agents-router`. O roteador mantém o roster completo em disco e carrega especialistas sob demanda; **isso é descoberta/registro lazy, não um hook de escolha**.
-
-**NÃO há paridade comprovada** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode): nenhum evento pre-tool foi evidenciado neste harness. O **roteador lazy não é pre-tool** e nenhum enforcement determinístico de runtime é reivindicado aqui. O ponto declarado é o registro/carregamento do roteador na configuração do Hermes.
-
-<!-- BEGIN neogo-agent-lookup-rule -->
-# Regra de Lookup de Agentes
-
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
-<!-- END neogo-agent-lookup-rule -->
-
-CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-No ponto declarado, ausência ou falha do lookup = **sem delegação por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para `~/.hermes/config.yaml`.
-<!-- END neogo-hermes-maestro-lookup -->
+# <!-- BEGIN neogo-hermes-maestro-lookup -->
+# # Lookup de agentes — Hermes (hook-capable por REGISTRO EVIDENCIADO)
+#
+# Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do roteador lazy `~/.hermes/plugins/agency-agents-router`. O roteador mantém o roster completo em disco e carrega especialistas sob demanda; **isso é descoberta/registro lazy, não um hook de escolha**.
+#
+# **NÃO há paridade comprovada** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode): nenhum evento pre-tool foi evidenciado neste harness. O **roteador lazy não é pre-tool** e nenhum enforcement determinístico de runtime é reivindicado aqui. O ponto declarado é o registro/carregamento do roteador na configuração do Hermes.
+#
+# <!-- BEGIN neogo-agent-lookup-rule -->
+# # Regra de Lookup de Agentes
+#
+# - Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
+# - Usar exclusivamente o que o índice devolve; não inferir nem complementar.
+# - `Desconhecido` significa não afirmar capacidade.
+# - Falha do lookup bloqueia a delegação; sem fallback.
+# <!-- END neogo-agent-lookup-rule -->
+#
+# CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
+# No ponto declarado, ausência ou falha do lookup = **sem delegação por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para `~/.hermes/config.yaml`.
+# <!-- END neogo-hermes-maestro-lookup -->

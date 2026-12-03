@@ -2832,6 +2832,12 @@ def splice_text(existing, block_text, begin, end, label, style):
     if style == "js" and not begin.lstrip().startswith("//"):
         error(EXIT_FAIL_CLOSED, "invalid JS marker in %s: %s" % (label, begin),
               "use a JS comment, for example // %s" % begin)
+    # A YAML target stays valid only if the block is YAML comments: markdown or a marker as
+    # a bare line breaks the whole file (the harness then cannot read its own config).
+    if style == "yaml" and any(line.strip() and not line.lstrip().startswith("#")
+                               for line in block_text.splitlines()):
+        error(EXIT_FAIL_CLOSED, "the block for %s has a line that is not a YAML comment" % label,
+              "start every line of the registration.block with '# ' (an empty line with '#')")
     if style == "md" and not begin.lstrip().startswith("<!--"):
         error(EXIT_FAIL_CLOSED, "invalid Markdown marker in %s: %s" % (label, begin),
               "use an HTML comment, for example %s" % begin)
@@ -2979,6 +2985,8 @@ def style_for(path):
         return "json"
     if suffix == ".toml":
         return "toml"
+    if suffix in (".yaml", ".yml"):
+        return "yaml"
     if suffix in (".mjs", ".js", ".cjs", ".ts"):
         return "js"
     return "md"
