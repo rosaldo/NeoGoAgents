@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 NG = Path(__file__).resolve().parents[1]
-SCOPE_SELECT = 'selected = [item for item in discovered if item["entry"]["id"] == TOOL]'
+SCOPE_SELECT = 'tool_items = [item for item in discovered if item["entry"]["id"] == TOOL]'
 FUSION_CALL = '  maestro_sync "$tool" "$scope" 1'
 RULE_BLOCK = (
     'rule_block = RULE_BEGIN + "\\n" + decode(rule_bytes, str(RULE)) '
@@ -93,7 +93,7 @@ def main() -> None:
 
         # Defect shape: one pair installs/syncs every adapter, as the old global
         # sync did. Canaries in all other declared targets must expose the leak.
-        mutate_once(installer, SCOPE_SELECT, "selected = discovered")
+        mutate_once(installer, SCOPE_SELECT, "tool_items = discovered")
         leak = run_gate(repo, scratch)
         expect(leak.returncode == 1, "global adapter sync fails the gate")
         expect("diff ZERO fora de (opencode, user)" in leak.stdout,

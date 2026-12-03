@@ -115,6 +115,18 @@ run_install_at() {
   return 0
 }
 
+# repo_refs <path>... — lines under <path> that cite one of REPO_PATTERNS as a whole path:
+# "/x/repo" matches "/x/repo" and "/x/repo/f", never the sibling "/x/repo-scratch" (a
+# string-prefix check would, and a checkout next to its scratch dir then fails falsely).
+REPO_PATTERNS=()
+repo_refs() {
+  local p args=()
+  for p in "${REPO_PATTERNS[@]}"; do
+    args+=(-e "(^|[^A-Za-z0-9._-])$(printf '%s' "$p" | sed 's/[][\.*^$+?(){}|]/\\&/g')([^A-Za-z0-9._-]|\$)")
+  done
+  grep -rnE "${args[@]}" "$@" 2>/dev/null | wc -l | tr -d ' '
+}
+
 # count_md <dir> — .md files directly in <dir> (0 when the dir does not exist).
 count_md() {
   [[ -d "$1" ]] || { printf '0'; return; }
@@ -1072,8 +1084,8 @@ print(" | ".join(h["command"] for e in data["hooks"]["PreToolUse"] if "BEGIN neo
                  for h in e["hooks"]))
 PY
 )" "lookup: settings.json runs only the installed copy"
-lookup_refs="$(grep -rlF -e "$lookup_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
-  "$lookup_dir" "$home/.claude/settings.json" 2>/dev/null | wc -l | tr -d ' ')"
+REPO_PATTERNS=("$lookup_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents")
+lookup_refs="$(repo_refs "$lookup_dir" "$home/.claude/settings.json")"
 assert_eq 0 "$lookup_refs" "lookup: grep finds 0 repo references in the installed copy and settings.json"
 assert_eq 0 "$(find "$lookup_dir" \( -type l -o -name .git -o \( -type f -links +1 \) \) | wc -l | tr -d ' ')" \
   "lookup: installed copy has no symlink, hardlink or .git"
@@ -1116,8 +1128,8 @@ groups = tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("PreToolUse"
 print(" ".join(h["command"] + "|" + g["matcher"] for g in groups for h in g["hooks"]))
 PY
 )" "codex lookup: config.toml runs only the installed copy on spawn_agent"
-assert_eq 0 "$(grep -rlF -e "$codex_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
-  "$codex_dir" "$home/.codex/config.toml" 2>/dev/null | wc -l | tr -d ' ')" \
+REPO_PATTERNS=("$codex_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents")
+assert_eq 0 "$(repo_refs "$codex_dir" "$home/.codex/config.toml")" \
   "codex lookup: grep finds 0 repo references in the installed copy and config.toml"
 codex_probe() {
   local name decisions=""
@@ -1152,8 +1164,8 @@ RUN_OUT="$(cd "$project" && env -u XDG_CONFIG_HOME -u OPENCODE_AGENTS_DIR HOME="
   "$oc_repo/scripts/install.sh" --no-interactive --tool opencode 2>&1)"; RUN_STATUS=$?
 assert_eq 0 "$RUN_STATUS" "opencode lookup: install exits 0"
 oc_plugin="$home/.config/opencode/plugin"
-assert_eq 0 "$(grep -rlF -e "$oc_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
-  "$oc_plugin" 2>/dev/null | wc -l | tr -d ' ')" \
+REPO_PATTERNS=("$oc_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents")
+assert_eq 0 "$(repo_refs "$oc_plugin")" \
   "opencode lookup: grep finds 0 repo references in the installed plugin"
 oc_probe() {
   (cd "$project" && HOME="$home" timeout 60 node --input-type=module -e '
@@ -1180,6 +1192,135 @@ assert_eq 0 "$RUN_STATUS" "opencode lookup: --uninstall-lookup exits 0"
 assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc -l | tr -d ' ')" \
   "opencode lookup: --uninstall-lookup removes the plugin and its companions"
 
+# Case: one harness config holds N neogo registrations, one per resource (lookup |
+# artifacts), next to the user's own entries (owner, 2026-12-03). Fixture artifacts
+# registrations live only in the repo copy. Reinstalling twice changes nothing;
+# --uninstall-lookup and --uninstall-artifacts each remove only their own resource, in
+# Claude settings.json, the Codex config.toml and the OpenCode plugin dir; the user's
+# entries come out byte-identical (TOML) / equal (JSON). The quota gate (agent-rate-gate.sh)
+# and the statusLine are other installer features, outside both resources: left out.
+mr_repo="$(sandbox multi-res-repo)/NeoGoEcoSystem/NeoGoAgents"
+mkdir -p "$mr_repo"
+tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$mr_repo" -xf -
+mr_cmd='"command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""'
+printf '// fixture artifacts adapter\n' > "$mr_repo/hooks/claude/artifacts.mjs"
+printf 'hooks/claude/artifacts.mjs artifacts.mjs\n' > "$mr_repo/hooks/claude/artifacts.resource"
+cat > "$mr_repo/hooks/claude/artifacts.registration.block" <<EOF
+"BEGIN neogo-claude-artifacts": ""
+,"hooks": {
+  "PreToolUse": [
+    {"neogo": "artifacts", "matcher": "Bash", "hooks": [{"type": "command", $mr_cmd}]},
+    {"neogo": "artifacts", "matcher": "Agent|Task", "hooks": [{"type": "command", $mr_cmd}]}
+  ],
+  "SessionStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
+  "SubagentStart": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
+  "SubagentStop": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}],
+  "SessionEnd": [{"neogo": "artifacts", "hooks": [{"type": "command", $mr_cmd}]}]
+}
+,"END neogo-claude-artifacts": ""
+EOF
+printf '// fixture artifacts adapter\n' > "$mr_repo/hooks/codex/artifacts.mjs"
+printf 'hooks/codex/artifacts.mjs artifacts.mjs\n' > "$mr_repo/hooks/codex/artifacts.resource"
+{
+  printf '# <!-- BEGIN neogo-codex-artifacts -->\n'
+  for mr_event in PreToolUse SessionStart SubagentStart SubagentStop SessionEnd; do
+    printf '[[hooks.%s]]\n' "$mr_event"
+    [[ "$mr_event" == PreToolUse ]] && printf 'matcher = "^Bash$"\n'
+    printf '\n[[hooks.%s.hooks]]\ntype = "command"\ncommand = '\''exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'\''\n\n' "$mr_event"
+  done
+  printf '# <!-- END neogo-codex-artifacts -->\n'
+} > "$mr_repo/hooks/codex/artifacts.registration.block"
+printf 'export default { id: "neogo-artifacts-core" }\n' > "$mr_repo/hooks/opencode/artifacts.mjs"
+printf 'hooks/opencode/artifacts.mjs neogo-artifacts-core.mjs\n' > "$mr_repo/hooks/opencode/artifacts.resource"
+printf '~/.config/opencode/plugin/neogo-artifacts.mjs\n' > "$mr_repo/hooks/opencode/artifacts.target"
+cat > "$mr_repo/hooks/opencode/artifacts.registration.block" <<'EOF'
+// <!-- BEGIN neogo-opencode-artifacts -->
+export { default } from "./neogo-artifacts-core.mjs"
+// <!-- END neogo-opencode-artifacts -->
+EOF
+home="$(sandbox multi-res-home)"
+project="$(sandbox multi-res-pwd)"
+mkdir -p "$home/.claude" "$home/.codex" "$home/.config/opencode/plugin"
+mr_user_json='{"theme": "dark", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo mine"}]}], "SessionStart": [{"hooks": [{"type": "command", "command": "echo mine-start"}]}]}}'
+printf '%s\n' "$mr_user_json" > "$home/.claude/settings.json"
+printf 'model = "mine"\n\n[[hooks.PreToolUse]]\nmatcher = "^mine$"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo mine"\n' \
+  > "$home/.codex/config.toml"
+mr_user_toml="$(cat "$home/.codex/config.toml")"
+printf 'export default { id: "mine" }\n' > "$home/.config/opencode/plugin/mine.mjs"
+mr_run() {
+  RUN_OUT="$(cd "$project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u CODEX_HOME -u OPENCODE_AGENTS_DIR \
+    HOME="$home" "$mr_repo/scripts/install.sh" --no-interactive --tool claude-code,codex,opencode "$@" 2>&1)"
+  RUN_STATUS=$?
+  $VERBOSE && printf '%s\n' "$RUN_OUT"
+  return 0
+}
+# mr_state — one line: which registrations and user entries each harness holds right now.
+mr_state() {
+  uvx python - "$home" <<'PY'
+import json, sys, tomllib
+from pathlib import Path
+home = Path(sys.argv[1])
+s = json.loads((home / ".claude/settings.json").read_text())
+c = [(ev, e.get("neogo", "user") if "BEGIN neogo-claude-maestro-lookup" not in e else "lookup", e.get("matcher", "-"))
+     for ev, es in s.get("hooks", {}).items() for e in es if "agent-rate-gate" not in json.dumps(e)]
+claude = ",".join("%s:%s:%s" % t for t in sorted(c))
+toml_text = (home / ".codex/config.toml").read_text()
+t = tomllib.loads(toml_text)
+cmds = [(ev, "lookup" if "hook.mjs" in h["command"] else "artifacts" if "artifacts.mjs" in h["command"] else "user")
+        for ev, gs in t.get("hooks", {}).items() for g in gs for h in g["hooks"]]
+codex = ",".join("%s:%s" % x for x in sorted(cmds))
+lookup_dir, oc = home / ".claude/neogo-maestro-lookup", home / ".config/opencode/plugin"
+files = [p for p in ("hook.mjs", "artifacts.mjs") if (lookup_dir / p).exists()]
+files += ["codex/" + p for p in ("hook.mjs", "artifacts.mjs") if (home / ".codex/neogo-maestro-lookup" / p).exists()]
+files += sorted(p.name for p in oc.glob("*.mjs") if p.name in (
+    "mine.mjs", "neogo-maestro-lookup.mjs", "neogo-maestro-lookup-index.mjs", "neogo-artifacts.mjs", "neogo-artifacts-core.mjs"))
+print("claude[%s] codex[%s] model=%s files[%s]" % (claude, codex, t.get("model"), ",".join(files)))
+PY
+}
+mr_lookup='PreToolUse:lookup:Agent|Task'
+mr_art_c='PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash'
+mr_art_ev='SessionEnd:artifacts:-,SessionStart:artifacts:-'
+mr_user_c='PreToolUse:user:Bash'
+mr_sub='SubagentStart:artifacts:-,SubagentStop:artifacts:-'
+mr_full="claude[PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash,$mr_lookup,$mr_user_c,$mr_art_ev,SessionStart:user:-,$mr_sub] codex[PreToolUse:artifacts,PreToolUse:lookup,PreToolUse:user,SessionEnd:artifacts,SessionStart:artifacts,SubagentStart:artifacts,SubagentStop:artifacts] model=mine files[hook.mjs,artifacts.mjs,codex/hook.mjs,codex/artifacts.mjs,mine.mjs,neogo-artifacts-core.mjs,neogo-artifacts.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.mjs]"
+mr_run
+assert_eq "0 $mr_full" "$RUN_STATUS $(mr_state)" \
+  "multi-resource: install registers lookup AND artifacts in all 3 harnesses, next to the user's entries"
+mr_bytes() { cat "$home/.claude/settings.json" "$home/.codex/config.toml" "$home/.config/opencode/plugin/"*.mjs | cksum; }
+mr_first="$(mr_bytes)"
+mr_run
+assert_eq "0 $mr_first $mr_full" "$RUN_STATUS $(mr_bytes) $(mr_state)" "multi-resource: a 2nd install changes no byte (no duplicate, nothing lost)"
+# mr_removed — artifacts registrations the last run removed (one per harness).
+mr_removed() { grep -c 'Maestro: registration [a-z-]* artifacts ' <<< "$RUN_OUT"; }
+mr_run --uninstall-artifacts
+assert_eq "0 3 claude[$mr_lookup,$mr_user_c,SessionStart:user:-] codex[PreToolUse:lookup,PreToolUse:user] model=mine files[hook.mjs,codex/hook.mjs,mine.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.mjs]" \
+  "$RUN_STATUS $(mr_removed) $(mr_state)" "multi-resource: --uninstall-artifacts removes only artifacts (lookup and user entries stay)"
+mr_run
+assert_eq "0 $mr_first $mr_full" "$RUN_STATUS $(mr_bytes) $(mr_state)" "multi-resource: reinstall after --uninstall-artifacts restores the same bytes"
+mr_run --uninstall-lookup
+assert_eq "0 claude[PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash,$mr_user_c,$mr_art_ev,SessionStart:user:-,$mr_sub] codex[PreToolUse:artifacts,PreToolUse:user,SessionEnd:artifacts,SessionStart:artifacts,SubagentStart:artifacts,SubagentStop:artifacts] model=mine files[artifacts.mjs,codex/artifacts.mjs,mine.mjs,neogo-artifacts-core.mjs,neogo-artifacts.mjs]" \
+  "$RUN_STATUS $(mr_state)" "multi-resource: --uninstall-lookup removes only lookup (artifacts and user entries stay)"
+mr_run --uninstall-artifacts
+assert_eq "0|3|$mr_user_toml|True|mine.mjs" "$RUN_STATUS|$(mr_removed)|$(cat "$home/.codex/config.toml")|$(uvx python -c 'import json,sys; d=json.load(open(sys.argv[1])); d["hooks"]["PreToolUse"]=[e for e in d["hooks"]["PreToolUse"] if "agent-rate-gate" not in json.dumps(e)]; u=json.loads(sys.argv[2]); print(d["hooks"] == u["hooks"] and d["theme"] == u["theme"])' "$home/.claude/settings.json" "$mr_user_json")|$(ls "$home/.config/opencode/plugin")" \
+  "multi-resource: both uninstalls leave exactly the user's settings.json, config.toml and plugin"
+# The anti-reference check matches whole paths: a sibling named <repo>-scratch is not the repo.
+mr_refs="$(sandbox multi-res-refs)"
+printf '"%s-scratch/x"\n' "$mr_repo" > "$mr_refs/sibling"
+printf '"%s/scripts/x.sh"\n' "$mr_repo" > "$mr_refs/inside"
+REPO_PATTERNS=("$mr_repo")
+assert_eq "0 1" "$(repo_refs "$mr_refs/sibling") $(repo_refs "$mr_refs/inside")" \
+  "anti-reference: <repo>-scratch is not a reference to <repo>; <repo>/scripts is"
+
+# Case: the lookup drift gate lets an adapter file call the artifact core by its repo path
+# (scripts/artifacts.sh, the CLI of the artifacts adapters), as the T12-T14 tests do.
+ck_repo="$(sandbox artifacts-core-ref)/NeoGoAgents"
+mkdir -p "$ck_repo"
+(cd "$REPO_ROOT" && git ls-files -z | xargs -0 tar -cf -) | tar -C "$ck_repo" -xf -
+printf '// fixture: the core is ../../scripts/artifacts.sh\n' > "$ck_repo/hooks/opencode/artifacts.mjs"
+RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+assert_eq 0 "$RUN_STATUS" "check-agent-lookup: an adapter file may reference scripts/artifacts.sh"
+
 # Case: global acceptance (owner, 2026-12-01) — every harness, both scopes,
 # installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: nothing the
 # installer writes references the repo (absolute path, folder name or the
@@ -1202,8 +1343,8 @@ for all_scope in user project; do
     "$all_repo/scripts/install.sh" --no-interactive --scope "$all_scope" 2>&1)"; RUN_STATUS=$?
   assert_eq 0 "$RUN_STATUS" "global lookup: --scope $all_scope install of every tool exits 0"
 done
-all_refs="$(grep -rnF -e "$all_repo" -e "$REPO_ROOT" -e "NeoGoEcoSystem/NeoGoAgents" \
-  -e "scripts/agent-lookup.py" -e "catalog/agents.index.json" "$home" "$project" 2>/dev/null | wc -l | tr -d ' ')"
+REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/agent-lookup.py" "catalog/agents.index.json")
+all_refs="$(repo_refs "$home" "$project")"
 # Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
 # zero referencias numa instalacao parcial nao prova nada.
 all_missing=0
@@ -1288,7 +1429,8 @@ t10_before="$(ls -A "$t10_home/bin")"
 run_install "$t10_home" --tool claude-code
 assert_eq "0 1 1" "$RUN_STATUS $(cmp -s "$SCRIPT_DIR/artifacts.sh" "$t10_home/bin/neogo-artifacts" && [[ -x "$t10_home/bin/neogo-artifacts" && ! -L "$t10_home/bin/neogo-artifacts" ]] && echo 1 || echo 0) $([[ -x "$t10_home/bin/claude" && ! -L "$t10_home/bin/claude" ]] && echo 1 || echo 0)" \
   "T10: install copies neogo-artifacts and the claude wrapper into \$HOME/bin (no symlink)"
-assert_eq "0" "$(grep -rlF "$REPO_ROOT" "$t10_home/bin" | wc -l | tr -d ' ')" "T10: nothing in \$HOME/bin refers to the repository"
+REPO_PATTERNS=("$REPO_ROOT")
+assert_eq "0" "$(repo_refs "$t10_home/bin")" "T10: nothing in \$HOME/bin refers to the repository"
 t10_out="$(env -u NEOGO_ART_ID timeout 30 "$t10_home/bin/neogo-artifacts" exec -- bash -c 'sleep 300 & echo "$TMPDIR $!"')"
 t10_pid="${t10_out##* }"; t10_tmp="${t10_out% *}"
 assert_eq "1" "$([[ "$t10_tmp" == "$ART_ROOT"/* && "$t10_pid" =~ ^[0-9]+$ ]] && ! kill -0 "$t10_pid" 2>/dev/null && echo 1 || echo 0)" \

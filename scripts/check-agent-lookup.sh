@@ -1145,8 +1145,10 @@ for entry in ADAPTERS:
                     and low.rsplit("/", 1)[-1] in companion_names):
                 continue
             if low.endswith((".py", ".sh")):
-                # O CLI de lookup (no repo ou copia instalada) e o instalador unico.
-                allowed = low.endswith("agent-lookup.py") or low.endswith("install.sh")
+                # O CLI de lookup (no repo ou copia instalada) e o instalador unico;
+                # the artifact core (scripts/artifacts.sh) is the CLI of the artifacts.* adapters.
+                allowed = (low.endswith("agent-lookup.py") or low.endswith("install.sh")
+                           or low.endswith("scripts/artifacts.sh"))
             elif low.endswith(".index.json"):
                 allowed = (low == "catalog/agents.index.json"
                            or low.endswith("/catalog/agents.index.json"))

@@ -56,9 +56,12 @@
 #   --dry-run             Print the plan and exit without writing anything
 #   --uninstall-artifacts  Remove what the installer put in $HOME/bin (neogo-artifacts
 #                         and the claude/opencode/codex wrappers, as listed in
-#                         $HOME/bin/.neogo-agents-bin); with --dry-run, only print it
+#                         $HOME/bin/.neogo-agents-bin) and the artifacts registration
+#                         of the selected tools (the lookup one stays); with --dry-run,
+#                         only print it
 #   --uninstall-lookup    Remove the Maestro lookup adapter of the selected tools:
-#                         its registration block and its installed copy (with
+#                         its registration block and its installed copy, never the
+#                         artifacts registration (with
 #                         --dry-run, only print what would be removed)
 #   --list [tools|teams|agents]   List and exit
 #   --parallel            Install tools in parallel (output buffered per tool)
@@ -2645,14 +2648,15 @@ PY
   fi
 }
 
-# maestro_sync <tool> <scope> <0=plan|1=apply|2=remove|3=plan-remove> — rule/adapter/companion sync
-# for exactly one (tool, scope) pair. The Python helper reads tools.json and
+# maestro_sync <tool> <scope> <0=plan|1=apply|2=remove|3=plan-remove> [all|lookup|artifacts]
+# — rule/adapter/companion sync for exactly one (tool, scope) pair; the 4th argument picks
+# which registrations (resources) of the adapter take part (default: all). The Python helper reads tools.json and
 # templates/maestro-adapters.json (single sources of truth), validates EVERY
 # target in memory before writing, and is the only installation path.
 maestro_sync() {
-  local tool="$1" scope="$2" apply="$3" project out kind label target action
+  local tool="$1" scope="$2" apply="$3" resource="${4:-all}" project out kind label target action
   project="$(pwd -P)"
-  out="$(uvx python - "$apply" "$REPO_ROOT" "$HOME" "$project" "$scope" "$tool" <<'PY'
+  out="$(uvx python - "$apply" "$REPO_ROOT" "$HOME" "$project" "$scope" "$tool" "$resource" <<'PY'
 import json
 import os
 import re
@@ -2662,6 +2666,7 @@ import tempfile
 from pathlib import Path
 
 # argv: <0=plan|1=apply|2=remove|3=plan-remove> <repo-root> <home> <project-dir> <scope> <tool>
+#       [all|lookup|artifacts]
 MODE = sys.argv[1]
 SYNC = MODE in ("1", "2")
 REMOVE = MODE in ("2", "3")
@@ -2670,6 +2675,12 @@ HOME = Path(sys.argv[3]).resolve()
 PROJECT = Path(sys.argv[4]).resolve()
 SCOPE = sys.argv[5]
 TOOL = sys.argv[6]
+RESOURCE = sys.argv[7] if len(sys.argv) > 7 else "all"
+# One adapter directory holds one registration per resource. Each resource has its own
+# contract files, named <prefix>registration.block / target / install-dir / resource; a missing
+# <prefix>target or <prefix>install-dir falls back to the lookup one. Its BEGIN/END marker name
+# ends with -<resource>, so every registration is removed on its own.
+RESOURCES = {"lookup": "", "artifacts": "artifacts."}
 
 EXIT_USAGE = 2
 EXIT_FAIL_CLOSED = 3
@@ -2820,35 +2831,45 @@ def append_line(existing, line, label):
     return (prefix + line + nl).encode("utf-8"), "append missing line"
 
 
-def is_neogo(entry):
-    if isinstance(entry, dict):
-        return "neogo" in entry
-    return isinstance(entry, str) and "neogo" in entry
+def owned_by(entry, begin_key, resource):
+    """A JSON entry belongs to one registration: it carries its BEGIN marker (the first entry
+    of the block) or "neogo": "<resource>" (every entry). A "neogo" entry with neither a marker
+    nor a known resource predates the markers and is stale. Anything else is the user's."""
+    if not isinstance(entry, dict) or "neogo" not in entry:
+        return False
+    if begin_key in entry or entry["neogo"] == resource:
+        return True
+    return (entry["neogo"] not in RESOURCES
+            and not any(isinstance(k, str) and k.startswith("BEGIN neogo-") for k in entry))
 
 
-def merge_json_array(current, incoming, label):
+def merge_json_array(current, incoming, label, begin_key, resource):
     if current is None:
         current = []
     if not isinstance(current, list) or not isinstance(incoming, list):
         error(EXIT_FAIL_CLOSED, "invalid hooks/plugins structure in %s" % label,
               "fix the JSON to use arrays in hooks/plugins")
-    hits = [entry for entry in current if is_neogo(entry)]
-    if len(hits) > 1:
-        error(EXIT_FAIL_CLOSED, "duplicated neogo entry in %s (%d occurrences)" % (label, len(hits)),
-              "remove the extra neogo entries before syncing")
-    return [entry for entry in current if not is_neogo(entry)] + list(incoming)
+    return [entry for entry in current if not owned_by(entry, begin_key, resource)] + list(incoming)
 
 
-def inject_markers(entries, marker_keys, fragment):
+def mark_incoming(entries, marker_keys, fragment, resource, label, injected):
+    """Markers go on the block's first entry only (one BEGIN/END per file); each entry
+    of a non-lookup resource must say which resource it is."""
     for entry in entries:
-        if isinstance(entry, dict) and "neogo" in entry:
+        if not (isinstance(entry, dict) and "neogo" in entry):
+            continue
+        if resource != "lookup" and entry["neogo"] != resource:
+            error(EXIT_FAIL_CLOSED, "entry of the %s registration in %s has \"neogo\": %r"
+                  % (resource, label, entry["neogo"]),
+                  "set \"neogo\": \"%s\" on every entry of its registration.block" % resource)
+        if not injected:
             for marker in marker_keys:
                 entry[marker] = fragment[marker]
-            return True
-    return False
+            injected = True
+    return injected
 
 
-def merge_json(existing, block_text, label):
+def merge_json(existing, block_text, label, resource):
     text = decode(existing, label)
     try:
         base = json.loads(text) if text.strip() else {}
@@ -2885,6 +2906,7 @@ def merge_json(existing, block_text, label):
     if not payload or set(payload) - {"hooks", "plugin", "plugins"}:
         error(EXIT_FAIL_CLOSED, "unsupported keys in the fragment of %s" % label,
               "use only hooks, plugin or plugins with one neogo object entry")
+    begin_key = begin_keys[0]
     injected = False
     for key, value in payload.items():
         if key == "hooks":
@@ -2895,15 +2917,14 @@ def merge_json(existing, block_text, label):
             if not isinstance(target_hooks, dict):
                 error(EXIT_FAIL_CLOSED, "invalid hooks in %s" % label, "fix hooks to be a JSON object")
             for event, entries in value.items():
-                merged = merge_json_array(target_hooks.get(event), entries,
-                                          "%s:hooks.%s" % (label, event))
-                if not injected:
-                    injected = inject_markers(merged, marker_keys, fragment)
+                where = "%s:hooks.%s" % (label, event)
+                merged = merge_json_array(target_hooks.get(event), entries, where, begin_key, resource)
+                injected = mark_incoming(entries, marker_keys, fragment, resource, where, injected)
                 target_hooks[event] = merged
         else:
-            merged = merge_json_array(base.get(key), value, "%s:%s" % (label, key))
-            if not injected:
-                injected = inject_markers(merged, marker_keys, fragment)
+            where = "%s:%s" % (label, key)
+            merged = merge_json_array(base.get(key), value, where, begin_key, resource)
+            injected = mark_incoming(value, marker_keys, fragment, resource, where, injected)
             base[key] = merged
     if not injected:
         error(EXIT_FAIL_CLOSED, "no neogo object entry found in %s" % label,
@@ -3054,23 +3075,69 @@ def discover_adapters(table):
                     if item.is_file() and item.name not in ("registration.block", "target")]:
                 error(EXIT_FAIL_CLOSED, "adapter %s has no artifacts in %s" % (directory.name, directory),
                       "add the adapter code before registering the hook")
-            begin, end, block = block_contract(
-                read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
-            found.append({"entry": entry, "directory": directory,
-                          "install_dir": install_dir_of(directory),
-                          "destination": resolve_target(spec, directory.name),
-                          "begin": begin, "end": end, "block": block})
+            found.extend(registrations_of(directory, entry, spec))
     return found
+
+
+def registrations_of(directory, entry, lookup_spec):
+    """One item per resource registered in the directory (lookup always, artifacts if declared)."""
+    items = []
+    for resource, prefix in RESOURCES.items():
+        block_path = directory / (prefix + "registration.block")
+        if not block_path.is_file():
+            continue
+        spec, own_target = lookup_spec, directory / (prefix + "target")
+        if prefix and own_target.is_file():
+            lines = [line.strip() for line in decode(read_bytes(own_target, str(own_target)),
+                                                     str(own_target)).splitlines() if line.strip()]
+            if len(lines) != 1:
+                error(EXIT_FAIL_CLOSED, "invalid destination in %s" % own_target,
+                      "the target file must hold exactly one non-empty line")
+            spec = lines[0]
+            if spec_parts(spec, directory.name)[0] != entry["escopo"]:
+                error(EXIT_FAIL_CLOSED, "%s is in a different scope than adapter %s (%s)"
+                      % (own_target, entry["id"], entry["escopo"]),
+                      "point %s at a ~/ target for user scope or repo: for project scope" % own_target)
+        begin, end, block = block_contract(
+            read_bytes(block_path, str(block_path)), str(block_path.relative_to(ROOT)))
+        name = MARKER_TOKEN.search(begin).group(2)
+        if not name.endswith("-" + resource):
+            error(EXIT_FAIL_CLOSED, "marker %s of %s does not name its resource" % (name, block_path),
+                  "end the BEGIN/END marker name with -%s" % resource)
+        install_dir = install_dir_of(directory, prefix + "install-dir")
+        if install_dir is None and prefix:
+            install_dir = install_dir_of(directory, "install-dir")
+        items.append({"entry": entry, "directory": directory, "resource": resource,
+                      "manifest": directory / (prefix + "resource"), "install_dir": install_dir,
+                      "destination": resolve_target(spec, directory.name),
+                      "begin": begin, "end": end, "block": block})
+    # Removing one resource must never take what another one installed or reads.
+    seen = {}
+    for item in items:
+        base = item["install_dir"] or item["destination"].parent
+        for _, _, name, _ in manifest_entries(item["manifest"]):
+            owner = seen.setdefault(base / name, item["resource"])
+            if owner != item["resource"]:
+                error(EXIT_FAIL_CLOSED, "%s is a companion of both %s and %s in %s"
+                      % (name, owner, item["resource"], directory),
+                      "give the %s companion its own name in %sresource"
+                      % (item["resource"], RESOURCES[item["resource"]]))
+    js_targets = [item["destination"] for item in items if style_for(item["destination"]) == "js"]
+    if len(js_targets) != len(set(js_targets)):
+        error(EXIT_FAIL_CLOSED, "two registrations of %s write the same JS module" % directory,
+              "a JS module has one default export: give the artifacts registration its own "
+              "plugin file in artifacts.target")
+    return items
 
 
 INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
 
 
-def install_dir_of(directory):
+def install_dir_of(directory, filename="install-dir"):
     """Diretorio proprio da copia instalada (relativo a HOME), declarado em install-dir.
 
     A copia instalada e autocontida: o registro aponta so para ela, nunca para o checkout."""
-    path = directory / "install-dir"
+    path = directory / filename
     if not path.is_file():
         return None
     raw = decode(read_bytes(path, str(path)), str(path))
@@ -3177,8 +3244,7 @@ def assert_no_checkout_leak(text, label):
                   "rewrite it as a local companion ./<file>")
 
 
-def manifest_entries(directory):
-    manifest = directory / "resource"
+def manifest_entries(manifest):
     if not manifest.is_file():
         return []
     entries = []
@@ -3213,9 +3279,9 @@ def installed_index(text):
     return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
-def companion_ops(directory, destination, install_dir=None):
-    base = install_dir or destination.parent
-    entries = manifest_entries(directory)
+def companion_ops(item):
+    base = item["install_dir"] or item["destination"].parent
+    entries = manifest_entries(item["manifest"])
     resource_map = {}
     for _, src_rel, name, source in entries:
         previous = resource_map.get(source)
@@ -3258,7 +3324,7 @@ def unregister(existing, item, style, label):
             if not isinstance(holder, dict) or not isinstance(holder.get(key), list):
                 continue
             kept = [entry for entry in holder[key]
-                    if not (isinstance(entry, dict) and begin_key in entry)]
+                    if not owned_by(entry, begin_key, item["resource"])]
             if kept:
                 holder[key] = kept
             else:
@@ -3277,15 +3343,16 @@ def unregister(existing, item, style, label):
     return rest.encode("utf-8") if rest.strip() else None
 
 
-def removal_ops(item):
-    entry, directory, destination = item["entry"], item["directory"], item["destination"]
+def removal_ops(item, current):
+    entry, destination = item["entry"], item["destination"]
     ops = []
-    if destination.exists():
-        data = unregister(destination.read_bytes(), item, style_for(destination), str(destination))
-        ops.append(("registration %s" % entry["id"], destination, data,
+    existing = current(destination)
+    if existing is not None:
+        data = unregister(existing, item, style_for(destination), str(destination))
+        ops.append(("registration %s %s" % (entry["id"], item["resource"]), destination, data,
                     "remove block" if data is not None else "remove file"))
     base = item["install_dir"] or destination.parent
-    for _, _, name, _ in manifest_entries(directory):
+    for _, _, name, _ in manifest_entries(item["manifest"]):
         if (base / name).exists():
             ops.append(("resource %s" % name, base / name, None, "remove file"))
     return ops
@@ -3329,9 +3396,22 @@ try:
         if action != "unchanged":
             ops.append(("import Claude", target, data, action))
 
+    if RESOURCE not in ("all",) + tuple(RESOURCES):
+        error(EXIT_USAGE, "unknown resource: %s" % RESOURCE,
+              "use all, %s" % " or ".join(RESOURCES))
     adapter_scope = "repo" if SCOPE == "project" else "user"
-    selected = [item for item in discovered if item["entry"]["id"] == TOOL]
-    if not selected and not any(entry["id"] == TOOL and entry["escopo"] == adapter_scope
+    tool_items = [item for item in discovered if item["entry"]["id"] == TOOL]
+    selected = [item for item in tool_items if RESOURCE in ("all", item["resource"])]
+    # Several registrations may share one target file: each one starts from what the
+    # previous one leaves (None = file removed), never from the bytes on disk.
+    pending = {}
+
+    def current(path):
+        if path in pending:
+            return pending[path]
+        return path.read_bytes() if path.exists() else None
+
+    if not tool_items and not any(entry["id"] == TOOL and entry["escopo"] == adapter_scope
                                 for entry in table):
         print("PENDING\tadapter %s has no local registration; artifact not created in this checkout" % TOOL)
     for item in selected:
@@ -3342,20 +3422,26 @@ try:
                   % (TOOL, entry["escopo"], SCOPE))
             continue
         if REMOVE:
-            ops.extend(removal_ops(item))
+            removal = removal_ops(item, current)
+            pending.update((op[1], op[2]) for op in removal if op[0].startswith("registration "))
+            ops.extend(removal)
             continue
         block = render_block(item)
-        existing = destination.read_bytes() if destination.exists() else b""
+        existing = current(destination) or b""
         style = style_for(destination)
         if style == "json":
-            data, action = merge_json(existing, block, str(destination))
+            data, action = merge_json(existing, block, str(destination), item["resource"])
         else:
             data, action = splice_text(existing, block, begin, end,
                                        str(destination), style)
+        pending[destination] = data
         # Copia antes do registro: o registro nunca aponta para arquivo ausente.
-        ops.extend(companion_ops(directory, destination, item["install_dir"]))
-        ops.append(("adapter %s (%s via %s)" % (TOOL, entry["modo"],
+        ops.extend(companion_ops(item))
+        ops.append(("adapter %s %s (%s via %s)" % (TOOL, item["resource"], entry["modo"],
                     directory.relative_to(ROOT).as_posix()), destination, data, action))
+    # A target written by two registrations is written once, with the last (complete) bytes,
+    # after every companion it points to.
+    ops = [op for i, op in enumerate(ops) if all(later[1] != op[1] for later in ops[i + 1:])]
 
     if REMOVE:
         # Regra e import sao do par (tool, escopo), nao do adapter: ficam.
@@ -3512,7 +3598,6 @@ main() {
   done
 
   [[ -n "$list_what" ]] && { do_list "$list_what"; exit 0; }
-  if $UNINSTALL_ARTIFACTS; then uninstall_artifacts_bin; exit 0; fi
   build_selection
 
   check_integrations
@@ -3625,11 +3710,19 @@ main() {
     exit 0
   fi
 
-  # --uninstall-lookup: only the lookup adapter's block and installed copy go.
-  if $UNINSTALL_LOOKUP; then
-    local _u
+  # --uninstall-lookup / --uninstall-artifacts: only that resource's registrations and
+  # installed copies go; the other resource's entries and the user's stay.
+  if $UNINSTALL_LOOKUP || $UNINSTALL_ARTIFACTS; then
+    local _u _res=lookup
+    if $UNINSTALL_ARTIFACTS; then
+      _res=artifacts
+      uninstall_artifacts_bin
+      # No adapter declares an artifacts registration: nothing else to remove (skip N uvx runs).
+      compgen -G "$REPO_ROOT/hooks/*/artifacts.registration.block" >/dev/null \
+        || compgen -G "$REPO_ROOT/integrations/*/artifacts.registration.block" >/dev/null || exit 0
+    fi
     for _u in "${SELECTED_TOOLS[@]}"; do
-      maestro_sync "$_u" "$SCOPE" "$($DRY_RUN && echo 3 || echo 2)" || exit 1
+      maestro_sync "$_u" "$SCOPE" "$($DRY_RUN && echo 3 || echo 2)" "$_res" || exit 1
     done
     exit 0
   fi
