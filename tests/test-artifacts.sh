@@ -659,25 +659,47 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     "D=$pa_x; rm -rf \$D" "D=$pa_x rm -rf \$D" "export D=$pa_x; rm -rf \"\$D\"" \
     "\\rm -rf $pa_x" "r\\m -rf $pa_x" "rm -rf \\$pa_x" "rm -rf \$'$pa_x'" \
     "rm --rec $pa_x" "rm --recu -f $pa_x" "rm -rf lnk/$P_L" 'rm -rf lnk/' "rm -rf {$pa_x,/x}" \
-    "find $pa_x -delete" "find $P_S -name $P_L -exec rm -rf {} +" "rm -rf \${P_UNSET:-$pa_x}"; do
+    "find $pa_x -delete" "find $P_S -name $P_L -exec rm -rf {} +" "rm -rf \${P_UNSET:-$pa_x}" \
+    "for d in $pa_x; do rm -rf \$d; done" \
+    "f() { rm -rf $pa_x; }; f" "function f { rm -rf $pa_x; }; f" "cleanup() { rm -rf \"$pa_x\"; }; trap cleanup EXIT" \
+    'echo $((1<<2))'$'\n'"rm -rf $pa_x" '(( n = 1 << 3 ))'$'\n'"rm -rf $pa_x" 'x=$((1<<2))'$'\n'"rm -rf $pa_x" \
+    'let "n = 1 << 2"; let n=1<<2'$'\n'"rm -rf $pa_x" \
+    "for d in build $pa_x; do rm -rf \"\$d\"; done" "for d in {build,$P_S}/$P_L; do rm -rf \$d; done"; do
     decide pb "$p_case"
-    assert "policy denies: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *"reaches"* ]] && echo 1 || echo 0)"
+    assert "policy denies: ${p_case//$'\n'/\\n}" "$([[ "$(denied)" == 1 && "$P_OUT" == *"reaches"* ]] && echo 1 || echo 0)"
   done
   for p_case in 'while \pgrep -f x; do sleep 1; done' 'while pgrep --f x; do sleep 1; done' \
-    'while read p; do kill $p; done < <(pgrep -f srv)'; do
+    'while read p; do kill $p; done < <(pgrep -f srv)' 'f() { while pgrep -f x; do :; done; }; f' \
+    'echo $((1<<2))'$'\n''while pgrep -f x; do :; done'; do
     decide pb "$p_case"
     assert "policy denies: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'procs --id'* ]] && echo 1 || echo 0)"
   done
   for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
-    'cd -; rm -rf x' "for d in $pa_x; do rm -rf \$d; done" 'while read d; do rm -rf "$d"; done < list'; do
+    'cd -; rm -rf x' 'while read d; do rm -rf "$d"; done < list' 'for d in $(ls); do rm -rf "$d"; done' \
+    'tmp=$(mktemp -d); rm -rf "$tmp"/..' 'tmp=$(ls -d x); rm -rf "$tmp"' 'tmp=$(mktemp -d | tee l); rm -rf "$tmp"' \
+    'for d in "$@"; do rm -rf "$d"; done'; do
     decide pb "$p_case"
     assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
   done
   for p_case in "git commit -m 'rm -rf /'" 'echo rm -r /' 'pgrep -f while' 'while :; do sleep 1; done; pgrep -f x' \
-    "cat > f <<'EOF'"$'\n'"rm -rf $pa_x"$'\n''while pgrep -f x; do :; done'$'\n''EOF' "cd $P_S/../.. && rm -rf build"; do
+    "cat > f <<'EOF'"$'\n'"rm -rf $pa_x"$'\n''while pgrep -f x; do :; done'$'\n''EOF' "cd $P_S/../.. && rm -rf build" \
+    'tmp=$(mktemp -d); rm -rf "$tmp"' 'tmp="$(mktemp -d -t x.XXXX)" && cd "$tmp" && rm -rf build' \
+    'export W=`mktemp -d`; trap '"'"'rm -rf "$W"'"'"' EXIT; rm -rf "$W"/out' \
+    'for d in build dist; do rm -rf "$d"; done' 'for d in {build,dist}/cache node_modules; do rm -rf ./$d; done'; do
     decide pb "$p_case"
     assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
   done
+  # A Node adapter spawns the core with stdio pipes, which are socketpairs: open(/dev/stdin)
+  # fails there with ENXIO, so a read that reopens stdin made every Node hook fail open.
+  if command -v node > /dev/null 2>&1; then
+    P_OUT="$(NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 node -e '
+      const r = require("child_process").spawnSync(process.argv[1], ["policy", "--id", "pb", "--cwd", process.argv[2]],
+        { input: "rm -rf " + process.argv[3], stdio: ["pipe", "pipe", "pipe"] });
+      process.stdout.write(r.stdout); process.exitCode = r.status;' "$A" "$PR/n" "$pa_x" 2>&1)"; P_RC=$?
+    assert 'policy denies a cross-session rm read from a Node spawn (socketpair stdin)' "$([[ "$(denied)" == 1 && "$P_OUT" == *"reaches"* ]] && echo 1 || echo 0)"
+  else
+    printf '  skip Node socketpair stdin case (needs node)\n'
+  fi
   # Passo 7: the decision path stays under 50 ms p95 (N >= 50), also for a 300-line heredoc
   # (M3: the cost is linear); 2 000 lines stay far inside the hooks' 10 s timeout.
   if [[ -n "${EPOCHREALTIME:-}" ]]; then
@@ -702,6 +724,24 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     p_lat 4 "$(p_doc 2000)" "$p_echo"
     printf '  info policy max = %s ms over 4 runs of a 2000-line heredoc and 2000 command lines\n' "$P95"
     assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
+    # M-n3: 1 000 active entries of dead sessions (a reap that lags) cost one registry read, not
+    # one /proc probe each — a probe per entry passed the adapter's 3 s at ~230 entries.
+    p_reg="$PR/root/registry.tsv"; cp "$p_reg" "$p_reg.keep"
+    awk -v d="$PR/dead" -v h="$p_dead" 'BEGIN { for (i = 0; i < 1000; i++)
+      printf "d%d\tscratch\tt\tt\t%s/d%d\t1\t9999999999\t0\tactive\t0\td%d\t\t%s\t\n", i, d, i, i, h }' >> "$p_reg"
+    P_OUT="$(printf 'rm -rf %s' "$PR/dead" | "$TIMEOUT_BIN" 3 env NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" policy --id pb --cwd "$PR/n")"; P_RC=$?
+    if [[ "$(allowed)" == 1 ]]; then
+      p_lat 60 "rm -rf $PR/dead" "rm -rf $PR/dead/d999" 'rm -rf $1' "rm -rf ${pa_x%/*}/*"
+      printf '  info policy p95 = %s ms over 60 runs with 1000 dead entries\n' "$P95"
+      # No live owner, so each decision also pays one grep over every /proc/*/environ: a cost of the
+      # host's process count, not of the registry (~18 ms at 550 processes), hence 100 ms here.
+      assert "policy p95 < 100 ms with 1000 dead registry entries (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" =~ ^[0-9]+$ && "$P95" -lt 100 ]] && echo 1 || echo 0)"
+      decide pb 'rm -rf $1'
+      assert 'policy still denies an unresolvable target behind 1000 dead entries' "$(denied)"
+    else
+      fail "policy allows rm -rf of 1000 dead entries within 3 s (rc=$P_RC)"
+    fi
+    mv "$p_reg.keep" "$p_reg"
   else
     printf '  skip policy latency case (needs bash 5 EPOCHREALTIME)\n'
   fi
