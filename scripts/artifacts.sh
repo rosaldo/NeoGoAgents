@@ -373,6 +373,9 @@ _cmd_begin() {
     if [[ -n "$row" ]]; then
       id="$(_row_field "$row" 1)"
       # A restarted harness reuses its session id: record the new PID, not the dead one.
+      # Only the session itself (or the untagged owner) may: a foreign harness PID would make
+      # reap treat the live session as dead, stop its processes and delete its scratch.
+      [[ -z "$hpid" ]] || _check_owner "$row"
       if [[ -n "$hpid" && ( "$hpid" != "$(_row_field "$row" 13)" || "$hstart" != "$(_row_field "$row" 14)" ) ]]; then
         row="$(_row_set_field "$row" 13 "$hpid")"
         _reg_write_row "$id" "$(_row_set_field "$row" 14 "$hstart")"
@@ -533,9 +536,11 @@ _ancestors() {
 
 # _stop_tagged ID "HARNESS_PIDS" — TERM every process tagged ID[/...], wait NEOGO_KILL_GRACE
 # seconds, then KILL the survivors. Never PID 1, the caller or its ancestors, a recorded
-# harness, or another user's process; every decision goes to the log.
+# harness, or another user's process; every decision goes to the log. With RECHECK (a function
+# name; the caller holds the lock) the lock is released during the grace and taken again before
+# the KILL, which happens only while "RECHECK ID" still holds (the session was not resumed).
 _stop_tagged() {
-  local id="$1" keep="$2" grace="${NEOGO_KILL_GRACE:-5}" anc pid targets='' marks='' left i
+  local id="$1" keep="$2" recheck="${3:-}" gone=0 grace="${NEOGO_KILL_GRACE:-5}" anc pid targets='' marks='' left i
   [[ "$grace" =~ ^[0-9]+$ ]] || grace=5
   # shortcut: Linux /proc only (macOS is out of scope); warn, never fail the end.
   [[ -r "$_PROC/self/environ" ]] || { _warn "cannot stop processes tagged '$id': needs /proc"; return 0; }
@@ -555,15 +560,22 @@ _stop_tagged() {
   for pid in $targets; do
     kill -TERM "$pid" 2>/dev/null && _log_event "kill pid=$pid tag=$id sig=TERM"
   done
+  [[ -z "$recheck" ]] || { _lock_release; _LOCK_DROPPED=1; }
   # The grace is wall-clock (each `sleep 0.1` costs more than 0.1 s under load); the count bounds it without EPOCHREALTIME.
   local end=''; [[ -z "${EPOCHREALTIME:-}" ]] || end=$(( ${EPOCHREALTIME/[.,]/} + grace * 1000000 ))
   for (( i = 0; i < grace * 10; i++ )); do
     left=''
     for pid in $targets; do _alive "$pid" && left="$left $pid"; done
-    [[ -n "$left" ]] || return 0
+    [[ -n "$left" ]] || { gone=1; break; }
     [[ -z "$end" ]] || (( ${EPOCHREALTIME/[.,]/} < end )) || break
     sleep 0.1
   done
+  if [[ -n "$recheck" ]]; then
+    _lock_acquire
+    (( gone )) && return 0
+    "$recheck" "$id" || { _log_event "kill-skip tag=$id reason=resumed pids=${targets# }"; return 0; }
+  fi
+  (( gone )) && return 0
   for pid in $targets; do
     _alive "$pid" || continue
     # Same tag and start time as at selection, else the PID was reused: never KILL a stranger.
@@ -599,9 +611,77 @@ _owner_alive() {
   _harness_of "$1"
   if _harness_alive; then _WHY="harness=$_HP"; return 0; fi
   [[ -r "$_PROC/self/environ" ]] || return 1
-  _tagged_pids "$(_row_tag "$1")"
-  [[ -n "$_PIDS" ]] || return 1
-  _WHY="tagged=${_PIDS# }"
+  [[ -n "$_RUNNING" ]] || _scan_running
+  [[ "$_RUNNING" == *" $(_row_tag "$1") "* ]] || return 1
+  _WHY="tagged=$(_row_tag "$1")"
+}
+
+# _scan_running — sets _RUNNING to " tag … " for every running tagged process, each
+# session[/agent] tag also as its session: ONE grep over /proc/*/environ per reap, not one per
+# entry. Its output is read only after the grep exited, so the grep's own environ (it inherits
+# the caller's tag) names a PID that no longer exists and is dropped; $$ is skipped too. -z makes
+# each NUL-separated variable a record, so ^ matches only a real NEOGO_ART_ID (not OLD_NEOGO_ART_ID).
+# The scan can be seconds old by the time an entry is checked: reap re-checks a tag with
+# _tagged_pids right before removing an active entry.
+_RUNNING=''
+_LOCK_DROPPED=0
+_scan_running() {
+  local out line pid tag
+  _RUNNING=' '
+  out="$(grep -aHoz '^NEOGO_ART_ID=[A-Za-z0-9._/-]*' "$_PROC"/[0-9]*/environ | tr '\0' '\n')" || true
+  while IFS= read -r line; do
+    pid="${line#"$_PROC"/}"; pid="${pid%%/*}"; tag="${line#*:NEOGO_ART_ID=}"
+    [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" && -e "$_PROC/$pid" ]] || continue
+    [[ "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]] || continue
+    _RUNNING="$_RUNNING$tag ${tag%%/*} "
+  done <<< "$out"
+}
+
+# _dead_sessions [S] — one awk pass over the registry: prints "session<TAB>reason" for each
+# session with an ACTIVE entry and no live recorded harness on ANY of its entries (PID running,
+# not a zombie, same start time). reason: dead (a harness was recorded, none runs), no-harness,
+# bad-harness (0 or garbage). A session with any live harness is never printed.
+_dead_sessions() {
+  _AW_S="${1:-}" _AW_P="$_PROC" LC_ALL=C awk -F '\t' '
+    function alive(p, t,   k, f, l, a, ok) {
+      k = p SUBSEP t; if (k in up) return up[k]
+      f = P "/" p "/stat"; ok = (getline l < f) > 0; close(f)
+      if (ok) { sub(/.*\) /, "", l); split(l, a, " ") }   # comm may hold spaces and ")"
+      return up[k] = ok && a[1] != "Z" && (t == "" || a[20] == t)
+    }
+    BEGIN { only = ENVIRON["_AW_S"]; P = ENVIRON["_AW_P"] }
+    $0 ~ /^#/ || $11 == "" || (only != "" && $11 != only) { next }
+    $9 == "active" { act[$11] = 1 }
+    $13 ~ /^[1-9][0-9]*$/ { rec[$11] = 1; if (alive($13, $14)) live[$11] = 1; next }
+    $13 != "" { bad[$11] = 1 }
+    END { for (s in act) if (!(s in live)) print s "\t" ((s in rec) ? "dead" : (s in bad) ? "bad-harness" : "no-harness") }' "$_REG"
+}
+
+# _session_dead S — S still has an active entry and no live harness (re-read from the registry).
+_session_dead() { [[ "$(_dead_sessions "$1")" == "$1"$'\t'dead ]]; }
+
+# _stop_orphans [S] — caller holds the lock. A session whose harness died (kill -9) leaves
+# its tagged children running, reparented to init; they would hold its entries "alive" forever.
+# Stop them with the scope-end rules (_stop_tagged: never PID 1, the caller, its ancestors or a
+# recorded harness; KILL only when tag and start time still match), deciding per SESSION from
+# the registry read under the lock, and again before the KILL (a session resumed during the
+# grace keeps its processes). Untagged rows and sessions with any live harness are never touched.
+_stop_orphans() {
+  local s why dead harness='' stopped=0
+  [[ -r "$_PROC/self/environ" && -s "$_REG" ]] || return 0
+  dead="$(_dead_sessions "${1:-}")"
+  [[ -n "$dead" ]] || return 0
+  _scan_running
+  while IFS=$'\t' read -r s why; do
+    [[ -n "$s" && "$_RUNNING" == *" $s "* ]] || continue
+    if [[ "$why" != dead ]]; then _log_event "orphan-skip tag=$s reason=$why"; continue; fi
+    [[ -n "$harness" ]] || harness="$(awk -F '\t' '$0 !~ /^#/ && $13 ~ /^[0-9]+$/ { print $13 }' "$_REG" | tr '\n' ' ')"
+    # Re-read under the lock: an earlier session's grace released it, and S may have resumed since.
+    if (( stopped )) && ! _session_dead "$s"; then _log_event "orphan-skip tag=$s reason=resumed"; continue; fi
+    _stop_tagged "$s" "$harness" _session_dead
+    stopped=1
+  done <<< "$dead"
+  (( stopped == 0 )) || _RUNNING=''   # rescan: the stopped processes are gone
 }
 
 _cmd_protect() {
@@ -740,6 +820,22 @@ _reap_git_guard() {
   return 1
 }
 
+# _reap_validate ONLY_ID — every row in scope is well formed with a safe path, else fail closed
+# before any deletion. Caller holds the lock.
+_reap_validate() {
+  local only_id="$1" row id path
+  while IFS= read -r row; do
+    [[ -n "$row" ]] || continue
+    id="$(_row_field "$row" 1)"
+    [[ -z "$only_id" || "$id" == "$only_id" ]] || continue
+    [[ "$(_row_field "$row" 6)" =~ ^[0-9]+$ && "$(_row_field "$row" 7)" =~ ^[0-9]+$ ]] \
+      || _fail_closed "corrupt registry row for '$id' in $_REG (fail closed: nothing reaped; fix or remove that line)"
+    path="$(_row_field "$row" 5)"
+    _path_safe "$path" \
+      || _fail_closed "invalid registry path for '$id': '$path' (fail closed: nothing reaped; fix or remove that line in $_REG)"
+  done < <(_rows)
+}
+
 _cmd_reap() {
   local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason kind
   _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
@@ -752,18 +848,18 @@ _cmd_reap() {
   done
   [[ "$older" =~ ^[0-9]+$ ]] || _die "invalid --older-than '$older'"
   _init_tree; _lock_acquire; trap _lock_release EXIT
+  _reap_validate "$only_id"
+  _RUNNING=''
+  if [[ -z "$only_id" ]]; then
+    _stop_orphans
+  else
+    row="$(_row "$only_id")"
+    if [[ -n "$row" && -n "$(_row_field "$row" 11)" ]]; then _check_owner "$row"; _stop_orphans "$(_row_field "$row" 11)"; fi
+  fi
+  # The orphan stop may have released the lock during its grace: rows written meanwhile were
+  # never validated, and no removal may rest on state read before that.
+  (( _LOCK_DROPPED == 0 )) || _reap_validate "$only_id"
   now="$(date +%s)"
-  # Validate every row in scope first: a bad row aborts the reap before any deletion.
-  while IFS= read -r row; do
-    [[ -n "$row" ]] || continue
-    id="$(_row_field "$row" 1)"
-    [[ -z "$only_id" || "$id" == "$only_id" ]] || continue
-    [[ "$(_row_field "$row" 6)" =~ ^[0-9]+$ && "$(_row_field "$row" 7)" =~ ^[0-9]+$ ]] \
-      || _fail_closed "corrupt registry row for '$id' in $_REG (fail closed: nothing reaped; fix or remove that line)"
-    path="$(_row_field "$row" 5)"
-    _path_safe "$path" \
-      || _fail_closed "invalid registry path for '$id': '$path' (fail closed: nothing reaped; fix or remove that line in $_REG)"
-  done < <(_rows)
   while IFS= read -r row; do
     [[ -n "$row" ]] || continue
     id="$(_row_field "$row" 1)"
@@ -800,6 +896,10 @@ _cmd_reap() {
       (( json )) || _warn "kept $kind $id at $path: $reason — $_KEEP_HINT"
       kept="$kept$id"$'\t'"$path"$'\t'"$reason"$'\n'
       continue
+    fi
+    if [[ "$status" != ended && -n "$(_row_tag "$row")" && -r "$_PROC/self/environ" ]]; then
+      _tagged_pids "$(_row_tag "$row")"   # fresh: a tagged process may have started after the scan
+      if [[ -n "$_PIDS" ]]; then _log_event "reap-skip-live id=$id tagged=${_PIDS# }"; continue; fi
     fi
     rm -rf -- "$path" || _die "cannot remove $path"
     _reg_drop "$id"

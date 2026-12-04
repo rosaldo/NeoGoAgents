@@ -368,6 +368,7 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   spawn "${ks}n/x"; k_live=$SPAWNED; sleep 0.2
   "$A" reap > /dev/null 2>&1
   assert 'reap keeps an expired entry while a tagged process lives' "$([[ -d "$ln_path" ]] && logged 'reap-skip-live' && echo 1 || echo 0)"
+  assert 'reap logs why it stops nothing for a session without a harness' "$(logged "orphan-skip tag=${ks}n reason=no-harness" && echo 1 || echo 0)"
   kill "$k_live" 2>/dev/null; for (( i = 0; i < 30; i++ )); do alive "$k_live" || break; sleep 0.1; done
   "$A" reap > /dev/null 2>&1
   assert 'reap removes it once the tagged process is gone' "$([[ ! -e "$ln_path" ]] && echo 1 || echo 0)"
@@ -376,6 +377,116 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   dh_line="$("$A" session-begin --session "${ks}d" --harness-pid "$dead" 2>&1)"; dh_path="${dh_line#*$'\t'}"
   "$A" reap > /dev/null 2>&1
   assert 'reap removes an entry whose harness_pid died' "$([[ -n "$dh_path" && ! -e "$dh_path" ]] && echo 1 || echo 0)"
+  # T15: harness kill -9'd, its tagged child orphaned and still running: reap stops it and frees the row.
+  "$TIMEOUT_BIN" 60 sleep 300 & k_hk=$!; disown "$k_hk"; PROC_PIDS+=("$k_hk")
+  hk_line="$("$A" session-begin --session "${ks}k" --harness-pid "$k_hk" 2>&1)"; hk_path="${hk_line#*$'\t'}"
+  spawn "${ks}k"; k_orph=$SPAWNED; sleep 0.2
+  kill -KILL "$k_hk"; for (( i = 0; i < 30; i++ )); do alive "$k_hk" || break; sleep 0.1; done
+  NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap stops a tagged orphan of a dead harness and frees its row' "$(! alive "$k_orph" && [[ -n "$hk_path" && ! -e "$hk_path" ]] && logged "kill pid=$k_orph tag=${ks}k sig=TERM" && echo 1 || echo 0)"
+  # Live harness: its tagged child and its row are untouched by reap.
+  "$TIMEOUT_BIN" 60 sleep 300 & k_hl=$!; PROC_PIDS+=("$k_hl")
+  hl_line="$("$A" session-begin --session "${ks}l" --harness-pid "$k_hl" 2>&1)"; hl_path="${hl_line#*$'\t'}"
+  spawn "${ks}l"; k_lch=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap leaves a live harness, its tagged child and its row alone' "$(alive "$k_hl" && alive "$k_lch" && [[ -d "$hl_path" ]] && ! logged "tag=${ks}l sig=" && echo 1 || echo 0)"
+  # Harness PID reused (recorded start time differs): the stranger now at that PID is never signalled.
+  NEOGO_ART_ID="${ks}u" "$TIMEOUT_BIN" 60 env -u NEOGO_ART_ID sleep 300 & k_hu=$!; PROC_PIDS+=("$k_hu"); sleep 0.2
+  "$A" session-begin --session "${ks}u" --harness-pid "$k_hu" > /dev/null 2>&1
+  awk -F '\t' -v OFS='\t' -v s="${ks}u" '$0 !~ /^#/ && $11 == s { $14 = $14 + 1 } { print }' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" \
+    && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"
+  NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap never signals a stranger that reused the harness PID' "$(alive "$k_hu" && logged "kill-skip pid=$k_hu tag=${ks}u reason=harness" && ! logged "kill pid=$k_hu " && echo 1 || echo 0)"
+  # Orphan PID reused between TERM and KILL during reap (fake /proc, dead harness): no KILL.
+  fk="$(tmp_dir)"; mkdir -p "$fk/self"; printf 'NEOGO_ART_ID=%sq\0' "$ks" > "$fk/self/environ"
+  "$TIMEOUT_BIN" -s KILL 60 sh -c 'trap "" TERM; while :; do sleep 0.2; done' & r_pid=$!; disown "$r_pid"; PROC_PIDS+=("$r_pid")
+  mkdir -p "$fk/$r_pid"; printf 'NEOGO_ART_ID=%sq\0' "$ks" > "$fk/$r_pid/environ"
+  sleep 0.2; cat "/proc/$r_pid/stat" > "$fk/$r_pid/stat"
+  NEOGO_PROC_DIR="$fk" "$A" session-begin --session "${ks}q" --harness-pid "$dead" > /dev/null 2>&1
+  ( sleep 0.5; awk '{ $22 = $22 + 1; print }' "/proc/$r_pid/stat" > "$fk/$r_pid/stat" ) &
+  NEOGO_PROC_DIR="$fk" NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap skips the KILL of an orphan whose start time changed after TERM (reused PID)' "$(alive "$r_pid" && logged "kill pid=$r_pid tag=${ks}q sig=TERM" && logged "kill-skip pid=$r_pid tag=${ks}q reason=reused" && ! logged "kill pid=$r_pid tag=${ks}q sig=KILL" && echo 1 || echo 0)"
+  kill -KILL "$r_pid" 2>/dev/null; rm -rf -- "$fk"
+  # T15 QA ALTA-1: an ENDED entry of a resumed session (old harness dead) must not stop the live session's children.
+  "$TIMEOUT_BIN" 60 sleep 300 & k_r1=$!; disown "$k_r1"; PROC_PIDS+=("$k_r1")
+  "$A" session-begin --session "${ks}R" --harness-pid "$k_r1" > /dev/null 2>&1
+  "$A" session-end --session "${ks}R" > /dev/null 2>&1
+  kill -KILL "$k_r1"; for (( i = 0; i < 30; i++ )); do alive "$k_r1" || break; sleep 0.1; done
+  "$TIMEOUT_BIN" 60 sleep 300 & k_r2=$!; PROC_PIDS+=("$k_r2")
+  "$A" session-begin --session "${ks}R" --harness-pid "$k_r2" > /dev/null 2>&1
+  spawn "${ks}R"; k_rch=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=1 with_timeout 15 "$A" reap --older-than 3600 > /dev/null 2>&1
+  assert 'reap never stops a resumed session child because of its old ended entry' "$(alive "$k_rch" && alive "$k_r2" && ! logged "tag=${ks}R sig=" && echo 1 || echo 0)"
+  # T15 QA MEDIA-2: another session may not rewrite this session's harness (reap would then kill it and delete its scratch).
+  "$TIMEOUT_BIN" 60 sleep 300 & k_v1=$!; PROC_PIDS+=("$k_v1")
+  v_line="$("$A" session-begin --session "${ks}V" --harness-pid "$k_v1" 2>&1)"; v_path="${v_line#*$'\t'}"
+  spawn "${ks}V"; k_vch=$SPAWNED; sleep 0.2
+  out="$(NEOGO_ART_ID="${ks}X" "$A" session-begin --session "${ks}V" --harness-pid "$dead" 2>&1)"; rc=$?
+  NEOGO_KILL_GRACE=1 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'session-begin from another session cannot rewrite the harness; reap keeps the live session' "$([[ $rc -ne 0 && "$out" == *'belongs to'* ]] && alive "$k_vch" && [[ -d "$v_path" ]] \
+    && "$A" status | awk -F '\t' -v s="${ks}V" -v p="$k_v1" '$11 == s && $13 == p { f = 1 } END { exit !f }' && echo 1 || echo 0)"
+  # T15 QA MEDIA-1: a session resumed while reap waits out another session's grace keeps its processes;
+  # one resumed during its own grace gets no KILL.
+  stub() { NEOGO_ART_ID="$1" "$TIMEOUT_BIN" -s KILL 60 sh -c 'trap "" TERM; while :; do sleep 0.2; done' & SPAWNED=$!; disown "$SPAWNED"; PROC_PIDS+=("$SPAWNED"); }
+  "$A" session-begin --session "${ks}A" --harness-pid "$dead" > /dev/null 2>&1
+  "$A" session-begin --session "${ks}B" --harness-pid "$dead" > /dev/null 2>&1
+  stub "${ks}A"; k_ao=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=3 with_timeout 20 "$A" reap > /dev/null 2>&1 & r_bg=$!
+  for (( i = 0; i < 50; i++ )); do logged "kill pid=$k_ao tag=${ks}A sig=TERM" && break; sleep 0.1; done
+  "$TIMEOUT_BIN" 60 sleep 300 & k_b2=$!; PROC_PIDS+=("$k_b2")
+  "$A" session-begin --session "${ks}B" --harness-pid "$k_b2" > /dev/null 2>&1
+  spawn "${ks}B"; k_bch=$SPAWNED
+  wait "$r_bg"
+  assert 'a session resumed during another session grace keeps its processes' "$(alive "$k_bch" && ! logged "tag=${ks}B sig=" && ! alive "$k_ao" && echo 1 || echo 0)"
+  "$A" session-begin --session "${ks}C" --harness-pid "$dead" > /dev/null 2>&1
+  stub "${ks}C"; k_co=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=3 with_timeout 20 "$A" reap > /dev/null 2>&1 & r_bg=$!
+  for (( i = 0; i < 50; i++ )); do logged "kill pid=$k_co tag=${ks}C sig=TERM" && break; sleep 0.1; done
+  "$TIMEOUT_BIN" 60 sleep 300 & k_c2=$!; PROC_PIDS+=("$k_c2")
+  "$A" session-begin --session "${ks}C" --harness-pid "$k_c2" > /dev/null 2>&1
+  wait "$r_bg"
+  assert 'a session resumed during its own grace gets no KILL (logged as resumed)' "$(alive "$k_co" && logged "kill-skip tag=${ks}C reason=resumed" && ! logged "kill pid=$k_co tag=${ks}C sig=KILL" && echo 1 || echo 0)"
+  # T15 QA BAIXA-1: a harness of 0 never stops anything, and says why.
+  "$A" session-begin --session "${ks}Z" --harness-pid 0 > /dev/null 2>&1
+  spawn "${ks}Z"; k_zch=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=1 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap logs orphan-skip for a bad harness and stops nothing' "$(alive "$k_zch" && logged "orphan-skip tag=${ks}Z reason=bad-harness" && echo 1 || echo 0)"
+  # T15 QA MEDIA-3: one /proc environ scan per reap, not one per entry (a PATH shim counts the greps).
+  sh_dir="$(tmp_dir)"; real_grep="$(command -v grep)"
+  printf '#!/bin/sh\nfor a; do case "$a" in */environ) echo x >> "%s/count"; break ;; esac; done\nexec "%s" "$@"\n' "$sh_dir" "$real_grep" > "$sh_dir/grep"; chmod +x "$sh_dir/grep"
+  for (( n = 0; n < 15; n++ )); do
+    p_line="$("$A" session-begin --session "${ks}P$n" --harness-pid "$dead" 2>&1)"; "$A" protect "${p_line%%$'\t'*}" --ttl 3600 > /dev/null 2>&1
+  done
+  PATH="$sh_dir:$PATH" NEOGO_KILL_GRACE=1 with_timeout 60 "$A" reap > /dev/null 2>&1
+  n_scan="$(wc -l < "$sh_dir/count" 2>/dev/null || echo 0)"
+  assert "reap scans /proc environs once for 15 dead protected sessions (scans: ${n_scan// /})" "$([[ "${n_scan// /}" -le 1 ]] && echo 1 || echo 0)"
+  rm -rf -- "$sh_dir"
+  # T15 Re-QA MEDIA-4: a row written while the orphan stop released the lock is validated before any removal.
+  victim="$(mktemp -d "$(dirname "$ROOT_PATH")/victim.XXXXXX")"; echo keep > "$victim/data"   # outside the artifact root
+  "$A" session-begin --session "${ks}M" --harness-pid "$dead" > /dev/null 2>&1
+  stub "${ks}M"; k_mo=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=3 with_timeout 20 "$A" reap > /dev/null 2>&1 & r_bg=$!
+  for (( i = 0; i < 50; i++ )); do logged "kill pid=$k_mo tag=${ks}M sig=TERM" && break; sleep 0.1; done
+  printf 'bad%s\tscratch\to\tp\t%s\t1\t1\t0\tended\t0\t\t\t\t\n' "$$" "$victim" >> "$ROOT_PATH/registry.tsv"
+  wait "$r_bg"; rc=$?
+  assert 'reap revalidates rows written during the orphan grace: fail closed, outside dir kept' "$([[ $rc -eq 3 && -f "$victim/data" ]] && ! logged "reap id=bad$$ " && echo 1 || echo 0)"
+  awk -F '\t' -v b="bad$$" '$1 != b' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"
+  rm -rf -- "$victim"
+  # T15 Re-QA BAIXA-2a: OLD_NEOGO_ART_ID=<tag> in another variable does not keep an entry alive.
+  o_line="$(NEOGO_ARTIFACT_TTL=0 "$A" agent-begin --session "${ks}O" --agent y 2>&1)"; o_path="${o_line#*$'\t'}"
+  OLD_NEOGO_ART_ID="${ks}O/y" "$TIMEOUT_BIN" 60 sleep 300 & PROC_PIDS+=("$!"); sleep 0.2
+  "$A" reap > /dev/null 2>&1
+  assert 'reap ignores NEOGO_ART_ID text inside another variable' "$([[ -n "$o_path" && ! -e "$o_path" ]] && echo 1 || echo 0)"
+  # T15 Re-QA BAIXA-2b: a tagged process started after the per-reap scan still keeps its entry
+  # (a grep shim starts it right after the first environ scan).
+  sh_dir="$(tmp_dir)"
+  printf '#!/bin/sh\n"%s" "$@"; rc=$?\ncase "$*" in *-aHoz*) [ -e "%s/done" ] || { : > "%s/done"; NEOGO_ART_ID="%s" "%s" 60 sleep 300 > /dev/null 2>&1 & echo $! > "%s/pid"; sleep 0.2; } ;; esac\nexit $rc\n' \
+    "$real_grep" "$sh_dir" "$sh_dir" "${ks}L/w" "$TIMEOUT_BIN" "$sh_dir" > "$sh_dir/grep"; chmod +x "$sh_dir/grep"
+  l_line="$(NEOGO_ARTIFACT_TTL=0 "$A" agent-begin --session "${ks}L" --agent w 2>&1)"; l_path="${l_line#*$'\t'}"
+  PATH="$sh_dir:$PATH" NEOGO_KILL_GRACE=1 with_timeout 30 "$A" reap > /dev/null 2>&1
+  [[ -s "$sh_dir/pid" ]] && PROC_PIDS+=("$(cat "$sh_dir/pid")")
+  assert 'reap re-checks tags right before removing (a process started after the scan keeps the entry)' "$([[ -s "$sh_dir/pid" && -d "$l_path" ]] && echo 1 || echo 0)"
+  rm -rf -- "$sh_dir"
   kill_procs
   NEOGO_ART_ID="$ks" "$A" session-end --session "$ks" > /dev/null 2>&1 || true
   "$A" reap --older-than 0 > /dev/null 2>&1 || true
