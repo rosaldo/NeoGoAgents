@@ -219,6 +219,12 @@ assert 'agent-begin is idempotent for a live agent' "$([[ $a_rc -eq 0 && "$again
 assert 'agent-end ends only that agent' "$("$A" status | awk -F '\t' '$11 == "s1" && (($12 == "agA" && $9 == "ended") || ($12 != "agA" && $9 == "active")) { n++ } END { print (n == 3) }')"
 "$A" session-end --session s1 > /dev/null 2>&1
 assert 'session-end ends every entry of the session' "$("$A" status | awk -F '\t' '$11 == "s1" && $9 != "ended" { bad = 1 } $11 == "s1" { n++ } END { print (n == 3 && !bad) }')"
+# M-d1: releasing the registry lock must not mute stderr — the kill phase after it still warns.
+with_timeout 5 "$A" session-begin --session s1p --harness-pid $$ > /dev/null 2>&1
+np_dir="$(tmp_dir)"
+np_err="$(NEOGO_PROC_DIR="$np_dir" "$A" session-end --session s1p 2>&1 > /dev/null)"
+rmdir "$np_dir"
+assert 'session-end without /proc still warns on stderr after the lock is released (needs /proc)' "$([[ "$np_err" == *'needs /proc'* ]] && echo 1 || echo 0)"
 "$A" reap --older-than 0 > /dev/null 2>&1
 assert 'reap reclaims ended session/agent scratch' "$([[ $s_rc -eq 0 && ! -e "$S_TMP" && ! -e "$A_TMP" && ! -e "$B_TMP" ]] && echo 1 || echo 0)"
 out="$("$A" agent-begin --session '../x' --agent a 2>&1)"; rc=$?
@@ -597,7 +603,7 @@ fi
 # (exit 0, no output) or denies (exit 5, one "denied:" line), never prints a changed command.
 if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   PR="$(tmp_dir)"; mkdir -p "$PR/root" "$PR/n"
-  pol() { NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" "$@"; }
+  pol() { NEOGO_ARTIFACT_ROOT="${P_ROOT:-$PR/root}" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" "$@"; }
   # decide <id> <command> — sets P_RC and P_OUT.
   decide() { P_OUT="$(printf '%s' "$2" | pol policy --id "$1" --cwd "$PR/n")"; P_RC=$?; }
   denied() { [[ "$P_RC" == 5 && "$P_OUT" == 'denied: '* && "$P_OUT" != *$'\n'* ]] && echo 1 || echo 0; }
@@ -679,7 +685,7 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
     'cd -; rm -rf x' 'while read d; do rm -rf "$d"; done < list' 'for d in $(ls); do rm -rf "$d"; done' \
     'tmp=$(mktemp -d); rm -rf "$tmp"/..' 'tmp=$(ls -d x); rm -rf "$tmp"' 'tmp=$(mktemp -d | tee l); rm -rf "$tmp"' \
-    'for d in "$@"; do rm -rf "$d"; done'; do
+    'for d in "$@"; do rm -rf "$d"; done' "IFS=:; D=\"a:$pa_x\"; rm -rf \$D"; do
     decide pb "$p_case"
     assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
   done
@@ -716,11 +722,13 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   if [[ -n "${EPOCHREALTIME:-}" ]]; then
     # p_lat <runs> <cmd>… — pairs each subject run with a baseline run; sets P50/P95/B50 (ms, one
     # decimal), P_RATIO (P50/B50, two decimals) and P_BAD (1 when a run was neither allow nor deny).
+    # The baseline is `rm -rf build`; with P_BASE_ROOT set it is the same subject over that root.
     p_one() { local t0 t1; t0="${EPOCHREALTIME/[.,]/}"; printf '%s' "$1" | pol policy --id pb --cwd "$PR/n" > /dev/null || [[ $? == 5 ]] || P_BAD=1; t1="${EPOCHREALTIME/[.,]/}"; P_US=$(( t1 - t0 )); }
     p_lat() {
       local runs="$1" i; shift; local -a us=() bs=(); P_BAD=0
       for (( i = -3; i < runs; i++ )); do
-        p_one 'rm -rf build'; (( i < 0 )) || bs+=("$P_US")
+        if [[ -n "${P_BASE_ROOT:-}" ]]; then P_ROOT="$P_BASE_ROOT" p_one "${@:(i + 3) % $# + 1:1}"; else p_one 'rm -rf build'; fi
+        (( i < 0 )) || bs+=("$P_US")
         p_one "${@:(i + 3) % $# + 1:1}"; (( i < 0 )) || us+=("$P_US")
       done
       read -r P50 P95 B50 P_RATIO < <({ printf 's %s\n' "${us[@]}"; printf 'b %s\n' "${bs[@]}"; } | sort -k1,1 -k2,2n | LC_ALL=C awk '
@@ -745,21 +753,23 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
     # M-n3 + B-c2: 1 000 active entries of dead sessions (a reap that lags), each with its own
     # harness PID (above pid_max, so none runs), cost one registry pass, not one /proc probe each.
-    p_reg="$PR/root/registry.tsv"; cp "$p_reg" "$p_reg.keep"
+    # B-d1: each run is paired with the same command over a copy of the registry WITHOUT the 1000
+    # entries, so a per-entry cost shows in the ratio (a shared big registry would hide it).
+    p_reg="$PR/root/registry.tsv"; cp "$p_reg" "$p_reg.keep"; cp -a "$PR/root" "$PR/root-small"
     awk -v d="$PR/dead" 'BEGIN { for (i = 0; i < 1000; i++)
       printf "d%d\tscratch\tt\tt\t%s/d%d\t1\t9999999999\t0\tactive\t0\td%d\t\t%d\t\n", i, d, i, i, 4194305 + i }' >> "$p_reg"
     P_OUT="$(printf 'rm -rf %s' "$PR/dead" | "$TIMEOUT_BIN" 3 env NEOGO_ARTIFACT_ROOT="$PR/root" NEOGO_TOOL=claude-code NEOGO_PLAN=t11 "$A" policy --id pb --cwd "$PR/n")"; P_RC=$?
     if [[ "$(allowed)" == 1 ]]; then
-      p_lat 60 "rm -rf $PR/dead" "rm -rf $PR/dead/d999" 'rm -rf $1' "rm -rf ${pa_x%/*}/*"
-      p_info 'over 60 runs with 1000 dead entries (distinct harness PIDs)'
+      P_BASE_ROOT="$PR/root-small" p_lat 60 "rm -rf $PR/dead" "rm -rf $PR/dead/d999" 'rm -rf $1' "rm -rf ${pa_x%/*}/*"
+      p_info 'over 60 runs with 1000 dead entries (distinct harness PIDs; baseline = same command without them)'
       # No live owner, so a reaching decision also pays one grep over every /proc/*/environ.
-      assert "policy with 1000 dead registry entries: median <= 3 x baseline, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
+      assert "policy with 1000 dead registry entries: median <= 3 x the same command without them, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
       decide pb 'rm -rf $1'
       assert 'policy still denies an unresolvable target behind 1000 dead entries' "$(denied)"
     else
       fail "policy allows rm -rf of 1000 dead entries within 3 s (rc=$P_RC)"
     fi
-    mv "$p_reg.keep" "$p_reg"
+    mv "$p_reg.keep" "$p_reg"; rm -rf -- "$PR/root-small"
   else
     printf '  skip policy latency case (needs bash 5 EPOCHREALTIME)\n'
   fi

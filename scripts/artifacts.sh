@@ -226,7 +226,7 @@ _lock_release() {
   elif [[ "${_LOCK_MODE:-}" == 'flock' ]]; then
     flock -u 9 2>/dev/null || true
   fi
-  exec 9>&- 2>/dev/null || true
+  { exec 9>&-; } 2>/dev/null || true  # a bare exec redirect would mute stderr for the rest of the run
   _LOCK_MODE=''
 }
 
@@ -1454,7 +1454,7 @@ _has_symlink() {
 #        still lives (its harness runs, or a process tagged with it);
 #   (iv) a recursive rm whose target cannot be resolved before it runs ($1, ${X%…}, ~user
 #        without getent, read/select variables, a for loop over a non-literal list, xargs
-#        input, a relative path after `cd -`),
+#        input, a relative path after `cd -`, any IFS assignment),
 #        while some other live session/agent has an active path.
 # The caller is --id, else NEOGO_ART_ID; a session owns its agents' entries. --cwd resolves a
 # relative target (default: the current directory), and a cd/pushd earlier in the command
@@ -1488,6 +1488,8 @@ _cmd_policy() {
       T) paths+=("$val") ;;
     esac
   done <<< "$out"
+  # The lexer splits $X on the default IFS only: any IFS assignment makes every target unresolved.
+  [[ -n "$why" || ! "$cmd" =~ (^|[^[:alnum:]_])IFS\+?= ]] || why='an IFS assignment changes how $X splits'
   if (( loop )); then
     printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
     return 5
