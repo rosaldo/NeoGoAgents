@@ -129,7 +129,8 @@ if not errors:
     check(not bad_pointers(reg_text), "sem ponteiros de CLI/indice divergentes no modelo do alvo",
           "remova ponteiros invalidos: " + ", ".join(bad_pointers(reg_text)))
 
-    check(not (ROOT / "hooks" / "kimi").exists(),
+    # hooks/kimi holds the artifacts hook code and tests; only a second registration root is wrong.
+    check(not any((ROOT / "hooks" / "kimi" / name).exists() for name in ("registration.block", "target")),
           "sem registro externo em hooks/kimi",
           "use apenas integrations/kimi/ como raiz do adapter")
     rule_bullets = [line for line in RULE.read_text(encoding="utf-8").splitlines()

@@ -1654,8 +1654,10 @@ def seed_canaries(home: Path, project: Path) -> set[Path]:
             targets.update(base_dir / name for name in names)
     for target in sorted(targets):
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b"{}\n" if target.suffix.lower() == ".json"
-                           else b"sentinela\n")
+        # Valid in its own syntax: the installer refuses to merge into an invalid JSON/TOML.
+        suffix = target.suffix.lower()
+        target.write_bytes(b"{}\n" if suffix == ".json"
+                           else b"# sentinela\n" if suffix == ".toml" else b"sentinela\n")
     return targets
 
 

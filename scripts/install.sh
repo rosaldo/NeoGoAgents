@@ -2886,6 +2886,24 @@ def splice_text(existing, block_text, begin, end, label, style):
           "restore exactly one %s / %s pair in %s" % (begin, end, label))
 
 
+def check_toml(existing, data, label):
+    """Never write a TOML target the harness cannot load: parse the merged bytes first."""
+    import tomllib  # lazy: only TOML targets need it (Python 3.11+, the uvx default)
+    try:
+        tomllib.loads(decode(data, label))
+    except tomllib.TOMLDecodeError as exc:
+        try:
+            tomllib.loads(decode(existing, label))
+        except tomllib.TOMLDecodeError as old:
+            error(EXIT_FAIL_CLOSED, "%s is already invalid TOML (%s); nothing written" % (label, old),
+                  "fix the file (check it with: uvx python -c \"import tomllib,sys;"
+                  "tomllib.load(open(sys.argv[1],'rb'))\" %s) and install again" % label)
+        error(EXIT_FAIL_CLOSED, "appending the block to %s would make it invalid TOML (%s); "
+              "nothing written" % (label, exc),
+              "the file defines that key in another form (e.g. an inline 'hooks = [...]'); "
+              "rewrite it as [[hooks]] tables, or remove it, and install again")
+
+
 def append_line(existing, line, label):
     text = decode(existing, label)
     nl = newline_of(text)
@@ -3707,6 +3725,8 @@ try:
             for path, value in (yaml_appends(block, str(destination)) if style == "yaml" else []):
                 data = yaml_list(decode(data, str(destination)), path, value, True,
                                  str(destination)).encode("utf-8")
+            if style == "toml":
+                check_toml(existing, data, str(destination))
         pending[destination] = data
         # Copia antes do registro: o registro nunca aponta para arquivo ausente.
         ops.extend(companion_ops(item))

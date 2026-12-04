@@ -1,0 +1,17 @@
+# <!-- BEGIN neogo-kimi-artifacts -->
+# neogo-artifacts lifecycle: session begin/end and the Bash policy go to $HOME/bin/neogo-artifacts.
+# Kimi accepts only event, command, matcher and timeout in [[hooks]]; any other key fails the whole config.
+[[hooks]]
+event = "SessionStart"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+
+[[hooks]]
+event = "SessionEnd"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+
+[[hooks]]
+event = "PreToolUse"
+matcher = "^Bash$"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+timeout = 5
+# <!-- END neogo-kimi-artifacts -->
