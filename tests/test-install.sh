@@ -1953,13 +1953,20 @@ hy_yaml() {
 }
 run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc="$RUN_STATUS"; hy_y1="$(hy_yaml)"; hy_b1="$(cksum < "$hy_cfg")"
 run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc+=" $RUN_STATUS"
-assert_eq "0 0 x other agency-agents-router 1" "$hy_rc $hy_y1 $(grep -c 'BEGIN neogo-hermes-maestro-lookup' "$hy_cfg")" \
-  "hermes: install and reinstall keep config.yaml valid YAML with the user's keys and one lookup block"
+# The artifacts registration shares the file: its YAML block plus neogo-artifacts in plugins.enabled.
+assert_eq "0 0 x other agency-agents-router neogo-artifacts 1 1" \
+  "$hy_rc $hy_y1 $(grep -c 'BEGIN neogo-hermes-maestro-lookup' "$hy_cfg") $(grep -c 'BEGIN neogo-hermes-artifacts' "$hy_cfg")" \
+  "hermes: install and reinstall keep config.yaml valid YAML with the user's keys, one lookup and one artifacts block"
 assert_eq "$hy_b1" "$(cksum < "$hy_cfg")" "hermes: reinstall leaves config.yaml byte-identical"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc="$RUN_STATUS"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc+=" $RUN_STATUS"
-assert_eq "0 0 x other agency-agents-router 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg")" \
-  "hermes: --uninstall-lookup twice removes the block, keeps the YAML valid and the user's keys"
+assert_eq "0 0 x other agency-agents-router neogo-artifacts 0 1" \
+  "$hy_rc $(hy_yaml) $(grep -c 'neogo-hermes-maestro-lookup' "$hy_cfg") $(grep -c 'BEGIN neogo-hermes-artifacts' "$hy_cfg")" \
+  "hermes: --uninstall-lookup twice removes the lookup block, keeps the artifacts one, the YAML valid and the user's keys"
+run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-artifacts; hy_rc="$RUN_STATUS"
+run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-artifacts; hy_rc+=" $RUN_STATUS"
+assert_eq "0 0 x other agency-agents-router 0 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg") $(ls "$hy_home/.hermes/plugins" | grep -c neogo)" \
+  "hermes: --uninstall-artifacts twice removes its block, its plugins.enabled value and its plugin dir"
 
 # Case: installing never writes into the checkout, not even ignored files (owner, 2026-12-03):
 # the converter used to render integrations/<tool>/ in the repo. A git copy of the tracked

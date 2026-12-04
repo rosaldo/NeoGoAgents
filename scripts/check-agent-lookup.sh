@@ -1061,7 +1061,8 @@ def declared_companions(directory: Path, report: bool = True,
             if report:
                 fail(f"{label(path)} linha {lineno}: fonte insegura/ausente: {source!r}; "
                      "use um caminho repo-relativo existente")
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", installed):
+        # Leading "_" is allowed (a package entry such as __init__.py); "." or "-" never lead.
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", installed):
             if report:
                 fail(f"{label(path)} linha {lineno}: nome instalado invalido: {installed!r}")
         elif installed in names:
@@ -1157,8 +1158,11 @@ for entry in ADAPTERS:
     target_file = directory / "target"
     companion_names, companion_sources = declared_companions(directory)
     local_names = set(companion_names)
+    local_sources = set(companion_sources.values())
     for prefix in registered_prefixes(directory)[1:]:
-        local_names |= declared_companions(directory, prefix=prefix)[0]
+        names_, sources_ = declared_companions(directory, prefix=prefix)
+        local_names |= names_
+        local_sources |= set(sources_.values())
     relative_target = ""
     if not registration.is_file() or not target_file.is_file():
         fail(f"adapter {harness}: contrato incompleto (registration.block/target ausente)")
@@ -1188,6 +1192,9 @@ for entry in ADAPTERS:
             # declarado em resource, nao um segundo caminho para o repo.
             if (not low.startswith("/")
                     and low.rsplit("/", 1)[-1] in local_names):
+                continue
+            # Source of a companion declared in a resource manifest: its copy is checked byte a byte.
+            if token in local_sources:
                 continue
             if low.endswith((".py", ".sh")):
                 # O CLI de lookup (no repo ou copia instalada) e o instalador unico;

@@ -1,0 +1,7 @@
+# <!-- BEGIN neogo-hermes-artifacts -->
+# neogo-artifacts: Hermes plugin installed in @NEOGO_INSTALL_DIR@ (plugin.yaml + __init__.py).
+# It relays on_session_start, on_session_finalize, subagent_start, subagent_stop and
+# pre_tool_call (tool terminal only) to $HOME/bin/neogo-artifacts; policy is capped at 3 s
+# and fails open. Hermes loads it because it is listed under plugins.enabled:
+# neogo-append plugins.enabled neogo-artifacts
+# <!-- END neogo-hermes-artifacts -->

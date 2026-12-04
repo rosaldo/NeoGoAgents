@@ -155,7 +155,8 @@ if not errors:
           "exemplo YAML ilustrativo e sem CLI/ponteiro divergente",
           "use apenas um exemplo de config.yaml com plugins.enabled e o roteador, sem CLI duplicada")
 
-    check(not (ROOT / "hooks" / "hermes").exists(),
+    # hooks/hermes holds the artifacts plugin code and tests; only a second registration root is wrong.
+    check(not any((ROOT / "hooks" / "hermes" / name).exists() for name in ("registration.block", "target")),
           "sem registro externo em hooks/hermes",
           "use apenas integrations/hermes/ como raiz do adapter")
     for path in sorted(p for p in HERE.rglob("*") if p.is_file()
