@@ -43,7 +43,7 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
 
   const tempRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir()
   const dir = mkdtempSync(join(tempRoot, "t3-registration-"))
-  const pluginPath = join(dir, "neogo-maestro-lookup.mjs")
+  const pluginPath = join(dir, "neogo-maestro-lookup.js")
   const companionPath = join(dir, "neogo-maestro-lookup-index.mjs")
   const probe = "const m = await import(process.argv[1]); " +
     "console.log(JSON.stringify({id:m.default.id,setup:typeof m.default.setup}))"
@@ -94,7 +94,9 @@ test("target is a single HOME-relative safe path", () => {
   assert.ok(target && !target.startsWith("/") && !target.includes(".."))
   assert.ok(!target.includes("\\"))
   assert.match(target, /^[A-Za-z0-9._/-]+$/)
-  assert.equal(target, ".config/opencode/plugin/neogo-maestro-lookup.mjs")
+  // OpenCode v2.3.2 loads from plugin/ only .js/.ts files: a .mjs target is never loaded.
+  assert.match(target, /\.(js|ts)$/, "target must end in .js or .ts")
+  assert.equal(target, ".config/opencode/plugin/neogo-maestro-lookup.js")
 })
 
 test("plugin entrypoint loads without OpenCode and exports V2 id/setup", async () => {

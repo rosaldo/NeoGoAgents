@@ -40,7 +40,11 @@ adapter: tudo vem do CLI e do índice em disco.
 
 ## Registro (metadados apenas; instalação NÃO executada)
 
-`target`: `.config/opencode/plugin/neogo-maestro-lookup.mjs`
+`target`: `.config/opencode/plugin/neogo-maestro-lookup.js`. OpenCode v2.3.2 loads from
+`plugin/` only `.js`/`.ts` files (`PluginSourceDirectory.discover`): a `.mjs` target is
+installed but never loaded. The companions stay `.mjs`, so they are never loaded as plugins.
+Reinstalling removes the old `neogo-maestro-lookup.mjs` only when it holds this block's
+marker; a same-name file without it is left alone.
 
 `registration.block`: marcadores `// <!-- BEGIN neogo-opencode-maestro-lookup -->`
 e `// <!-- END neogo-opencode-maestro-lookup -->` envolvendo a importação relativa

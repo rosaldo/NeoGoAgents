@@ -9,7 +9,7 @@
   {
     "id": "opencode",
     "modo": "hook-capable",
-    "alvo": "~/.config/opencode/plugin/neogo-maestro-lookup.mjs",
+    "alvo": "~/.config/opencode/plugin/neogo-maestro-lookup.js",
     "escopo": "user",
     "verificação": "Plugin V2 em hooks/opencode/registration.block: tool.execute.before no tool subagent resolve input.agent pelo nome exato no indice (built-ins do OpenCode em hooks/opencode/harness.json) e anexa o resultado ao prompt; desconhecido ou falha = bloqueio sem fallback."
   },

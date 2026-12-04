@@ -871,7 +871,7 @@ run_install_at "$home" "$project" --tool opencode --scope user --dry-run
 assert_eq 0 "$RUN_STATUS" "maestro --dry-run exits 0"
 for expected in \
   "$home/.config/opencode/AGENTS.md  (rule opencode;" \
-  "$home/.config/opencode/plugin/neogo-maestro-lookup.mjs  (adapter opencode" \
+  "$home/.config/opencode/plugin/neogo-maestro-lookup.js  (adapter opencode" \
   "$home/.config/opencode/plugin/neogo-maestro-lookup-index.mjs  (resource"
 do
   case "$RUN_OUT" in
@@ -918,7 +918,7 @@ foreign=$(grep -vE '^(\.config/opencode/|bin/(neogo-artifacts|opencode|\.neogo-a
 assert_eq "" "$foreign" "opencode install writes no file outside ~/.config/opencode (and its $HOME/bin launcher + wrapper)"
 for expected in \
   ".config/opencode/AGENTS.md" \
-  ".config/opencode/plugin/neogo-maestro-lookup.mjs" \
+  ".config/opencode/plugin/neogo-maestro-lookup.js" \
   ".config/opencode/plugin/neogo-maestro-lookup-index.mjs" \
   ".config/opencode/plugin/neogo-maestro-lookup-intercept.mjs" \
   ".config/opencode/plugin/neogo-maestro-lookup-decide.mjs" \
@@ -957,7 +957,7 @@ PY
 # Import do plugin instalado com cwd fora do checkout.
 import_out="$SANDBOX_ROOT/maestro-opencode-import.txt"
 if (cd /tmp && node --input-type=module -e \
-  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.js'); console.log(m.default?.id ?? 'no-id')" \
   > "$import_out" 2>&1); then
   assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$import_out")" \
     "installed plugin imports from cwd outside checkout"
@@ -994,7 +994,7 @@ PY
 )" "moved-checkout reinstall has no checkout/home leak"
 moved_import="$SANDBOX_ROOT/maestro-opencode-moved-import.txt"
 if (cd /tmp && node --input-type=module -e \
-  "const m = await import('file://$home2/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  "const m = await import('file://$home2/.config/opencode/plugin/neogo-maestro-lookup.js'); console.log(m.default?.id ?? 'no-id')" \
   > "$moved_import" 2>&1); then
   assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$moved_import")" \
     "moved-checkout reinstall imports from cwd outside checkout"
@@ -1005,7 +1005,7 @@ fi
 # importavel apos existir outra instalacao — prova independencia do checkout.
 orig_import_after="$SANDBOX_ROOT/maestro-opencode-orig-after-moved.txt"
 if (cd /tmp && node --input-type=module -e \
-  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.mjs'); console.log(m.default?.id ?? 'no-id')" \
+  "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.js'); console.log(m.default?.id ?? 'no-id')" \
   > "$orig_import_after" 2>&1); then
   assert_eq "neogo-maestro-agent-lookup" "$(tail -n1 "$orig_import_after")" \
     "original installed plugin still imports after moved reinstall"
@@ -1232,7 +1232,7 @@ oc_probe() {
         out.push(r.changed ? "lookup" : r.reason)
       } catch { out.push("blocked") }
     }
-    console.log(out.join(" "))' "$oc_plugin/neogo-maestro-lookup.mjs" 2>&1)
+    console.log(out.join(" "))' "$oc_plugin/neogo-maestro-lookup.js" 2>&1)
 }
 oc_before="$(oc_probe)"
 assert_eq "lookup blocked builtin:explore" "$oc_before" \
@@ -1244,6 +1244,28 @@ RUN_OUT="$(cd "$project" && env -u XDG_CONFIG_HOME -u OPENCODE_AGENTS_DIR HOME="
 assert_eq 0 "$RUN_STATUS" "opencode lookup: --uninstall-lookup exits 0"
 assert_eq 0 "$(find "$oc_plugin" -name 'neogo-maestro-lookup*' 2>/dev/null | wc -l | tr -d ' ')" \
   "opencode lookup: --uninstall-lookup removes the plugin and its companions"
+
+# Case: the lookup target moved from .mjs to .js (OpenCode v2.3.2 loads only .js/.ts from
+# plugin/). An older install left neogo-maestro-lookup.mjs: reinstalling removes it because it
+# holds our marker; a same-stem file without the marker is never touched (ownership by marker).
+# --uninstall-lookup sweeps a leftover .mjs too.
+home="$(sandbox oc-legacy-home)"
+project="$(sandbox oc-legacy-pwd)"
+oc_plugin="$home/.config/opencode/plugin"
+run_install_at "$home" "$project" --tool opencode --scope user
+cp "$oc_plugin/neogo-maestro-lookup.js" "$oc_plugin/neogo-maestro-lookup.mjs" # the old install
+printf 'export default { id: "mine" }\n' > "$oc_plugin/neogo-maestro-lookup.cjs"  # not ours: no marker
+oc_alien="$(cksum < "$oc_plugin/neogo-maestro-lookup.cjs")"
+oc_lk_files() { (cd "$oc_plugin" && ls | grep -E '^neogo-maestro-lookup\.[a-z]+$' | tr '\n' ' '); }
+run_install_at "$home" "$project" --tool opencode --scope user
+assert_eq "0 neogo-maestro-lookup.cjs neogo-maestro-lookup.js $oc_alien" \
+  "$RUN_STATUS $(oc_lk_files)$(cksum < "$oc_plugin/neogo-maestro-lookup.cjs")" \
+  "opencode lookup: reinstall removes the legacy .mjs it owns, keeps a same-stem file without its marker"
+cp "$oc_plugin/neogo-maestro-lookup.js" "$oc_plugin/neogo-maestro-lookup.mjs"
+run_install_at "$home" "$project" --tool opencode --scope user --uninstall-lookup
+assert_eq "0 neogo-maestro-lookup.cjs $oc_alien" \
+  "$RUN_STATUS $(oc_lk_files)$(cksum < "$oc_plugin/neogo-maestro-lookup.cjs")" \
+  "opencode lookup: --uninstall-lookup removes the .js and a leftover legacy .mjs, never the file without its marker"
 
 # Case: one harness config holds N neogo registrations, one per resource (lookup |
 # artifacts), next to the user's own entries (owner, 2026-12-03). Fixture artifacts
@@ -1337,8 +1359,8 @@ files += ["codex/" + p for p, d in (("hook.mjs", home / ".codex/neogo-maestro-lo
                                     ("artifacts.mjs", home / ".codex/neogo-artifacts")) if (d / p).exists()]
 files += ["dirs-left" for d in (".claude/neogo-artifacts", ".codex/neogo-artifacts")
           if (home / d).is_dir() and not (home / d / "artifacts.mjs").exists()]
-files += sorted(p.name for p in oc.glob("*.mjs") if p.name in (
-    "mine.mjs", "neogo-maestro-lookup.mjs", "neogo-maestro-lookup-index.mjs", "neogo-artifacts.mjs", "neogo-artifacts-core.mjs"))
+files += sorted(p.name for p in oc.glob("*js") if p.name in (
+    "mine.mjs", "neogo-maestro-lookup.js", "neogo-maestro-lookup-index.mjs", "neogo-artifacts.mjs", "neogo-artifacts-core.mjs"))
 print("claude[%s] codex[%s] model=%s files[%s]" % (claude, codex, t.get("model"), ",".join(files)))
 PY
 }
@@ -1347,18 +1369,18 @@ mr_art_c='PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash'
 mr_art_ev='SessionEnd:artifacts:-,SessionStart:artifacts:-'
 mr_user_c='PreToolUse:user:Bash'
 mr_sub='SubagentStart:artifacts:-,SubagentStop:artifacts:-'
-mr_full="claude[PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash,$mr_lookup,$mr_user_c,$mr_art_ev,SessionStart:user:-,$mr_sub] codex[PreToolUse:artifacts,PreToolUse:lookup,PreToolUse:user,SessionEnd:artifacts,SessionStart:artifacts,SubagentStart:artifacts,SubagentStop:artifacts] model=mine files[hook.mjs,artifacts.mjs,codex/hook.mjs,codex/artifacts.mjs,mine.mjs,neogo-artifacts-core.mjs,neogo-artifacts.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.mjs]"
+mr_full="claude[PreToolUse:artifacts:Agent|Task,PreToolUse:artifacts:Bash,$mr_lookup,$mr_user_c,$mr_art_ev,SessionStart:user:-,$mr_sub] codex[PreToolUse:artifacts,PreToolUse:lookup,PreToolUse:user,SessionEnd:artifacts,SessionStart:artifacts,SubagentStart:artifacts,SubagentStop:artifacts] model=mine files[hook.mjs,artifacts.mjs,codex/hook.mjs,codex/artifacts.mjs,mine.mjs,neogo-artifacts-core.mjs,neogo-artifacts.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.js]"
 mr_run
 assert_eq "0 $mr_full" "$RUN_STATUS $(mr_state)" \
   "multi-resource: install registers lookup AND artifacts in all 3 harnesses, next to the user's entries"
-mr_bytes() { cat "$home/.claude/settings.json" "$home/.codex/config.toml" "$home/.config/opencode/plugin/"*.mjs | cksum; }
+mr_bytes() { cat "$home/.claude/settings.json" "$home/.codex/config.toml" "$home/.config/opencode/plugin/"*js | cksum; }
 mr_first="$(mr_bytes)"
 mr_run
 assert_eq "0 $mr_first $mr_full" "$RUN_STATUS $(mr_bytes) $(mr_state)" "multi-resource: a 2nd install changes no byte (no duplicate, nothing lost)"
 # mr_removed — artifacts registrations the last run removed (one per harness).
 mr_removed() { grep -c 'Maestro: registration [a-z-]* artifacts ' <<< "$RUN_OUT"; }
 mr_run --uninstall-artifacts
-assert_eq "0 3 claude[$mr_lookup,$mr_user_c,SessionStart:user:-] codex[PreToolUse:lookup,PreToolUse:user] model=mine files[hook.mjs,codex/hook.mjs,mine.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.mjs]" \
+assert_eq "0 3 claude[$mr_lookup,$mr_user_c,SessionStart:user:-] codex[PreToolUse:lookup,PreToolUse:user] model=mine files[hook.mjs,codex/hook.mjs,mine.mjs,neogo-maestro-lookup-index.mjs,neogo-maestro-lookup.js]" \
   "$RUN_STATUS $(mr_removed) $(mr_state)" "multi-resource: --uninstall-artifacts removes only artifacts (lookup and user entries stay)"
 mr_run
 assert_eq "0 $mr_first $mr_full" "$RUN_STATUS $(mr_bytes) $(mr_state)" "multi-resource: reinstall after --uninstall-artifacts restores the same bytes"

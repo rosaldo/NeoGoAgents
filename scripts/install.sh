@@ -3561,6 +3561,25 @@ def unregister(existing, item, style, label):
     return rest.encode("utf-8") if rest.strip() else None
 
 
+def legacy_js_ops(item, current):
+    """A JS registration that moved to another suffix (OpenCode v2.3.2 loads from plugin/ only
+    .js/.ts, so .mjs became .js) leaves its old file behind: it goes only when it holds this
+    registration's own BEGIN marker (ownership by marker); a same-stem file without it is never touched."""
+    destination = item["destination"]
+    if style_for(destination) != "js":
+        return []
+    ops = []
+    for suffix in (".mjs", ".js", ".cjs", ".ts"):
+        old = destination.with_suffix(suffix)
+        existing = current(old) if old != destination else None
+        if existing is None or not exact_lines(decode(existing, str(old)), item["begin"]):
+            continue
+        data = unregister(existing, item, "js", str(old))
+        ops.append(("registration %s %s (legacy %s)" % (item["entry"]["id"], item["resource"], old.name),
+                    old, data, "remove block" if data is not None else "remove file"))
+    return ops
+
+
 def removal_ops(item, current):
     entry, destination = item["entry"], item["destination"]
     ops = []
@@ -3569,6 +3588,7 @@ def removal_ops(item, current):
         data = unregister(existing, item, style_for(destination), str(destination))
         ops.append(("registration %s %s" % (entry["id"], item["resource"]), destination, data,
                     "remove block" if data is not None else "remove file"))
+    ops.extend(legacy_js_ops(item, current))
     base = item["install_dir"] or destination.parent
     for _, _, name, _ in manifest_entries(item["manifest"]):
         if (base / name).exists():
@@ -3667,6 +3687,10 @@ try:
         ops.extend(companion_ops(item))
         ops.append(("adapter %s %s (%s via %s)" % (TOOL, item["resource"], entry["modo"],
                     directory.relative_to(ROOT).as_posix()), destination, data, action))
+        # After the new file: the old-suffix copy goes once the registration already lives in its new place.
+        legacy = legacy_js_ops(item, current)
+        pending.update((op[1], op[2]) for op in legacy)
+        ops.extend(legacy)
     # A target written by two registrations is written once, with the last (complete) bytes,
     # after every companion it points to.
     ops = [op for i, op in enumerate(ops) if all(later[1] != op[1] for later in ops[i + 1:])]
