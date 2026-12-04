@@ -1,0 +1,10 @@
+"BEGIN neogo-copilot-artifacts": ""
+,"version": 1
+,"hooks": {
+  "sessionStart": [{"neogo": "artifacts", "type": "command", "bash": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" sessionStart", "timeoutSec": 10}],
+  "subagentStart": [{"neogo": "artifacts", "type": "command", "bash": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" subagentStart", "timeoutSec": 10}],
+  "subagentStop": [{"neogo": "artifacts", "type": "command", "bash": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" subagentStop", "timeoutSec": 10}],
+  "preToolUse": [{"neogo": "artifacts", "type": "command", "bash": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" preToolUse || true", "timeoutSec": 10}],
+  "sessionEnd": [{"neogo": "artifacts", "type": "command", "bash": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" sessionEnd", "timeoutSec": 10}]
+}
+,"END neogo-copilot-artifacts": ""
