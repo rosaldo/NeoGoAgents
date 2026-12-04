@@ -313,7 +313,8 @@ printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","co
 run_install "$home" --tool claude-code
 run_install "$home" --tool claude-code
 assert_eq 1 "$([[ -x "$home/.claude/hooks/agent-rate-gate.sh" ]] && echo 1 || echo 0)" "claude-code installs the quota gate hook"
-assert_eq "Bash,Agent|SendMessage,Agent|Task:$home/.claude/hooks/agent-rate-gate.sh" \
+# Order: the user's Bash hook, the quota gate, the lookup (Agent|Task), the artifacts adapter (Bash).
+assert_eq "Bash,Agent|SendMessage,Agent|Task,Bash:$home/.claude/hooks/agent-rate-gate.sh" \
   "$(uvx python -c 'import json,sys;p=json.load(open(sys.argv[1]))["hooks"]["PreToolUse"];g=[e for e in p if any(h.get("command","").endswith("agent-rate-gate.sh") for h in e.get("hooks",[]))];print(",".join(e["matcher"] for e in p)+":"+g[-1]["hooks"][0]["command"])' "$home/.claude/settings.json")" \
   "claude-code registers the quota gate once and keeps existing hooks (and the maestro hook)"
 home="$(sandbox rate-gate-upgrade)"
@@ -1387,6 +1388,8 @@ lookup_dir, oc = home / ".claude/neogo-maestro-lookup", home / ".config/opencode
 # Each resource has its own install-dir: neogo-maestro-lookup/hook.mjs, neogo-artifacts/artifacts.mjs.
 files = [p for p, d in (("hook.mjs", lookup_dir), ("artifacts.mjs", home / ".claude/neogo-artifacts"))
          if (d / p).exists()]
+files += ["LEAK:" + p for p, d in (("artifacts.mjs", lookup_dir), ("hook.mjs", home / ".claude/neogo-artifacts"))
+          if (d / p).exists()]
 files += ["codex/" + p for p, d in (("hook.mjs", home / ".codex/neogo-maestro-lookup"),
                                     ("artifacts.mjs", home / ".codex/neogo-artifacts")) if (d / p).exists()]
 files += ["dirs-left" for d in (".claude/neogo-artifacts", ".codex/neogo-artifacts")

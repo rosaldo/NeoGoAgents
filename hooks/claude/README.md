@@ -104,3 +104,28 @@ printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"
 O gate B.4 (executado separadamente) reconhece o adapter quando imprime
 `adapter claude: artefatos presentes, ponteiros conferidos`. O instalador do repo
 foi executado apenas em DRY-RUN; nenhum arquivo em `$HOME` foi escrito.
+
+## Artifact lifecycle (`artifacts.mjs`)
+
+A separate registration (`artifacts.registration.block`, marker `neogo-claude-artifacts`,
+groups owned through `"neogo": "artifacts"`) goes to `~/.claude/settings.json`, always in
+user scope, and runs `artifacts.mjs` installed in its own directory
+`~/.claude/neogo-artifacts` (`artifacts.install-dir`, `artifacts.resource`), never inside
+the lookup copy. `install.sh --uninstall-artifacts` removes these groups and that
+directory and keeps the lookup and the user's hooks; `--uninstall-lookup` keeps both.
+It holds no policy: each event becomes one call of the core `$HOME/bin/neogo-artifacts`.
+
+| Claude Code event | Core call |
+|---|---|
+| `SessionStart` (not `compact`) | detached `reap --json`, `session-begin --harness-pid <$PPID>`, `env`; exports go to `CLAUDE_ENV_FILE` with `TMPDIR` = session scratch |
+| `SubagentStart` / `SubagentStop` | `agent-begin` / detached `agent-end` (its kill grace runs in full) |
+| `PreToolUse` on `Bash` | `policy --id <session>[/<agent>] --cwd <cwd>`; exit 5 becomes `permissionDecision: "deny"` with the core's reason |
+| `SessionEnd` | detached `session-end` + `reap`; returns at once |
+
+Fail-open everywhere: only `policy` is capped (3 s, then killed). A missing or failing
+core, a payload that is not a JSON object, a `session_id`/`agent_id` that is not a
+string, a `cwd` that is not an absolute path, an argument too big to exec (E2BIG) or a
+HOME that is unset, empty or relative each give one stderr line, exit 1 (non-blocking)
+and no decision; the core is never called with a relative path or a non-string value.
+The tool input is never rewritten. Not observed in a real Claude Code session yet (T15).
+Tests: `node --test hooks/claude/artifacts.test.mjs hooks/claude/artifacts.registration.test.mjs`.

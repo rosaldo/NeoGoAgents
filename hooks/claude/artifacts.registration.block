@@ -1,0 +1,9 @@
+"BEGIN neogo-claude-artifacts": ""
+,"hooks": {
+  "PreToolUse": [{"neogo": "artifacts", "matcher": "Bash", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 10}]}],
+  "SessionStart": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 30}]}],
+  "SubagentStart": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 30}]}],
+  "SubagentStop": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 10}]}],
+  "SessionEnd": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 5}]}]
+}
+,"END neogo-claude-artifacts": ""
