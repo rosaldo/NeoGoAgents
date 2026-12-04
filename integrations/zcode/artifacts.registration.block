@@ -1,0 +1,6 @@
+"BEGIN neogo-zcode-artifacts": ""
+,"hooks": {"enabled": true, "events": {
+  "SessionStart": [{"hooks": [{"type": "process", "neogo": "artifacts", "command": "node", "args": ["@NEOGO_INSTALL_DIR@/artifacts.mjs"], "timeoutMs": 10000}]}],
+  "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "process", "neogo": "artifacts", "command": "node", "args": ["@NEOGO_INSTALL_DIR@/artifacts.mjs"], "timeoutMs": 10000}]}]
+}}
+,"END neogo-zcode-artifacts": ""

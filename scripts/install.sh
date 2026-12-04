@@ -2961,6 +2961,11 @@ def merge_node(current, incoming, where, state):
         kept = [entry for entry in current
                 if not owned_by(entry, state["begin"], state["resource"], state["values"])]
         return kept + [entry for entry in incoming if entry not in kept]
+    if current is False and incoming is True:
+        # A flag the user switched off stays off: setting it would re-enable their own disabled entries too.
+        print("WARNING: %s is false in %s: kept as set; the %s registration stays inactive until it is true"
+              % (where[len(state["label"]) + 1:], state["label"], state["resource"]), file=sys.stderr)
+        return current
     return incoming
 
 
@@ -3005,7 +3010,7 @@ def merge_json(existing, block_text, label, resource):
     if not payload:
         error(EXIT_FAIL_CLOSED, "empty fragment in %s" % label,
               "registration.block must hold the config the harness reads, between its markers")
-    state = {"resource": resource, "begin": begin_key, "values": block_strings(payload),
+    state = {"resource": resource, "label": label, "begin": begin_key, "values": block_strings(payload),
              "markers": {m: fragment[m] for m in marker_keys}, "injected": False, "owned": False}
     merge_node(base, payload, label, state)
     if not state["owned"]:

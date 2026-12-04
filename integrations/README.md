@@ -181,7 +181,9 @@ only from the block and the target's file type.
   merged along its own shape: an object recurses, so the event container can sit
   anywhere (`hooks.<event>`, `hooks.events.<event>`) with sibling flags; a scalar
   is set (a flag the harness needs, such as `"version": 1` or `hooks.enabled`,
-  and left in place on uninstall); an array keeps the user's items and replaces
+  and left in place on uninstall), except a `true` over the user's `false`: that
+  flag stays `false`, the registration is still written, and the install warns on
+  stderr that it stays inactive until the user sets it; an array keeps the user's items and replaces
   the registration's own. An object item is owned through `"neogo": "<resource>"`,
   on the group or, when the harness validates groups strictly, on a nested hook
   object (`hooks[]`); the BEGIN/END markers go on that same object. A string

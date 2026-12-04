@@ -1509,17 +1509,19 @@ print("zcode[v=%s enabled=%s %s strict=%s theme=%s] openclaw[%s %s] hermes[%s %s
 PY
 }
 gl_bytes() { cat "$gl_home/.zcode/cli/config.json" "$gl_home/.openclaw/openclaw.json" "$gl_home/.hermes/config.yaml" | cksum; }
-gl_full="zcode[v=1 enabled=True PreToolUse:Read:user,PreToolUse:Bash:neogo,SessionStart:-:neogo strict=True theme=x] openclaw[/opt/mine,neogo ['x']] hermes[x other,agency-agents-router,neogo-artifacts] dirs=3"
+gl_full="zcode[v=1 enabled=False PreToolUse:Read:user,PreToolUse:Bash:neogo,SessionStart:-:neogo strict=True theme=x] openclaw[/opt/mine,neogo ['x']] hermes[x other,agency-agents-router,neogo-artifacts] dirs=3"
 gl_all
 assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" \
   "generic layout: hooks.events + flags, marker on the hook object, JSON array and YAML list appends, user scope"
+assert_eq "1" "$([[ "$RUN_OUT" == *"hooks.enabled is false in "*"stays inactive until it is true"* ]] && echo 1 || echo 0)" \
+  "generic layout: the user's false flag is kept (never switched on) and the install warns it stays inactive"
 gl_first="$(gl_bytes)"
 gl_all; gl_all
 assert_eq "0 0 $gl_first" "$gl_rc $(gl_bytes)" "generic layout: two more installs change no byte (nothing duplicated)"
 gl_all --uninstall-lookup
 assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" "generic layout: --uninstall-lookup keeps every artifacts registration and dir"
 gl_all; gl_all --uninstall-artifacts; gl_all --uninstall-artifacts
-assert_eq "0 0 zcode[v=1 enabled=True PreToolUse:Read:user strict=True theme=x] openclaw[/opt/mine ['x']] hermes[x other,agency-agents-router] dirs=0 0" \
+assert_eq "0 0 zcode[v=1 enabled=False PreToolUse:Read:user strict=True theme=x] openclaw[/opt/mine ['x']] hermes[x other,agency-agents-router] dirs=0 0" \
   "$gl_rc $(gl_state) $(find "$gl_home" -name 'neogo-artifacts' | wc -l | tr -d ' ')" \
   "generic layout: --uninstall-artifacts twice removes only its entries, values and whole install-dirs (flags stay)"
 printf '"BEGIN neogo-zcode-artifacts": ""\n,"hooks": {"PreToolUse": [{"neogo": "artifacts"}]}\n,"END neogo-zcode-artifacts": ""\n' \
