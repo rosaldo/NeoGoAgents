@@ -808,7 +808,8 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
     'cd -; rm -rf x' 'while read d; do rm -rf "$d"; done < list' 'for d in $(ls); do rm -rf "$d"; done' \
     'tmp=$(mktemp -d); rm -rf "$tmp"/..' 'tmp=$(ls -d x); rm -rf "$tmp"' 'tmp=$(mktemp -d | tee l); rm -rf "$tmp"' \
-    'for d in "$@"; do rm -rf "$d"; done' "IFS=:; D=\"a:$pa_x\"; rm -rf \$D"; do
+    'for d in "$@"; do rm -rf "$d"; done' "IFS=:; D=\"a:$pa_x\"; rm -rf \$D" \
+    "export IFS=:; D=\"a:$pa_x\"; rm -rf \$D" "IFS=: D=\"a:$pa_x\"; rm -rf \$D"; do
     decide pb "$p_case"
     assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
   done
@@ -817,7 +818,9 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     'tmp=$(mktemp -d); rm -rf "$tmp"' 'tmp="$(mktemp -d -t x.XXXX)" && cd "$tmp" && rm -rf build' \
     'export W=`mktemp -d`; trap '"'"'rm -rf "$W"'"'"' EXIT; rm -rf "$W"/out' \
     'for d in build dist; do rm -rf "$d"; done' 'for d in {build,dist}/cache node_modules; do rm -rf ./$d; done' \
-    "D=\"a $pa_x\"; rm -rf \"\$D\"" 'D="a b"; rm -rf $D'; do
+    "D=\"a $pa_x\"; rm -rf \"\$D\"" 'D="a b"; rm -rf $D' \
+    'while IFS= read -r l; do echo "$l"; done < f; rm -rf build' 'IFS=: read -r a b < f; rm -rf build' \
+    'git commit -m "fix IFS=: split"; rm -rf build' 'echo IFS=x; rm -rf build' "IFS=\$'\\n' files=(a b); rm -rf build"; do
     decide pb "$p_case"
     assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
   done

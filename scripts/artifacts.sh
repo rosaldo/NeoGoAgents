@@ -1553,7 +1553,7 @@ _has_symlink() {
 #        still lives (its harness runs, or a process tagged with it);
 #   (iv) a recursive rm whose target cannot be resolved before it runs ($1, ${X%…}, ~user
 #        without getent, read/select variables, a for loop over a non-literal list, xargs
-#        input, a relative path after `cd -`, any IFS assignment),
+#        input, a relative path after `cd -`, a shell-wide IFS=X before an expansion),
 #        while some other live session/agent has an active path.
 # The caller is --id, else NEOGO_ART_ID; a session owns its agents' entries. --cwd resolves a
 # relative target (default: the current directory), and a cd/pushd earlier in the command
@@ -1561,6 +1561,22 @@ _has_symlink() {
 # from the caller's environment (the hook's, which is the harness's).
 # Limit: a guard rail against an agent's accidental cleanup, not a sandbox. python/perl
 # rmtree, mv, git clean, rmdir, sh -c '…' strings and eval are not parsed.
+# _ifs_resplits CMD — true when CMD sets IFS for the shell itself to a non-empty value (IFS=X as a
+# statement of its own, also after export/local/declare/typeset/readonly or in a chain of bare
+# assignments) and a $ expansion follows. Left out: IFS= (empty, splits nothing) and IFS=… cmd (a
+# command prefix, set in that command's environment only), so `while IFS= read …` stays allowed.
+# shortcut: a quoted value with blanks later in the assignment chain, printf -v IFS and read IFS
+# are not seen (deliberate evasion); upgrade to a full shell grammar if one slips through.
+_ifs_resplits() {
+  local nl=$'\n' val asg pre re
+  val="(\\\$'[^']+'|'[^']+'|\"[^\"]+\"|[^[:space:];&|()'\"]+)"
+  asg="[[:blank:]]+[A-Za-z_][A-Za-z0-9_]*\\+?=[^[:space:];&|]*"
+  pre="(^|[;&|({]|${nl})[[:blank:]]*((export|local|declare|typeset|readonly)([[:blank:]]+-[[:alpha:]]+)*[[:blank:]]+)?"
+  re="${pre}IFS\\+?=${val}(${asg})*[[:blank:]]*([;&|)}]|${nl}|\$)"
+  [[ "$1" =~ $re ]] || return 1
+  [[ "${1#*"${BASH_REMATCH[0]}"}" == *'$'* ]]
+}
+
 _cmd_policy() {
   local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd out kind val loop=0 subst=0 why='' hit targets
   local -a paths=()
@@ -1587,8 +1603,8 @@ _cmd_policy() {
       T) paths+=("$val") ;;
     esac
   done <<< "$out"
-  # The lexer splits $X on the default IFS only: any IFS assignment makes every target unresolved.
-  [[ -n "$why" || ! "$cmd" =~ (^|[^[:alnum:]_])IFS\+?= ]] || why='an IFS assignment changes how $X splits'
+  # The lexer splits $X on the default IFS only: a shell-wide IFS change makes every target unresolved.
+  [[ -n "$why" ]] || ! _ifs_resplits "$cmd" || why='an IFS assignment changes how $X splits'
   if (( loop )); then
     printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
     return 5

@@ -1172,6 +1172,9 @@ A session owns its agents' entries.
 `policy` is a guard rail against an agent's accidental cleanup, not a sandbox: it parses
 `rm`, `find`, `xargs` and `pgrep`/`pkill` only. Python `shutil.rmtree`, Perl `rmtree`,
 `mv`, `git clean`, `rmdir`, `sh -c '…'` strings and `eval` are outside its reach.
+It splits `$X` on the default IFS: a shell-wide `IFS=X` (non-empty, as a statement of its
+own) followed by an expansion makes every target unresolved, while `IFS=` and an `IFS=… cmd`
+prefix do not. An IFS set another way (`printf -v IFS`, `read IFS`) is not seen.
 
 `procs` reads `NEOGO_ART_ID` from `/proc/<pid>/environ`, so it finds orphans
 reparented to init and never matches its own command line (unlike `pgrep -f`).
