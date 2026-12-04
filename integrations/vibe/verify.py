@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -36,6 +37,18 @@ EXPECTED_TARGET = "repo:.vibe/prompts/maestro.md"
 EXIT_DRIFT = 3
 
 errors: list[str] = []
+
+
+def tracked_files(directory: Path) -> list[Path]:
+    """Adapter files git tracks or would track: ignored converter output (agents/, prompts/) does not count."""
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others",
+                              "--exclude-standard", "--", str(directory)],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        # Not a git checkout (e.g. a tar copy of the tracked files): every file there counts.
+        return [p for p in directory.rglob("*") if p.is_file()]
+    return [ROOT / name for name in out.decode("utf-8").split("\0") if name and (ROOT / name).is_file()]
 
 
 def check(condition: bool, message: str, fix: str) -> None:
@@ -141,8 +154,7 @@ if not errors:
           "use apenas integrations/vibe/ como raiz do adapter")
     rule_bullets = [line for line in RULE.read_text(encoding="utf-8").splitlines()
                     if line.startswith("- ")]
-    for path in sorted(p for p in HERE.rglob("*") if p.is_file()
-                       and p.name != "registration.block"):
+    for path in sorted(p for p in tracked_files(HERE) if p.name != "registration.block"):
         own = marker_counts(path)
         check(not any(own.values()),
               f"sem copia de marcadores em {path.relative_to(ROOT)}",

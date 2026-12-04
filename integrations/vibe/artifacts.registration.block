@@ -1,0 +1,22 @@
+# <!-- BEGIN neogo-vibe-artifacts -->
+# neogo-artifacts: session lifecycle and shell policy. Fail-open (strict = false); only the core decides.
+[[hooks]]
+name = "neogo-artifacts-session-start"
+type = "session_start"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+timeout = 10
+
+[[hooks]]
+name = "neogo-artifacts-session-end"
+type = "session_end"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+timeout = 10
+
+[[hooks]]
+name = "neogo-artifacts-pre-tool"
+type = "pre_tool"
+match = "re:bash|process_start|agents_spawn"
+command = 'exec node "@NEOGO_INSTALL_DIR@/artifacts.mjs"'
+timeout = 10
+strict = false
+# <!-- END neogo-vibe-artifacts -->

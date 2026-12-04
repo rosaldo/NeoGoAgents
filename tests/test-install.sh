@@ -1021,8 +1021,14 @@ project="$(sandbox maestro-scope-user-pwd)"
 run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
-# 13 = 12 lookup/rule/import operations + the opencode artifacts adapter (T13).
-assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((rule |import |adapter )')" \
+# Lookup operations only: rule/import lines plus every op whose destination is a user-scope lookup
+# target of templates/maestro-adapters.json. A label cannot tell: an artifacts registration that
+# shares the lookup's file (settings.json, config.toml) is written in that same op, labelled artifacts,
+# while one in a file of its own is no lookup op.
+lk_alvos="$(sed -n 's|.*"alvo": "~/\(.*\)".*|\1|p' "$REPO_ROOT/templates/maestro-adapters.json")"
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |import |adapter )' | H="$home" A="$lk_alvos" awk '
+  BEGIN { n = split(ENVIRON["A"], t, "\n"); for (i = 1; i <= n; i++) lk[ENVIRON["H"] "/" t[i]] = 1 }
+  / \((rule|import) / || ($2 in lk) { c++ } END { print c + 0 }')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
 # The installer is public: its output (dry-run plan included) is English only.
 assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -ciE '\b(regra|recurso|registro|acrescentar|substituir|operacoes|escritas|aplicando|pendente|resumo|inalterado|remover|copiar)\b')" \
@@ -1937,6 +1943,17 @@ RUN_OUT="$(cd "$cl_pwd" && HOME="$cl_home" "$cl_repo/scripts/install.sh" --no-in
 assert_eq "0 0 0" "$cl_rc $(git -C "$cl_repo" status --porcelain --ignored | wc -l | tr -d ' ')" \
   "install of every tool (user and project scope) leaves git status --ignored of the checkout empty"
 $VERBOSE && git -C "$cl_repo" status --porcelain --ignored | head -20
+# The vibe verifier reads only the files git tracks or would track: converter output that
+# --convert-only renders into the ignored integrations/vibe/prompts/ is not the adapter's,
+# while a new untracked file there still is.
+cl_marker="<!-- BEGIN neogo-""agent-names -->"
+mkdir -p "$cl_repo/integrations/vibe/prompts"
+printf '%s\n' "$cl_marker" > "$cl_repo/integrations/vibe/prompts/maestro.md"
+uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc="$?"
+printf '%s\n' "$cl_marker" > "$cl_repo/integrations/vibe/new-file.md"
+uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc+=" $?"
+assert_eq "0 3" "$cl_rc" \
+  "vibe verify: ignored converter output does not count, a new untracked adapter file does"
 
 # ---------------------------------------------------------------------------
 echo ""
