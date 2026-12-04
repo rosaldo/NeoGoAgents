@@ -1030,6 +1030,8 @@ assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |impor
   BEGIN { n = split(ENVIRON["A"], t, "\n"); for (i = 1; i <= n; i++) lk[ENVIRON["H"] "/" t[i]] = 1 }
   / \((rule|import) / || ($2 in lk) { c++ } END { print c + 0 }')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep '^      -> .*  (adapter [a-z-]* artifacts ' | grep -vc "^      -> $home/")" \
+  "user dry-run plans every artifacts registration in HOME"
 # The installer is public: its output (dry-run plan included) is English only.
 assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -ciE '\b(regra|recurso|registro|acrescentar|substituir|operacoes|escritas|aplicando|pendente|resumo|inalterado|remover|copiar)\b')" \
   "the all-tools dry-run output has no Portuguese"
@@ -1038,8 +1040,10 @@ project="$(sandbox maestro-scope-project-pwd)"
 run_install_at "$home" "$project" --scope project --dry-run
 assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "project scope selects exactly 12 tools"
-assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (adapter copilot')" \
+assert_eq 1 "$(printf '%s\n' "$RUN_OUT" | grep -c '^      -> .*  (adapter copilot lookup ')" \
   "project dry-run plans the copilot adapter only"
+assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep '^      -> .*  (adapter [a-z-]* artifacts ' | grep -vc "^      -> $home/")" \
+  "project dry-run plans every artifacts registration in HOME (always user scope)"
 # A tool whose adapter lives in the other scope is reported, never written.
 home="$(sandbox maestro-other-scope)"
 project="$(sandbox maestro-other-scope-pwd)"

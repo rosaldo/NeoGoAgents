@@ -1,0 +1,7 @@
+"BEGIN neogo-gemini-cli-artifacts": ""
+,"hooks": {
+  "SessionStart": [{"neogo": "artifacts", "matcher": "*", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 10000}]}],
+  "BeforeTool": [{"neogo": "artifacts", "matcher": "run_shell_command", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 5000}]}],
+  "SessionEnd": [{"neogo": "artifacts", "matcher": "*", "hooks": [{"type": "command", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\" \"$PPID\"", "timeout": 5000}]}]
+}
+,"END neogo-gemini-cli-artifacts": ""
