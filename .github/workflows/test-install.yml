@@ -29,6 +29,13 @@ jobs:
         run: |
           for f in scripts/*.sh; do bash -n "$f"; done
 
+      # Every harness adapter's node tests, found by glob (hooks/*/ and integrations/*/), plus
+      # the canary that a broken one fails the run. commit.sh runs the same two scripts.
+      - name: Adapter tests
+        run: |
+          ./scripts/run-adapter-tests.sh
+          ./tests/test-adapter-tests.sh
+
       - name: Run installer tests
         run: |
           chmod +x tests/test-install.sh scripts/install.sh

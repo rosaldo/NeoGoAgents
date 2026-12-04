@@ -55,14 +55,10 @@ gate() {
     bash -n "$REPO_DIR/$sh" || fail "syntax error in $sh"
   done < <(git -C "$REPO_DIR" ls-files -co --exclude-standard '*.sh')
 
-  # The harness adapters' tests (node --test). No test file found fails the gate, like a missing check.
-  local hook_tests hook_test out
-  hook_tests=("$REPO_DIR"/hooks/*/*.test.mjs)
-  [[ -f "${hook_tests[0]}" ]] || fail "no hooks/*/*.test.mjs found — restore them, or update the hook tests step in scripts/commit.sh"
-  for hook_test in "${hook_tests[@]}"; do
-    echo "-> gate: node --test ${hook_test#"$REPO_DIR"/}"
-    out="$(node --test "$hook_test" 2>&1)" || { echo "$out"; fail "${hook_test#"$REPO_DIR"/} failed — fix it, then commit again"; }
-  done
+  # The harness adapters' tests (node --test), found by glob under hooks/ and integrations/;
+  # none found fails the gate, like a missing check. CI runs the same script.
+  run_check scripts/run-adapter-tests.sh
+  run_check tests/test-adapter-tests.sh
 
   run_check scripts/lint-agents.sh
   run_check scripts/check-python-tooling.py

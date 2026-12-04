@@ -44,7 +44,9 @@ stub_checks() {
     mkdir -p "$(dirname "$1/$c")"
     printf '#!/bin/sh\nexit 0\n' > "$1/$c"; chmod +x "$1/$c"
   done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
-  # and a passing hook test: the gate runs hooks/*/*.test.mjs and fails when there is none.
+  # The adapter test runner is the real one (the gate cases below drive it through commit.sh),
+  # with a passing hook test: it fails when hooks/ and integrations/ hold none.
+  cp "$REPO_ROOT/scripts/run-adapter-tests.sh" "$1/scripts/run-adapter-tests.sh"
   mkdir -p "$1/hooks/stub"
   printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$1/hooks/stub/stub.test.mjs"
 }
@@ -145,6 +147,12 @@ check "no hooks/*/*.test.mjs blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" r
 printf 'import test from "node:test"\ntest("broken", () => { throw new Error("x") })\n' > "$WORK/hooks/stub/stub.test.mjs"; mv "$WORK/hooks" "$T/hooks"
 "$T/scripts/commit.sh" fix "failing hook test" > "$WORK/out" 2>&1
 check "a failing hook test blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "stub.test.mjs failed" "$WORK/out"'
+printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$T/hooks/stub/stub.test.mjs"
+mkdir -p "$T/integrations/stub"
+printf 'import test from "node:test"\ntest("broken", () => { throw new Error("x") })\n' > "$T/integrations/stub/stub.test.mjs"
+"$T/scripts/commit.sh" fix "failing integration test" > "$WORK/out" 2>&1
+check "a failing integrations/*/*.test.mjs blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]] && grep -q "integrations/stub/stub.test.mjs failed" "$WORK/out"'
+rm -rf "$T/integrations"
 printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$T/hooks/stub/stub.test.mjs"
 git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
 if command -v go > /dev/null; then
