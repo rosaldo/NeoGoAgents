@@ -65,13 +65,15 @@
 #
 # --json prints a JSON array (status, procs: one object per row, every value a string) or
 # {"reaped":N,"removed":[{"id","path"}],"kept":[{"id","path","reason"}]} (reap). Exit codes: 0 ok, 1 error, 2 usage,
-# 3 fail closed (corrupt registry row or path; nothing deleted), 4 registry lock busy
+# 3 fail closed (corrupt registry row or path: nothing of it deleted; reap skips only that row,
+# reaps the rest and still exits 3), 4 registry lock busy
 # after NEOGO_LOCK_WAIT seconds (default 10), 5 denied by policy.
 #
 # ttl_seconds is an absolute expiry time (Unix epoch seconds): protection and
 # promotion move it forward. `flock` serialises registry writes when available;
-# a mkdir lock is the fallback. Fail closed: an invalid registry path aborts
-# the whole reap before any deletion.
+# a mkdir lock is the fallback. Fail closed: an invalid registry row or path is never
+# deleted; reap warns, logs reap-skip-corrupt, skips that row only and exits 3 at the end
+# (one bad line must not stop every later cleanup).
 #
 # bash 3.2 compatible (macOS), no Python, no external dependencies.
 
@@ -628,7 +630,7 @@ _LOCK_DROPPED=0
 _scan_running() {
   local out line pid tag
   _RUNNING=' '
-  out="$(grep -aHoz '^NEOGO_ART_ID=[A-Za-z0-9._/-]*' "$_PROC"/[0-9]*/environ | tr '\0' '\n')" || true
+  out="$(grep -aHozs '^NEOGO_ART_ID=[A-Za-z0-9._/-]*' "$_PROC"/[0-9]*/environ | tr '\0' '\n')" || true
   while IFS= read -r line; do
     pid="${line#"$_PROC"/}"; pid="${pid%%/*}"; tag="${line#*:NEOGO_ART_ID=}"
     [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" && -e "$_PROC/$pid" ]] || continue
@@ -820,24 +822,15 @@ _reap_git_guard() {
   return 1
 }
 
-# _reap_validate ONLY_ID — every row in scope is well formed with a safe path, else fail closed
-# before any deletion. Caller holds the lock.
-_reap_validate() {
-  local only_id="$1" row id path
-  while IFS= read -r row; do
-    [[ -n "$row" ]] || continue
-    id="$(_row_field "$row" 1)"
-    [[ -z "$only_id" || "$id" == "$only_id" ]] || continue
-    [[ "$(_row_field "$row" 6)" =~ ^[0-9]+$ && "$(_row_field "$row" 7)" =~ ^[0-9]+$ ]] \
-      || _fail_closed "corrupt registry row for '$id' in $_REG (fail closed: nothing reaped; fix or remove that line)"
-    path="$(_row_field "$row" 5)"
-    _path_safe "$path" \
-      || _fail_closed "invalid registry path for '$id': '$path' (fail closed: nothing reaped; fix or remove that line in $_REG)"
-  done < <(_rows)
+# _row_untrusted ROW — prints why reap must not act on ROW (empty when its times are numeric and
+# its path is safe). Checked per row: an approved row is safe whatever the other rows hold.
+_row_untrusted() {
+  [[ "$(_row_field "$1" 6)" =~ ^[0-9]+$ && "$(_row_field "$1" 7)" =~ ^[0-9]+$ ]] || { printf 'corrupt row'; return 0; }
+  _path_safe "$(_row_field "$1" 5)" || printf "invalid path '%s'" "$(_row_field "$1" 5)"
 }
 
 _cmd_reap() {
-  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason kind
+  local older=0 only_id='' now created expiry protected status path id row removed=0 json gone='' kept='' reason kind untrusted=0
   _json_flag "$@"; set -- ${_ARGS[@]+"${_ARGS[@]}"}; json="$_JSON"
   while (( $# )); do
     case "$1" in
@@ -848,7 +841,6 @@ _cmd_reap() {
   done
   [[ "$older" =~ ^[0-9]+$ ]] || _die "invalid --older-than '$older'"
   _init_tree; _lock_acquire; trap _lock_release EXIT
-  _reap_validate "$only_id"
   _RUNNING=''
   if [[ -z "$only_id" ]]; then
     _stop_orphans
@@ -856,14 +848,20 @@ _cmd_reap() {
     row="$(_row "$only_id")"
     if [[ -n "$row" && -n "$(_row_field "$row" 11)" ]]; then _check_owner "$row"; _stop_orphans "$(_row_field "$row" 11)"; fi
   fi
-  # The orphan stop may have released the lock during its grace: rows written meanwhile were
-  # never validated, and no removal may rest on state read before that.
-  (( _LOCK_DROPPED == 0 )) || _reap_validate "$only_id"
+  # Every row is checked right before it is acted on (the orphan stop may have released the lock
+  # during its grace, and rows written meanwhile are read fresh here): an untrusted one is kept.
   now="$(date +%s)"
   while IFS= read -r row; do
     [[ -n "$row" ]] || continue
     id="$(_row_field "$row" 1)"
     [[ -z "$only_id" || "$id" == "$only_id" ]] || continue
+    reason="$(_row_untrusted "$row")"
+    if [[ -n "$reason" ]]; then
+      untrusted=1
+      _warn "skipped registry row '$id' ($reason) in $_REG: fail closed, nothing of it removed — fix or remove that line"
+      _log_event "reap-skip-corrupt id=$id reason=$reason"
+      continue
+    fi
     created="$(_row_field "$row" 6)"
     expiry="$(_row_field "$row" 7)"
     protected="$(_row_field "$row" 8)"
@@ -914,6 +912,7 @@ _cmd_reap() {
   else
     printf 'reaped %d\n' "$removed"
   fi
+  (( untrusted == 0 )) || exit 3   # fail closed stays visible to the launcher and CI
 }
 
 _cmd_preflight() {

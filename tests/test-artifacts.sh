@@ -451,6 +451,11 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   spawn "${ks}Z"; k_zch=$SPAWNED; sleep 0.2
   NEOGO_KILL_GRACE=1 with_timeout 15 "$A" reap > /dev/null 2>&1
   assert 'reap logs orphan-skip for a bad harness and stops nothing' "$(alive "$k_zch" && logged "orphan-skip tag=${ks}Z reason=bad-harness" && echo 1 || echo 0)"
+  # T15fix-b: the environ scan of a dead session prints no grep error (other users' /proc/N/environ
+  # are unreadable); the launcher's entry reap shows stderr on the owner's terminal.
+  "$A" session-begin --session "${ks}E" --harness-pid "$dead" > /dev/null 2>&1
+  e_err="$(NEOGO_KILL_GRACE=1 with_timeout 15 "$A" reap 2>&1 > /dev/null)"
+  assert 'reap with a dead session writes no grep noise to stderr' "$([[ "$e_err" != *'grep:'* ]] && echo 1 || echo 0)"
   # T15 QA MEDIA-3: one /proc environ scan per reap, not one per entry (a PATH shim counts the greps).
   sh_dir="$(tmp_dir)"; real_grep="$(command -v grep)"
   printf '#!/bin/sh\nfor a; do case "$a" in */environ) echo x >> "%s/count"; break ;; esac; done\nexec "%s" "$@"\n' "$sh_dir" "$real_grep" > "$sh_dir/grep"; chmod +x "$sh_dir/grep"
@@ -650,6 +655,13 @@ printf '# id\n' > "$FC/root/registry.tsv"
 printf 'out\tscratch\tx\tforged\t%s\t1\t1\t0\tactive\t0\n' "$FC/outside" >> "$FC/root/registry.tsv"
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" reap > /dev/null 2>&1; rc=$?
 assert 'reap exits 3 (fail closed) on a path outside the root, outside dir intact' "$([[ $rc -eq 3 && -d "$FC/outside" ]] && echo 1 || echo 0)"
+# T15fix-b: one untrusted row is skipped (kept, warned, logged) and the rest is still reaped.
+fc_line="$(NEOGO_ARTIFACT_ROOT="$FC/root" "$A" begin --kind scratch --owner fc --purpose ok --ttl 3600 2>&1)"
+fc_id="${fc_line%%$'\t'*}"; fc_path="${fc_line#*$'\t'}"
+NEOGO_ARTIFACT_ROOT="$FC/root" "$A" end "$fc_id" > /dev/null 2>&1
+fc_err="$(NEOGO_ARTIFACT_ROOT="$FC/root" "$A" reap --older-than 0 2>&1 > /dev/null)"; rc=$?
+assert 'reap skips only the untrusted row: the good entry goes, the bad row stays, warned, rc 3' "$([[ $rc -eq 3 && -n "$fc_path" && ! -e "$fc_path" && -d "$FC/outside" \
+  && "$fc_err" == *"'out'"* ]] && grep -q $'^out\t' "$FC/root/registry.tsv" && grep -q 'reap-skip-corrupt id=out ' "$FC/root/artifacts.log" && echo 1 || echo 0)"
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" end out > /dev/null 2>&1; r1=$?
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" protect out --ttl 60 > /dev/null 2>&1; r2=$?
 NEOGO_ARTIFACT_ROOT="$FC/root" "$A" promote out --to evidence --keep all > /dev/null 2>&1; r3=$?

@@ -1225,7 +1225,7 @@ neogo-artifacts exec -- bash -c 'sleep 300 & echo $TMPDIR'   # TMPDIR in the roo
 
 `--json` on `status`, `procs` and `reap` prints JSON (every registry value a string;
 reap: `{"reaped":N,"removed":[{"id","path"}]}`). Exit codes: 0 ok, 1 error, 2 usage,
-3 fail closed (corrupt registry row or path, nothing deleted), 4 registry lock busy
+3 fail closed (corrupt registry row or path: nothing of it deleted; reap skips that row, reaps the rest and still exits 3), 4 registry lock busy
 after `NEOGO_LOCK_WAIT` seconds (default 10).
 
 `reap` only removes entries whose registered path is inside the root; it refuses
