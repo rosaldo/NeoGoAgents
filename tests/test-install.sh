@@ -1020,7 +1020,8 @@ project="$(sandbox maestro-scope-user-pwd)"
 run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
-assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((rule |import |adapter )')" \
+# 13 = 12 lookup/rule/import operations + the opencode artifacts adapter (T13).
+assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -cE '^      -> .*  \((rule |import |adapter )')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
 # The installer is public: its output (dry-run plan included) is English only.
 assert_eq 0 "$(printf '%s\n' "$RUN_OUT" | grep -ciE '\b(regra|recurso|registro|acrescentar|substituir|operacoes|escritas|aplicando|pendente|resumo|inalterado|remover|copiar)\b')" \
@@ -1266,6 +1267,37 @@ run_install_at "$home" "$project" --tool opencode --scope user --uninstall-looku
 assert_eq "0 neogo-maestro-lookup.cjs $oc_alien" \
   "$RUN_STATUS $(oc_lk_files)$(cksum < "$oc_plugin/neogo-maestro-lookup.cjs")" \
   "opencode lookup: --uninstall-lookup removes the .js and a leftover legacy .mjs, never the file without its marker"
+# Case: the OpenCode artifacts adapter (T13) is a plugin file of its own, never the lookup
+# file, and its target is .js (OpenCode v2.3.2 loads only .js/.ts from plugin/). Install writes it with its companion; a 2nd install changes no byte;
+# --uninstall-artifacts removes only it, --uninstall-lookup keeps it; the user's plugin stays.
+home="$(sandbox oc-artifacts-home)"
+project="$(sandbox oc-artifacts-pwd)"
+oc_plugin="$home/.config/opencode/plugin"
+mkdir -p "$oc_plugin"
+printf 'export default { id: "mine" }\n' > "$oc_plugin/mine.mjs"
+oc_art_files() { (cd "$oc_plugin" && ls | grep -E '^(mine\.mjs|neogo-artifacts.*|neogo-maestro-lookup\.js)$' | tr '\n' ' '); }
+oc_art_bytes() { cat "$oc_plugin"/neogo-artifacts* "$oc_plugin/neogo-maestro-lookup.js" | cksum; }
+oc_both="mine.mjs neogo-artifacts-core.mjs neogo-artifacts.js neogo-maestro-lookup.js "
+run_install_at "$home" "$project" --tool opencode --scope user
+assert_eq "0 $oc_both" "$RUN_STATUS $(oc_art_files)" \
+  "opencode artifacts: install writes its own plugin file and companion next to lookup and the user's"
+assert_eq "1 0" "$(grep -c 'BEGIN neogo-opencode-artifacts' "$oc_plugin/neogo-artifacts.js") $(grep -c 'neogo-opencode-artifacts' "$oc_plugin/neogo-maestro-lookup.js")" \
+  "opencode artifacts: its registration lives only in neogo-artifacts.js, never in the lookup plugin"
+assert_eq "neogo-artifacts function" "$(cd "$project" && HOME="$home" node --input-type=module -e \
+  'const m = await import(process.argv[1]); console.log(m.default.id, typeof m.default.setup)' \
+  "$oc_plugin/neogo-artifacts.js" 2>&1 | tail -n 1)" \
+  "opencode artifacts: the installed plugin imports from a cwd outside the checkout"
+oc_art_first="$(oc_art_bytes)"
+run_install_at "$home" "$project" --tool opencode --scope user
+assert_eq "0 $oc_art_first $oc_both" "$RUN_STATUS $(oc_art_bytes) $(oc_art_files)" \
+  "opencode artifacts: a 2nd install changes no byte (no duplicate)"
+run_install_at "$home" "$project" --tool opencode --scope user --uninstall-artifacts
+assert_eq "0 mine.mjs neogo-maestro-lookup.js " "$RUN_STATUS $(oc_art_files)" \
+  "opencode artifacts: --uninstall-artifacts removes only its plugin and companion"
+run_install_at "$home" "$project" --tool opencode --scope user
+run_install_at "$home" "$project" --tool opencode --scope user --uninstall-lookup
+assert_eq "0 mine.mjs neogo-artifacts-core.mjs neogo-artifacts.js " "$RUN_STATUS $(oc_art_files)" \
+  "opencode artifacts: --uninstall-lookup keeps the artifacts plugin"
 
 # Case: one harness config holds N neogo registrations, one per resource (lookup |
 # artifacts), next to the user's own entries (owner, 2026-12-03). Fixture artifacts

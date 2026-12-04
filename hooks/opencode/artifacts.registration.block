@@ -1,0 +1,16 @@
+// <!-- BEGIN neogo-opencode-artifacts -->
+// OpenCode V2 plugin of the artifact management, separate from the lookup plugin.
+// Its companion module is installed beside this file; resolved from this file, any cwd works.
+import { existsSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
+const MODULE = new URL("./neogo-artifacts-core.mjs", import.meta.url)
+if (!existsSync(MODULE)) {
+  throw new Error(
+    `neogo-artifacts plugin: companion module missing at ${fileURLToPath(MODULE)}. ` +
+    "Fix: reinstall the opencode adapter (install.sh --tool opencode)."
+  )
+}
+const { default: plugin } = await import(MODULE.href)
+export default plugin
+// <!-- END neogo-opencode-artifacts -->

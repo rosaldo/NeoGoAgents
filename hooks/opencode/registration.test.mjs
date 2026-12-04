@@ -3,7 +3,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync, unlinkSync } from "node:fs"
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync, unlinkSync, copyFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -41,7 +41,7 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
   assert.equal(text.includes("scripts/agent-lookup.py"), false)
   assert.equal(text.includes("catalog/agents.index.json"), false)
 
-  const tempRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir()
+  const tempRoot = tmpdir() // the caller's TMPDIR, never a fixed /tmp path
   const dir = mkdtempSync(join(tempRoot, "t3-registration-"))
   const pluginPath = join(dir, "neogo-maestro-lookup.js")
   const companionPath = join(dir, "neogo-maestro-lookup-index.mjs")
@@ -119,4 +119,38 @@ test("no agent roster duplicated in adapter source", () => {
     assert.ok(!text.includes("tools_declared"), `${name}: campo do indice duplicado`)
   }
   assert.equal(typeof HERE, "string")
+})
+
+test("artifacts registration: own plugin file, -artifacts marker, distinct companion, loads from any cwd", () => {
+  const block = readFileSync(new URL("./artifacts.registration.block", import.meta.url), "utf8")
+  const lines = block.replace(/\n$/, "").split("\n")
+  assert.equal(lines[0], "// <!-- BEGIN neogo-opencode-artifacts -->")
+  assert.equal(lines.at(-1), "// <!-- END neogo-opencode-artifacts -->")
+  const target = readFileSync(new URL("./artifacts.target", import.meta.url), "utf8")
+  // OpenCode v2.3.2 loads from plugin/ only files ending in .ts or .js (PluginSourceDirectory.discover):
+  // a .mjs target is installed but never loaded. Companions stay .mjs so they are never loaded as plugins.
+  assert.match(target, /\.(js|ts)\n$/, "artifacts.target must end in .js or .ts")
+  assert.equal(target, "~/.config/opencode/plugin/neogo-artifacts.js\n")
+  const companions = readFileSync(new URL("./artifacts.resource", import.meta.url), "utf8")
+    .split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.trim().split(/\s+/))
+  assert.deepEqual(companions, [["hooks/opencode/artifacts.mjs", "neogo-artifacts-core.mjs"]])
+  const lookupNames = readFileSync(new URL("./resource", import.meta.url), "utf8")
+    .split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.trim().split(/\s+/)[1])
+  assert.equal(lookupNames.includes("neogo-artifacts-core.mjs"), false, "companion name shared with lookup")
+  assert.equal(block.includes("neogo-maestro-lookup"), false, "the artifacts plugin never loads the lookup")
+
+  const dir = mkdtempSync(join(tmpdir(), "t13-artifacts-registration-"))
+  const plugin = join(dir, "neogo-artifacts.js")
+  const probe = "const m = await import(process.argv[1]); console.log(m.default.id, typeof m.default.setup)"
+  const run = () => execFileSync(process.execPath, ["--input-type=module", "-e", probe, plugin],
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  try {
+    writeFileSync(plugin, block)
+    copyFileSync(new URL("./artifacts.mjs", import.meta.url), join(dir, "neogo-artifacts-core.mjs"))
+    assert.equal(run().trim(), "neogo-artifacts function")
+    unlinkSync(join(dir, "neogo-artifacts-core.mjs"))
+    assert.throws(run, (error) => /companion module missing/.test(error.stderr) && /install\.sh --tool opencode/.test(error.stderr))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
