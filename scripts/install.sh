@@ -456,6 +456,10 @@ DRY_RUN=false            # --dry-run
 CONVERT_ONLY=false       # --convert-only
 UNINSTALL_LOOKUP=false   # --uninstall-lookup
 UNINSTALL_ARTIFACTS=false   # --uninstall-artifacts
+# Tools dropped by filter_scope whose adapter declares an artifacts registration: that
+# registration (and the core it calls) is always user scope, so it is still synced.
+ARTIFACTS_ONLY_TOOLS=()
+ARTIFACTS_DECLARED=false # set by maestro_sync when the synced tool's adapter declares artifacts
 SELECTION_ACTIVE=false   # true once any agent-level filter is applied
 _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
@@ -808,6 +812,14 @@ do_list() {
   esac
 }
 
+# tool_declares_artifacts <tool> — true when the tool's adapter (hooks/ or integrations/,
+# matched by the installer's own adapter table) declares an artifacts registration.
+tool_declares_artifacts() {
+  ARTIFACTS_DECLARED=false
+  maestro_sync "$1" user 0 artifacts >/dev/null || return 1
+  $ARTIFACTS_DECLARED
+}
+
 # filter_scope — drop tools whose tools.json scope.<SCOPE> is false. An explicit
 # --tool must warn, not fail silently or write to a destination that scope does
 # not own; the wizard can also select an out-of-scope tool.
@@ -818,6 +830,10 @@ filter_scope() {
   for t in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
     if tool_scope_allows "$t" "$SCOPE"; then
       kept+=("$t")
+    elif tool_declares_artifacts "$t"; then
+      ARTIFACTS_ONLY_TOOLS+=("$t")
+      warn "$t: tools.json has no '$SCOPE' destination (scope.$SCOPE=false). Only its artifacts registration (always user scope) is synced for '$t'."
+      dim  "      Fix: rerun with --scope $other to also install its agents and lookup."
     else
       warn "$t: tools.json has no '$SCOPE' destination (scope.$SCOPE=false). Nothing written for '$t'."
       dim  "      Fix: rerun with --scope $other, or omit --tool to install all in-scope tools."
@@ -2021,9 +2037,11 @@ bin_record() {
     && mv -f "$tmp" "$m" || { rm -f -- "$tmp"; return 1; }
 }
 
+# install_artifacts_bin [tool...] — the neogo-artifacts core plus the launcher wrappers of the
+# given tools (launcher.bins in tools.json) in $HOME/bin.
 install_artifacts_bin() {
   local bin="$HOME/bin" t name tmp h names=(neogo-artifacts)
-  for t in "${SELECTED_TOOLS[@]}"; do
+  for t in "$@"; do
     for name in $(bin_wrapper_name "$t"); do names+=("$name"); done
   done
   mkdir -p "$bin"
@@ -3651,6 +3669,8 @@ try:
               "use all, %s" % " or ".join(RESOURCES))
     adapter_scope = "repo" if SCOPE == "project" else "user"
     tool_items = [item for item in discovered if item["entry"]["id"] == TOOL]
+    if any(item["resource"] == "artifacts" for item in tool_items):
+        print("RESOURCE\tartifacts")
     selected = [item for item in tool_items if RESOURCE in ("all", item["resource"])]
     # Several registrations may share one target file: each one starts from what the
     # previous one leaves (None = file removed), never from the bytes on disk.
@@ -3758,6 +3778,7 @@ PY
       APPLY)   ok "Maestro: $label -> $target ($action)" ;;
       PENDING) dim "  $label" ;;
       SUMMARY) dim "  $label" ;;
+      RESOURCE) [[ "$label" != artifacts ]] || ARTIFACTS_DECLARED=true ;;
     esac
   done <<< "$out"
 }
@@ -3957,6 +3978,10 @@ main() {
       if tool_scope_allows "$t" "$SCOPE"; then
         SELECTED_TOOLS+=("$t")
         printf "  ${C_GREEN}[*]${C_RESET}  %s  ${C_DIM}$SCOPE scope${C_RESET}\n" "$(tool_label "$t")"
+      elif $UNINSTALL_ARTIFACTS && tool_declares_artifacts "$t"; then
+        # The core is removed per user: an artifacts registration left behind would call nothing.
+        ARTIFACTS_ONLY_TOOLS+=("$t")
+        printf "  ${C_GREEN}[*]${C_RESET}  %s  ${C_DIM}artifacts only (user scope)${C_RESET}\n" "$(tool_label "$t")"
       else
         printf "  ${C_DIM}[ ]  %s  not in $SCOPE scope${C_RESET}\n" "$(tool_label "$t")"
       fi
@@ -3965,7 +3990,7 @@ main() {
 
   filter_scope
 
-  if [[ ${#SELECTED_TOOLS[@]} -eq 0 ]]; then
+  if [[ ${#SELECTED_TOOLS[@]} -eq 0 && ${#ARTIFACTS_ONLY_TOOLS[@]} -eq 0 ]]; then
     warn "No tools available in '$SCOPE' scope. Nothing to install."
     printf "\n"
     dim "  Tip: use --tool <name> --scope user|project to pick one."
@@ -3984,9 +4009,14 @@ main() {
       compgen -G "$REPO_ROOT/hooks/*/artifacts.registration.block" >/dev/null \
         || compgen -G "$REPO_ROOT/integrations/*/artifacts.registration.block" >/dev/null || exit 0
     fi
-    for _u in "${SELECTED_TOOLS[@]}"; do
+    for _u in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
       maestro_sync "$_u" "$SCOPE" "$($DRY_RUN && echo 3 || echo 2)" "$_res" || exit 1
     done
+    if $UNINSTALL_ARTIFACTS; then
+      for _u in ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; do
+        maestro_sync "$_u" user "$($DRY_RUN && echo 3 || echo 2)" artifacts || exit 1
+      done
+    fi
     exit 0
   fi
 
@@ -4006,7 +4036,11 @@ main() {
     printf "  Agents:  %s   Mode: copy\n" "$agents"
     printf "  Plan (destinations from tools.json, --path/env applied):\n"
     local _t _cap
-    for _t in "${SELECTED_TOOLS[@]}"; do
+    for _t in ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; do
+      printf '    - %s (artifacts only, user scope)\n' "$_t"
+      maestro_sync "$_t" user 0 artifacts || exit 1
+    done
+    for _t in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
       printf '    - %s\n' "$_t"
       tool_plan_operations "$_t" "$SCOPE"
       maestro_sync "$_t" "$SCOPE" 0 || exit 1
@@ -4015,6 +4049,8 @@ main() {
       [[ "$_cap" -gt 0 && "$agents" -gt "$_cap" ]] && \
         warn "$_t before $OPENCODE_QUIET_CAP_VERSION can silently skip ~$(( agents - _cap )) of $agents (anomalyco/opencode#27988)"
     done
+    # Outside user scope the core still goes to HOME when a planned registration calls it.
+    if [[ "$SCOPE" != user ]] && $ARTIFACTS_DECLARED; then printf '      %s/bin/neogo-artifacts\n' "$HOME"; fi
     printf "\n"; exit 0
   fi
 
@@ -4068,8 +4104,18 @@ main() {
     done
   fi
 
-  # neogo-artifacts + harness wrappers in $HOME/bin: user-level, so user scope only.
-  if [[ "$SCOPE" == user ]]; then install_artifacts_bin; fi
+  # Artifacts registrations are always user scope: sync those of the tools kept out of scope.
+  for t in ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; do
+    maestro_sync "$t" user 1 artifacts || exit 1
+  done
+  # neogo-artifacts core + harness wrappers in $HOME/bin are user-level: always in user scope;
+  # in another scope the core alone, as soon as a synced tool registered artifacts (the
+  # registration calls it). Parallel workers sync in their own process, so ask again.
+  if [[ "$SCOPE" != user ]] && $use_parallel && ! $ARTIFACTS_DECLARED; then
+    for t in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do tool_declares_artifacts "$t" && break; done
+  fi
+  if [[ "$SCOPE" == user ]]; then install_artifacts_bin ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}
+  elif $ARTIFACTS_DECLARED; then install_artifacts_bin; fi
 
   # Done box
   local msg="  Done!  Installed $installed tool(s)."

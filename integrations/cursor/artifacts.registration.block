@@ -1,0 +1,9 @@
+"BEGIN neogo-cursor-artifacts": ""
+,"version": 1
+,"hooks": {
+  "sessionStart": [{"neogo": "artifacts", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}],
+  "subagentStart": [{"neogo": "artifacts", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}],
+  "beforeShellExecution": [{"neogo": "artifacts", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\"", "timeout": 5}],
+  "sessionEnd": [{"neogo": "artifacts", "command": "node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}]
+}
+,"END neogo-cursor-artifacts": ""

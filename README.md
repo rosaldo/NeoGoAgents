@@ -1193,7 +1193,10 @@ time trust the PID alone).
 **Launcher and wrappers.** A user-scope install copies the helper to
 `$HOME/bin/neogo-artifacts` and, for each selected harness, one wrapper per name in
 its `launcher.bins` in `tools.json` (for example `$HOME/bin/claude` for Claude Code;
-copies, never links into this repository; a harness without `launcher.bins` gets none). The wrapper runs the real binary (the first one in `PATH`
+copies, never links into this repository; a harness without `launcher.bins` gets none). Any other
+install that writes an artifacts registration (always user scope, whatever `--scope`; a
+project-only tool given with `--tool` in user scope gets that registration only) also
+copies the helper, since the registration calls it. The wrapper runs the real binary (the first one in `PATH`
 that is not itself, not in its directory and not another wrapper; none found:
 exit 127 with a message) as `neogo-artifacts exec -- <real> <args>`: reap at entry,
 then the harness runs as its own session (session scratch as `TMPDIR`, caches,

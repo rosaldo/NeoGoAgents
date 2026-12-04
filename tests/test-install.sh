@@ -271,8 +271,33 @@ assert_eq 1 "$([[ "$RUN_OUT" == *"cursor: tools.json has no 'user' destination"*
   "out-of-scope tool warns with the exact scope and cause"
 assert_eq 1 "$([[ "$RUN_OUT" == *'Fix: rerun with --scope project'* ]] && echo 1 || echo 0)" \
   "out-of-scope warning names the fix"
-assert_eq 0 "$(find "$home" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under HOME"
+# The artifacts registration is always user scope, whatever the lookup's scope: an
+# out-of-scope tool whose adapter declares one still gets exactly that registration, its
+# install-dir and the core it calls (K-M1: the core was only installed in user scope).
+ck_target="$(sed -n '1s|^~/||p' "$REPO_ROOT/integrations/cursor/artifacts.target")"
+ck_dir="$(sed -n '1s|^~/||p' "$REPO_ROOT/integrations/cursor/artifacts.install-dir")"
+ck_expect="$(printf '%s\n' bin/.neogo-agents-bin bin/neogo-artifacts "$ck_target" "$ck_dir/artifacts.mjs" | sort)"
+ck_files() { (cd "$1" && find . -type f | sed 's|^\./||' | sort); }
+assert_eq "$ck_expect" "$(ck_files "$home")" \
+  "out-of-scope tool writes only its artifacts registration, install-dir and core under HOME"
+assert_eq 1 "$([[ "$RUN_OUT" == *"Only its artifacts registration (always user scope) is synced for 'cursor'"* ]] && echo 1 || echo 0)" \
+  "out-of-scope warning says the artifacts registration is still synced"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "out-of-scope tool writes nothing under PWD"
+run_install_at "$home" "$project" --uninstall-artifacts
+assert_eq 0 "$RUN_STATUS" "--uninstall-artifacts (user scope, no --tool) exits 0"
+assert_eq 0 "$(grep -c 'neogo' "$home/$ck_target")" \
+  "--uninstall-artifacts in user scope removes the artifacts registration of a project-only tool"
+assert_eq "$ck_target" "$(ck_files "$home")" "--uninstall-artifacts removes the core and the install-dir"
+
+home="$(sandbox in-scope-project-core)"
+project="$(sandbox in-scope-project-core-pwd)"
+run_install_at "$home" "$project" --tool cursor --scope project
+assert_eq 0 "$RUN_STATUS" "--tool cursor --scope project exits 0"
+assert_eq "$ck_expect" "$(ck_files "$home")" \
+  "project scope still installs the core its user-scope artifacts registration calls"
+run_install_at "$home" "$project" --tool cursor --uninstall-artifacts
+assert_eq "$ck_target" "$(ck_files "$home")" \
+  "--tool <project-only> --uninstall-artifacts in user scope removes its artifacts registration and the core"
 
 home="$(sandbox out-of-scope-project)"
 project="$(sandbox out-of-scope-project-pwd)"

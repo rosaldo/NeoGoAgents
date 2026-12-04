@@ -129,7 +129,8 @@ if not errors:
     check(not bad_pointers(reg_text), "sem ponteiros de CLI/indice divergentes no modelo do alvo",
           "remova ponteiros invalidos: " + ", ".join(bad_pointers(reg_text)))
 
-    check(not (ROOT / "hooks" / "cursor").exists(),
+    # hooks/cursor/ holds the artifacts hook code; the registration (block/target) lives only here.
+    check(not any((ROOT / "hooks" / "cursor" / name).exists() for name in ("registration.block", "target")),
           "sem registro externo em hooks/cursor",
           "use apenas integrations/cursor/ como raiz do adapter")
     rule_bullets = [line for line in RULE.read_text(encoding="utf-8").splitlines()
