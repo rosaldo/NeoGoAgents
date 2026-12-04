@@ -1,0 +1,9 @@
+"BEGIN neogo-qwen-artifacts": ""
+,"hooks": {
+  "SessionStart": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}]}],
+  "SubagentStart": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}]}],
+  "SubagentStop": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}]}],
+  "PreToolUse": [{"neogo": "artifacts", "matcher": "^run_shell_command$", "hooks": [{"type": "command", "command": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\"", "timeout": 10000}]}],
+  "SessionEnd": [{"neogo": "artifacts", "hooks": [{"type": "command", "command": "exec node \"@NEOGO_INSTALL_DIR@/artifacts.mjs\""}]}]
+}
+,"END neogo-qwen-artifacts": ""
