@@ -120,7 +120,8 @@ if not errors:
           and "tools_status" not in reg_text and INDEX_TOKEN not in reg_text,
           "sem bloco de nomes, slugs, descricoes, ferramentas ou indice duplicados",
           "remova qualquer lista de agentes, descricao ou campo do indice do modelo")
-    check(not (ROOT / "hooks" / "antigravity").exists(),
+    # hooks/antigravity/ holds the artifacts hook code; the registration (block/target) lives only here.
+    check(not any((ROOT / "hooks" / "antigravity" / name).exists() for name in ("registration.block", "target")),
           "sem staging manual em hooks/antigravity",
           "use apenas integrations/antigravity/ como raiz do adapter")
     check(not bad_pointers(reg_text), "sem ponteiros de CLI/indice divergentes no modelo do alvo",
