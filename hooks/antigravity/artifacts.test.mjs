@@ -149,7 +149,7 @@ test("a cwd that is not an absolute string never reaches policy: the hook's own 
 
 for (const rc of [1, 2, 4]) {
   test(`policy rc ${rc} (error, not deny) fails open: allowed, visible stderr warning`, () => {
-    const r = hook(pre("until pgrep -f x; do :; done", "c9"), { HOME: stubCore(`echo "core broke" >&2; exit ${rc}`) })
+    const r = hook(pre("until pgrep -f x; do :; done", "c9"), { HOME: stubCore(`cat > /dev/null; echo "core broke" >&2; exit ${rc}`) })
     assert.equal(r.status, 0)
     assert.equal(r.stdout, "", "no decision: the command is allowed")
     assert.match(r.stderr, new RegExp(`policy exited ${rc}: core broke`))

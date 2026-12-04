@@ -116,7 +116,8 @@ test("sessionEnd returns in < 200 ms and the detached end + reap ends the sessio
   assert.equal(r.stdout, "")
   assert.ok(r.ms < 200, `sessionEnd took ${r.ms.toFixed(0)} ms`)
   await exited
-  await until(() => row("s1")?.[8] === undefined || row("s1")[8] !== "active")
+  // The core ends the rows one by one: wait for both (the same bound), then assert both.
+  await until(() => row("s1")?.[8] !== "active" && row("s1", "ag1")?.[8] !== "active")
   assert.notEqual(row("s1")?.[8], "active")
   assert.notEqual(row("s1", "ag1")?.[8], "active")
 })
@@ -152,7 +153,7 @@ test("beforeShellExecution always passes --id to policy (the conversation, even 
 
 for (const rc of [1, 2, 4]) {
   test(`policy rc ${rc} (error, not deny) fails open: allowed, visible stderr warning`, () => {
-    const h = stubCore(`echo "core broke" >&2; exit ${rc}`)
+    const h = stubCore(`cat > /dev/null; echo "core broke" >&2; exit ${rc}`)
     const r = hook({ hook_event_name: "beforeShellExecution", conversation_id: "s9", command: "until pgrep -f x; do :; done" }, { HOME: h })
     assert.equal(r.status, 0)
     assert.equal(r.stdout, "", "no decision: the command is allowed")

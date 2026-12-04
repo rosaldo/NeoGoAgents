@@ -28,7 +28,30 @@ INSTALL="$SCRIPT_DIR/install.sh"
 . "$SCRIPT_DIR/lib.sh"
 
 VERBOSE=false
-[[ "${1:-}" == "-v" ]] && VERBOSE=true
+# The cases are split into PARTS parts that share no state (only the helpers outside
+# them): --part K/PARTS runs part K alone, so the gate runs the parts in parallel.
+# Without --part every part runs, in order.
+PARTS=5
+PART=''
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -v) VERBOSE=true ;;
+    --part) PART="${2:-}"; shift ;;
+    *) echo "usage: $0 [-v] [--part K/$PARTS]" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ -n "$PART" ]]; then
+  [[ "$PART" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ && "${BASH_REMATCH[2]}" == "$PARTS" \
+    && "${BASH_REMATCH[1]}" -le "$PARTS" ]] \
+    || { echo "error: --part must be K/$PARTS with 1 <= K <= $PARTS (got '$PART')" >&2; exit 2; }
+  PART="${BASH_REMATCH[1]}"
+fi
+# in_part <k> — true when part k's cases run in this invocation.
+in_part() {
+  [[ "$1" -ge 1 && "$1" -le "$PARTS" ]] || { echo "error: in_part $1 is outside 1..$PARTS — update PARTS" >&2; exit 2; }
+  [[ -z "$PART" || "$PART" == "$1" ]]
+}
 
 passed=0
 failed=0
@@ -170,6 +193,7 @@ echo ""
 
 # ---------------------------------------------------------------------------
 # 1. Help and listings
+if in_part 2; then
 # ---------------------------------------------------------------------------
 echo "help + listings"
 
@@ -311,6 +335,8 @@ assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "out-of-scope tool 
 # ---------------------------------------------------------------------------
 # 3. Default destination + --path override
 # ---------------------------------------------------------------------------
+fi
+if in_part 4; then
 echo ""
 echo "destinations"
 
@@ -434,6 +460,8 @@ assert_eq "$TOTAL_AGENTS" "$(count_md "$cfg")" \
 # ---------------------------------------------------------------------------
 # 4. Paths with spaces (regression: word-splitting in the install loop)
 # ---------------------------------------------------------------------------
+fi
+if in_part 3; then
 echo ""
 echo "paths with spaces"
 
@@ -466,6 +494,8 @@ assert_eq 0 "$(find "$home" -maxdepth 1 -name 'My' -o -maxdepth 1 -name 'Agents'
 # workers actually copy anything. That race is invisible on main only because
 # the workers currently install nothing at all. See the PR discussion.
 # ---------------------------------------------------------------------------
+fi
+if in_part 4; then
 echo ""
 echo "parallel workers"
 
@@ -508,6 +538,8 @@ xfail_eq 1 "$(count_md "$dest")" \
 # ---------------------------------------------------------------------------
 # 5. Selection filters
 # ---------------------------------------------------------------------------
+fi
+if in_part 5; then
 echo ""
 echo "selection"
 
@@ -564,6 +596,8 @@ assert_eq "$first" "$(count_md "$dest")" "re-running installs the same set, not 
 # runs against the mirror. Directories are copied, not linked: `find` does not
 # descend into a symlinked starting point, so linked divisions read as empty.
 # ---------------------------------------------------------------------------
+fi
+if in_part 3; then
 echo ""
 echo "skills"
 
@@ -770,6 +804,8 @@ assert_eq 1 "$([[ ! -e "$home/.claude/skills/bin-skill" && "$RUN_OUT" == *downlo
 # only for versions that still drop agents silently. A fake `opencode --version`
 # on PATH keeps these cases offline and deterministic.
 # ---------------------------------------------------------------------------
+fi
+if in_part 5; then
 echo ""
 echo "opencode version-aware cap warning"
 
@@ -789,8 +825,10 @@ run_install_oc_version() {
   return 0
 }
 
+fi
 # warned — 1 when the last dry-run emitted the #27988 warning.
 warned() { [[ "$RUN_OUT" == *"#27988"* ]] && echo 1 || echo 0; }
+if in_part 5; then
 
 home="$(sandbox oc-bug-report-version)"
 run_install_oc_version "$home" "1.15.3"
@@ -838,6 +876,7 @@ assert_eq 0 "$(warned)" "OPENCODE_BIN probes the chosen binary, not the first on
 # ---------------------------------------------------------------------------
 # 9. Maestro lookup sync is fused into install_tool (T4)
 # ---------------------------------------------------------------------------
+fi
 echo ""
 echo "maestro lookup sync (per tool/scope)"
 
@@ -889,6 +928,7 @@ for rel in sorted(set(before) | set(after)):
 PY
 }
 
+if in_part 5; then
 # Case 4: --dry-run prints the exact operation set and writes nothing.
 home="$(sandbox maestro-dry)"
 project="$(sandbox maestro-dry-pwd)"
@@ -1188,6 +1228,8 @@ assert_eq 0 "$([[ -e "$codex_dir" ]] && echo 1 || echo 0)" "codex lookup: --unin
 assert_eq 0 "$(cat "$home/.codex/config.toml" 2>/dev/null | grep -c 'neogo-codex-maestro-lookup')" \
   "codex lookup: --uninstall-lookup removes the config.toml block"
 
+fi
+if in_part 4; then
 # Case: the Codex artifact adapter (T14) has its own config.toml block (marker
 # neogo-codex-artifacts), next to the lookup block: the five lifecycle events run only
 # the installed artifacts.mjs (SessionEnd within Codex's 3 s cap, PreToolUse above the
@@ -1303,6 +1345,8 @@ run_install_at "$home" "$project" --tool opencode --scope user --uninstall-looku
 assert_eq "0 neogo-maestro-lookup.cjs $oc_alien" \
   "$RUN_STATUS $(oc_lk_files)$(cksum < "$oc_plugin/neogo-maestro-lookup.cjs")" \
   "opencode lookup: --uninstall-lookup removes the .js and a leftover legacy .mjs, never the file without its marker"
+fi
+if in_part 5; then
 # Case: the OpenCode artifacts adapter (T13) is a plugin file of its own, never the lookup
 # file, and its target is .js (OpenCode v2.3.2 loads only .js/.ts from plugin/). Install writes it with its companion; a 2nd install changes no byte;
 # --uninstall-artifacts removes only it, --uninstall-lookup keeps it; the user's plugin stays.
@@ -1335,6 +1379,8 @@ run_install_at "$home" "$project" --tool opencode --scope user --uninstall-looku
 assert_eq "0 mine.mjs neogo-artifacts-core.mjs neogo-artifacts.js " "$RUN_STATUS $(oc_art_files)" \
   "opencode artifacts: --uninstall-lookup keeps the artifacts plugin"
 
+fi
+if in_part 3; then
 # Case: one harness config holds N neogo registrations, one per resource (lookup |
 # artifacts), next to the user's own entries (owner, 2026-12-03). Fixture artifacts
 # registrations live only in the repo copy. Reinstalling twice changes nothing;
@@ -1345,6 +1391,7 @@ assert_eq "0 mine.mjs neogo-artifacts-core.mjs neogo-artifacts.js " "$RUN_STATUS
 mr_repo="$(sandbox multi-res-repo)/NeoGoEcoSystem/NeoGoAgents"
 mkdir -p "$mr_repo"
 tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$mr_repo" -xf -
+fi
 # artifacts_fixture <repo> — fixture artifacts registrations (claude JSON, codex TOML, opencode
 # plugin file) next to the lookup ones, written only into a repo copy.
 artifacts_fixture() {
@@ -1387,6 +1434,7 @@ export { default } from "./neogo-artifacts-core.mjs"
 // <!-- END neogo-opencode-artifacts -->
 EOF
 }
+if in_part 3; then
 artifacts_fixture "$mr_repo"
 home="$(sandbox multi-res-home)"
 project="$(sandbox multi-res-pwd)"
@@ -1468,6 +1516,8 @@ REPO_PATTERNS=("$mr_repo")
 assert_eq "0 1" "$(repo_refs "$mr_refs/sibling") $(repo_refs "$mr_refs/inside")" \
   "anti-reference: <repo>-scratch is not a reference to <repo>; <repo>/scripts is"
 
+fi
+if in_part 2; then
 # Case: an artifacts registration is merged by the shape of its own block, with no harness
 # name in the installer (owner, 2026-12-03): an event container under hooks.events with a
 # sibling flag hooks.enabled and a top-level version (zcode-like), the marker on the hook
@@ -1633,6 +1683,8 @@ mkdir -p "$dt_home/.copilot"
 assert_eq "copilot:1" "$(dt_probe | cut -d' ' -f1)" "detect: ~/.copilot detects copilot"
 assert_eq "copilot:0" "$(dt_probe COPILOT_HOME="$dt_home/nope" | cut -d' ' -f1)" "detect: a set COPILOT_HOME replaces ~/.copilot"
 
+fi
+if in_part 1; then
 # Case: global acceptance (owner, 2026-12-01) — every harness, both scopes,
 # installed from a repo copy named .../NeoGoEcoSystem/NeoGoAgents: nothing the
 # installer writes references the repo (absolute path, folder name or the
@@ -1733,6 +1785,8 @@ for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
   assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node fails"
 done
 
+fi
+if in_part 3; then
 # T10: neogo-artifacts and the harness wrapper are copied to $HOME/bin; the launcher runs a
 # session and cleans it; the wrapper finds the real binary past itself; uninstall removes only ours.
 t10_home="$(sandbox t10-bin)"
@@ -1766,6 +1820,8 @@ assert_eq "3 mine 1" "$RUN_STATUS $(cat "$t10_foreign/bin/claude") $([[ "$RUN_OU
 run_install "$t10_home" --uninstall-artifacts
 assert_eq "0 $t10_before 1" "$RUN_STATUS $(ls -A "$t10_home/bin") $([[ "$RUN_OUT" == *"removed $t10_home/bin/claude"* ]] && echo 1 || echo 0)" "T10: --uninstall-artifacts removes exactly what the installer put in \$HOME/bin"
 
+fi
+if in_part 5; then
 # T10 (QA round 2): fail-open for any launcher failure before CMD starts (M1), PATH entries the
 # wrapper must not trust (M2, B3), a manifest that knows what it installed (B1), and a temp file
 # that never follows a pre-existing symlink (B2).
@@ -1968,6 +2024,8 @@ run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-artifacts; hy_rc+
 assert_eq "0 0 x other agency-agents-router 0 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg") $(ls "$hy_home/.hermes/plugins" | grep -c neogo)" \
   "hermes: --uninstall-artifacts twice removes its block, its plugins.enabled value and its plugin dir"
 
+fi
+if in_part 4; then
 # Case: installing never writes into the checkout, not even ignored files (owner, 2026-12-03):
 # the converter used to render integrations/<tool>/ in the repo. A git copy of the tracked
 # files installs every tool in both scopes; git status --ignored stays empty.
@@ -1993,6 +2051,7 @@ uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc+=" $?"
 assert_eq "0 3" "$cl_rc" \
   "vibe verify: ignored converter output does not count, a new untracked adapter file does"
 
+fi
 # ---------------------------------------------------------------------------
 echo ""
 if [[ $xfailed -gt 0 ]]; then

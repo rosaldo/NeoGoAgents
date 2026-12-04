@@ -153,7 +153,7 @@ test("PreToolUse always passes --id to policy (the session, or NEOGO_ART_ID unde
 
 for (const rc of [1, 2, 4]) {
   test(`policy rc ${rc} (error, not deny) fails open: allowed, visible stderr warning`, () => {
-    const h = stubCore('echo "denied: should not count" ; echo "core broke" >&2; exit ' + rc)
+    const h = stubCore('cat > /dev/null; echo "denied: should not count" ; echo "core broke" >&2; exit ' + rc)
     const r = bash("until pgrep -f x; do :; done", "s9", { HOME: h })
     assert.equal(r.status, 0)
     assert.equal(r.stdout, "", "no decision: the command is allowed")

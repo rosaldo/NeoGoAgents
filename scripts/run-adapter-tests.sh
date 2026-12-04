@@ -2,7 +2,7 @@
 #
 # run-adapter-tests.sh — runs the node tests of every harness adapter, found by glob
 # (hooks/*/*.test.mjs and integrations/*/*.test.mjs): a new adapter's tests join the gate
-# and CI with no list to update. Every file runs; each failure is shown, then the run fails.
+# and CI with no list to update. Every file runs, all at once; each failure is shown, then the run fails.
 #
 # Usage: scripts/run-adapter-tests.sh [ROOT]     (ROOT: a checkout; default this repo)
 # Exit codes: 0 every test passed · 1 a test failed, none was found, or node is missing
@@ -16,11 +16,21 @@ if [[ ${#tests[@]} -eq 0 ]]; then
   echo "error: no hooks/*/*.test.mjs or integrations/*/*.test.mjs under $root — restore them" >&2
   exit 1
 fi
+# Every file runs at once (one node per file, each in the background): run one after
+# another, the files add up to minutes and this script would set the gate's floor.
+out_dir="$(mktemp -d "${TMPDIR:-/tmp}/adapter-tests.XXXXXX")" || { echo "error: cannot create a scratch directory — check TMPDIR" >&2; exit 1; }
+trap 'wait; rm -rf -- "$out_dir"' EXIT
+pids=()
+for i in "${!tests[@]}"; do
+  node --test "${tests[$i]}" > "$out_dir/$i" 2>&1 < /dev/null &
+  pids+=("$!")
+done
 failed=0
-for t in "${tests[@]}"; do
+for i in "${!tests[@]}"; do
+  t="${tests[$i]}"
   echo "-> node --test ${t#"$root"/}"
-  if ! out="$(node --test "$t" 2>&1)"; then
-    printf '%s\n' "$out"
+  if ! wait "${pids[$i]}"; then
+    cat "$out_dir/$i"
     echo "error: ${t#"$root"/} failed" >&2
     failed=$((failed + 1))
   fi

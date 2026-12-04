@@ -132,7 +132,7 @@ function stubHome(rc) {
   const h = mkdtempSync(join(box, "stub."))
   mkdirSync(join(h, "bin"))
   writeFileSync(join(h, "bin", "neogo-artifacts"),
-    `#!/bin/sh\nprintf '%s\\n' "$@" >> "${h}/argv"\necho "core broke" >&2\nexit ${rc}\n`, { mode: 0o755 })
+    `#!/bin/sh\ncat > /dev/null\nprintf '%s\\n' "$@" >> "${h}/argv"\necho "core broke" >&2\nexit ${rc}\n`, { mode: 0o755 })
   return h
 }
 

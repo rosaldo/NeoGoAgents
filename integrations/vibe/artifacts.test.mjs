@@ -163,7 +163,7 @@ test("pre_tool always passes --id to policy (the session, even with no NEOGO_ART
 
 for (const rc of [1, 2, 4]) {
   test(`policy rc ${rc} (error, not deny) fails open: allowed, visible stderr warning`, () => {
-    const h = stubCore(`echo "core broke" >&2; exit ${rc}`)
+    const h = stubCore(`cat > /dev/null; echo "core broke" >&2; exit ${rc}`)
     const r2 = hook(ev("pre_tool", { session_id: "s9", tool_name: "file_system.bash",
       tool_input: { command: "until pgrep -f x; do :; done" } }), { HOME: h })
     assert.equal(r2.status, 0)

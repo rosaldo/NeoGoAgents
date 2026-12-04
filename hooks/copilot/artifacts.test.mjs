@@ -156,7 +156,7 @@ test("preToolUse always passes --id to policy (the session, even with no NEOGO_A
 
 for (const rc of [1, 2, 4]) {
   test(`policy rc ${rc} (error, not deny) fails open: exit 0, allowed, visible stderr warning`, () => {
-    const r = bash("until pgrep -f x; do :; done", "s9", { HOME: stubCore(`echo "core broke" >&2; exit ${rc}`) })
+    const r = bash("until pgrep -f x; do :; done", "s9", { HOME: stubCore(`cat > /dev/null; echo "core broke" >&2; exit ${rc}`) })
     assert.equal(r.status, 0, "a non-zero exit would make Copilot deny")
     assert.equal(r.stdout, "", "no decision: the command is allowed")
     assert.match(r.stderr, new RegExp(`policy exited ${rc}: core broke`))
