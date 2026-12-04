@@ -1,0 +1,10 @@
+{
+  "id": "neogo-artifacts",
+  "name": "NeoGo artifacts",
+  "description": "Relays session, subagent and exec events to the neogo-artifacts core.",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

@@ -1,0 +1,3 @@
+"BEGIN neogo-openclaw-artifacts": ""
+,"plugins": {"load": {"paths": ["@NEOGO_INSTALL_DIR@"]}}
+,"END neogo-openclaw-artifacts": ""

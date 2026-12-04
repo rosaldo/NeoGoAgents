@@ -88,6 +88,14 @@ integrations/kimi/*/
 !integrations/openclaw/verify-sandbox.py
 !integrations/openclaw/install-dir
 !integrations/openclaw/resource
+!integrations/openclaw/artifacts.mjs
+!integrations/openclaw/artifacts.test.mjs
+!integrations/openclaw/artifacts.registration.test.mjs
+!integrations/openclaw/artifacts.registration.block
+!integrations/openclaw/artifacts.target
+!integrations/openclaw/artifacts.install-dir
+!integrations/openclaw/artifacts.resource
+!integrations/openclaw/openclaw.plugin.json
 !integrations/kimi/README.md
 integrations/codex/agents/*
 integrations/osaurus/agency-*/
