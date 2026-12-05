@@ -25,9 +25,10 @@ jobs:
         with:
           version: "latest"
 
+      # Same files as the gate (commit.sh): every tracked or untracked, non-ignored *.sh.
       - name: Shell syntax
         run: |
-          for f in scripts/*.sh; do bash -n "$f"; done
+          git ls-files -co --exclude-standard '*.sh' | while read -r f; do bash -n "$f"; done
 
       # Every harness adapter's node tests, found by glob (hooks/*/ and integrations/*/), plus
       # the canary that a broken one fails the run. commit.sh runs the same two scripts.

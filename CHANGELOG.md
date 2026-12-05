@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.59.5** (2026-12-05) · `test` — the CI shell-syntax step checks every tracked *.sh, the same set as the gate
 - **v2.59.4** (2026-12-05) · `fix` — neogo-artifacts policy: the IFS rule also catches for/select IFS, printf -vIFS, namerefs declared apart (r=IFS, r+=IFS), ${IFS=x}/${IFS:=x}, ${ …; } bodies, arithmetic IFS assignments (=, op=, ++, --), exec {IFS}>file, an IFS prefix on eval/source/a function defined in the command or a command word built from $ or a backtick, and a $ before the IFS word inside a loop or function
 - **v2.59.3** (2026-12-05) · `fix` — adapter tests: load-tolerant time bounds that still tell detached from waited and killed from not (slow-core hooks under 4 s vs a 6 s core, killed core under 10 s vs a 30 s sleep, real-core end under 1 s); a loaded gate no longer fails them
 - **v2.59.2** (2026-12-04) · `docs` — README: the artifacts section describes the current behaviour (reap skips untrusted rows and stops tagged orphans of a dead harness, the IFS rule fails closed, uninstall with --tool keeps a shared core) and which harnesses were checked in real sessions, with the reason for each one not tested

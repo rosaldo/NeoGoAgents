@@ -128,6 +128,11 @@ printf 'if then\n' > "$T/broken.sh"; git -C "$T" add broken.sh
 "$T/scripts/commit.sh" fix "broken shell" > "$WORK/out" 2>&1
 check "gate failure blocks the commit" '[[ $? -ne 0 && "$(git -C "$T" rev-parse HEAD)" == "$head_before" ]]'
 check "gate failure leaves VERSION and tags alone" '[[ "$(cat "$T/VERSION")" == 2.0.0 && -z "$(git -C "$T" tag -l v2.0.1)" ]]'
+# Gate = CI: the workflow's "Shell syntax" step must check the same files as the gate,
+# so the broken .sh outside scripts/ fails it too (run under the shell Actions uses).
+ci_syntax="$(sed -n '/name: Shell syntax/,/^ *- /{/^ *run: |/,/^ *$/p}' "$REPO_ROOT/.github/workflows/test-install.yml" | sed '1d;s/^ *//')"
+(cd "$T" && bash --noprofile --norc -eo pipefail -c "$ci_syntax") > "$WORK/out" 2>&1
+check "the CI shell-syntax step fails on a broken .sh outside scripts/" '[[ $? -ne 0 && -n "$ci_syntax" ]]'
 
 git -C "$T" rm -q --cached broken.sh; rm "$T/broken.sh"
 
