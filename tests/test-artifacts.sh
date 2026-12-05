@@ -384,6 +384,16 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   kill -KILL "$k_hk"; for (( i = 0; i < 30; i++ )); do alive "$k_hk" || break; sleep 0.1; done
   NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
   assert 'reap stops a tagged orphan of a dead harness and frees its row' "$(! alive "$k_orph" && [[ -n "$hk_path" && ! -e "$hk_path" ]] && logged "kill pid=$k_orph tag=${ks}k sig=TERM" && echo 1 || echo 0)"
+  # M-fb1: a session known only through an untrusted row (times not numeric) never decides a kill.
+  true & k_hc=$!; wait "$k_hc"
+  "$A" session-begin --session "${ks}c" --harness-pid "$k_hc" > /dev/null 2>&1
+  awk -F '\t' -v OFS='\t' -v s="${ks}c" '$0 !~ /^#/ && $11 == s { $6 = "xx"; $7 = "yy" } { print }' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" \
+    && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"
+  spawn "${ks}c/w"; k_cw=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=2 with_timeout 15 "$A" reap > /dev/null 2>&1
+  assert 'reap never kills for a session whose registry row is untrusted' "$(alive "$k_cw" && logged "orphan-skip tag=${ks}c reason=corrupt-row" && ! logged "tag=${ks}c/w sig=" && echo 1 || echo 0)"
+  awk -F '\t' -v s="${ks}c" '$0 ~ /^#/ || $11 != s' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" \
+    && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"   # drop the bad row: later cases expect rc 0
   # Live harness: its tagged child and its row are untouched by reap.
   "$TIMEOUT_BIN" 60 sleep 300 & k_hl=$!; PROC_PIDS+=("$k_hl")
   hl_line="$("$A" session-begin --session "${ks}l" --harness-pid "$k_hl" 2>&1)"; hl_path="${hl_line#*$'\t'}"
@@ -446,6 +456,18 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
   "$A" session-begin --session "${ks}C" --harness-pid "$k_c2" > /dev/null 2>&1
   wait "$r_bg"
   assert 'a session resumed during its own grace gets no KILL (logged as resumed)' "$(alive "$k_co" && logged "kill-skip tag=${ks}C reason=resumed" && ! logged "kill pid=$k_co tag=${ks}C sig=KILL" && echo 1 || echo 0)"
+  # QA fixes4 BAIXA: a row that turns untrusted during the grace blocks the KILL (_session_killable recheck).
+  "$A" session-begin --session "${ks}Y" --harness-pid "$dead" > /dev/null 2>&1
+  stub "${ks}Y"; k_yo=$SPAWNED; sleep 0.2
+  NEOGO_KILL_GRACE=3 with_timeout 20 "$A" reap > /dev/null 2>&1 & r_bg=$!
+  for (( i = 0; i < 50; i++ )); do logged "kill pid=$k_yo tag=${ks}Y sig=TERM" && break; sleep 0.1; done
+  awk -F '\t' -v OFS='\t' -v s="${ks}Y" '$0 !~ /^#/ && $11 == s { $6 = "xx"; $7 = "yy" } { print }' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" \
+    && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"
+  wait "$r_bg"
+  assert 'a row turned untrusted during the grace blocks the KILL' "$(alive "$k_yo" && logged "kill-skip tag=${ks}Y reason=resumed" && ! logged "kill pid=$k_yo tag=${ks}Y sig=KILL" && echo 1 || echo 0)"
+  kill -KILL "$k_yo" 2>/dev/null
+  awk -F '\t' -v s="${ks}Y" '$0 ~ /^#/ || $11 != s' "$ROOT_PATH/registry.tsv" > "$ROOT_PATH/registry.tsv.t" \
+    && mv "$ROOT_PATH/registry.tsv.t" "$ROOT_PATH/registry.tsv"   # drop the bad row: later cases expect rc 0
   # T15 QA BAIXA-1: a harness of 0 never stops anything, and says why.
   "$A" session-begin --session "${ks}Z" --harness-pid 0 > /dev/null 2>&1
   spawn "${ks}Z"; k_zch=$SPAWNED; sleep 0.2
@@ -805,11 +827,31 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     decide pb "$p_case"
     assert "policy denies: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'procs --id'* ]] && echo 1 || echo 0)"
   done
+  # IFS (fail closed): every non-empty IFS= that is not a command prefix denies; each row is
+  # followed by D="a:<live>"; rm -rf $D, which bash splits into a and <live>.
+  ifs_deny=( 'IFS=:;' 'export IFS=:;' 'IFS=: D=x;' 'IFS+=:;' 'local IFS=:;' 'declare -g IFS=:;' 'readonly IFS=:;'
+    'typeset -x IFS=:;' '{ IFS=:; };' 'true && IFS=: &&' $'IFS=:\n' "IFS=' ';" "IFS=\$'\n';" 'IFS="$X";' '! IFS=:;'
+    'time IFS=:;' 'IFS=: 2>/dev/null;' 'IFS=: >f;'
+    # M-f1
+    'A=1 IFS=:;' 'if true; then IFS=:; fi;' 'for i in 1; do IFS=:; done;' 'export -- IFS=:;' 'builtin export IFS=:;'
+    'command export IFS=:;' 'IFS=: arr=(a b);'
+    # M-c1
+    'if IFS=:; then :; fi;' 'while IFS=:; false; do :; done;' 'until IFS=:; true; do :; done;'
+    'case x in x) IFS=:;; esac;' $'IFS=: # comment\n' 'IFS=x":";' 'IFS=":"x;' 'export A IFS=:;' 'declare -x A IFS=:;'
+    'export "IFS=:";' "declare 'IFS=:';" 'export "IFS=: ";' 'A=$(true) IFS=:;' "A='a b' IFS=:;" '\export IFS=:;'
+    'command -p export IFS=:;'
+    # M-c2: a here-doc body is data, so an unpaired quote, ` or $( in it hides nothing after it; an
+    # unpaired one in the command fails closed
+    $'cat > n.txt <<E\ndon\'t\nE\nIFS=:;' $'cat > n.txt <<E\nsay "hi\nE\nIFS=:;' $'cat > n.txt <<E\nuse `x\nE\nIFS=:;'
+    $'cat > n.txt <<E\n$(a\nE\nIFS=:;' $'cat > n.txt <<-E\n\tdon\'t\n\tE\nIFS=:;' $'cat > n.txt <<\'E\'\ndon\'t\nE\nIFS=:;'
+    $'cat > n.txt <<"E"\ndon\'t\nE\nIFS=:;' $'cat <<A >a; cat <<B >b\ndon\'t\nA\nit\'s\nB\nIFS=:;' $'x=$(cat <<E\ndon\'t\nE\n); IFS=:;'
+    # quotes or \ inside the name, \+newline, nameref, printf -v, read/mapfile into IFS
+    'export I"FS"=:;' 'export IF\S=:;' 'declare -- "I""FS=:";' $'I\\\nFS=:;' 'declare -n r=IFS; r=:;' 'printf -v IFS %s :;'
+    'read IFS <<< :;' 'mapfile -t IFS < f;' $'(( n = 1 << 3 ))\nIFS=:;' )
   for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
     'cd -; rm -rf x' 'while read d; do rm -rf "$d"; done < list' 'for d in $(ls); do rm -rf "$d"; done' \
     'tmp=$(mktemp -d); rm -rf "$tmp"/..' 'tmp=$(ls -d x); rm -rf "$tmp"' 'tmp=$(mktemp -d | tee l); rm -rf "$tmp"' \
-    'for d in "$@"; do rm -rf "$d"; done' "IFS=:; D=\"a:$pa_x\"; rm -rf \$D" \
-    "export IFS=:; D=\"a:$pa_x\"; rm -rf \$D" "IFS=: D=\"a:$pa_x\"; rm -rf \$D"; do
+    'for d in "$@"; do rm -rf "$d"; done' "${ifs_deny[@]/%/ D=\"a:$pa_x\"; rm -rf \$D}"; do
     decide pb "$p_case"
     assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
   done
@@ -820,7 +862,13 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     'for d in build dist; do rm -rf "$d"; done' 'for d in {build,dist}/cache node_modules; do rm -rf ./$d; done' \
     "D=\"a $pa_x\"; rm -rf \"\$D\"" 'D="a b"; rm -rf $D' \
     'while IFS= read -r l; do echo "$l"; done < f; rm -rf build' 'IFS=: read -r a b < f; rm -rf build' \
-    'git commit -m "fix IFS=: split"; rm -rf build' 'echo IFS=x; rm -rf build' "IFS=\$'\\n' files=(a b); rm -rf build"; do
+    'git commit -m "fix IFS=: split"; rm -rf build' 'echo IFS=x; rm -rf build' "IFS=\$'\\n' files=(a b); rm -rf build" \
+    'IFS=, read -ra arr <<< "$x"; rm -rf build' 'IFS=" " read -r a b <<< "$x"; rm -rf build' \
+    'A=1 IFS=: read -r a b <<< "$x"; rm -rf build' "A=1 IFS=: printf %s \$D; rm -rf build" \
+    'while IFS=: read -r a b; do echo "$a"; done < f; rm -rf build' "IFS='' ; D=build; rm -rf \$D" \
+    'IFS=""; D=build; rm -rf $D' 'git commit -m "IFS=: x"; D=build; rm -rf $D' 'MYIFS=:; D=build; rm -rf $D' \
+    'IFS=: 2>/dev/null read a; rm -rf build' \
+    $'cat > n.txt <<E\nset IFS=: and read $x, it\'s fine\nE\nD=build; rm -rf $D' 'echo read IFS; declare r=IFS; D=build; rm -rf $D'; do
     decide pb "$p_case"
     assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
   done
@@ -865,8 +913,9 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     # p_ok <max-ratio> <ceiling-ms> — 1 when every run decided, P_RATIO <= max and P95 < ceiling.
     p_ok() { LC_ALL=C awk -v bad="$P_BAD" -v r="$P_RATIO" -v m="$1" -v p="$P95" -v c="$2" 'BEGIN { print (bad == 0 && r <= m && p < c) ? 1 : 0 }'; }
     p_info() { printf '  info policy %s: median %s ms (baseline %s ms, ratio %s), p95 %s ms\n' "$1" "$P50" "$B50" "$P_RATIO" "$P95"; }
-    # p_doc <lines> — a heredoc of that many lines that names rm/pgrep (the parser runs), then a real rm.
-    p_doc() { local i out="cat > notes.md <<'EOF'"$'\n'; for (( i = 0; i < $1; i++ )); do out+="step $i: rm -rf $pa_x, then pgrep -f x in a while loop; format the terminal"$'\n'; done; printf '%sEOF\nrm -rf %s\n' "$out" "$pa_x"; }
+    # p_doc <lines> — a heredoc of that many lines that names rm/pgrep and IFS=: with $x (the parser and
+    # the IFS check run), then a real rm.
+    p_doc() { local i out="cat > notes.md <<'EOF'"$'\n'; for (( i = 0; i < $1; i++ )); do out+="step $i: rm -rf $pa_x, then pgrep -f x in a while loop; set IFS=: and read \$x; format the terminal"$'\n'; done; printf '%sEOF\nrm -rf %s\n' "$out" "$pa_x"; }
     p_lat 60 'while pgrep -f x; do sleep 1; done' "rm -rf $pa_x" "rm -rf $pb" "rm -rf $pc" 'ls -la' "rm -rf ${pa_x%/*}/*" "cd ${pa_x%/*} && rm -rf *" "D=$pa_x; rm -rf \$D"
     p_info 'over 60 mixed decisions'
     assert "policy decision path: every run a decision, median <= 3 x baseline, p95 < 1000 ms (ratio ${P_RATIO}, p95 ${P95} ms)" "$(p_ok 3 1000)"
@@ -877,6 +926,27 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     P95=0; P_BAD=0; for p_case in "$(p_doc 2000)" "$p_echo" "$(p_doc 2000)" "$p_echo"; do p_one "$p_case"; (( P_US / 1000 > P95 )) && P95=$(( P_US / 1000 )); done
     printf '  info policy max = %s ms over 4 runs of a 2000-line heredoc and 2000 command lines\n' "$P95"
     assert "policy decides a 2000-line heredoc and 2000 command lines in < 2 s each, far inside the 10 s hook timeout (got ${P95} ms)" "$([[ $P_BAD == 0 && "$P95" -lt 2000 ]] && echo 1 || echo 0)"
+    # Rodada 3 (QA: a 60 KB here-doc with IFS=: and $x took > 3 s, the adapters killed the policy and
+    # allowed everything): a literal rm of a live path denies before the IFS check; over _IFS_MAX
+    # bytes a non-empty IFS= denies without tokenizing; under it the here-doc body is skipped.
+    p_doc_1="$(p_doc 1)"; p_doc_2="$(p_doc 2)"; p_one_line=$(( ${#p_doc_2} - ${#p_doc_1} ))
+    p_big="$(p_doc $(( 61440 / p_one_line + 1 )))"; p_small="$(p_doc $(( 6144 / p_one_line )))"
+    p_lit="$p_big" p_cap="${p_big%$'\n'rm -rf *}"$'\nD=build; rm -rf $D' p_tok="${p_small%$'\n'rm -rf *}"$'\nD=build; rm -rf $D'
+    for p_kind in lit cap tok; do
+      p_case="p_$p_kind"; p_case="${!p_case}"
+      t0="${EPOCHREALTIME/[.,]/}"; decide pb "$p_case"; t1="${EPOCHREALTIME/[.,]/}"; P_US=$(( (t1 - t0) / 1000 ))
+      case $p_kind in
+        lit) want="$([[ "$(denied)" == 1 && "$P_OUT" == *reaches* ]] && echo 1 || echo 0)"; what='denies the literal rm' ;;
+        cap) want="$([[ "$(denied)" == 1 && "$P_OUT" == *'IFS assignment'* ]] && echo 1 || echo 0)"; what='denies rm -rf $D over the size cap' ;;
+        tok) want="$(allowed)"; what='allows rm -rf $D (here-doc body skipped)' ;;
+      esac
+      assert "policy on a ${#p_case}-byte here-doc with IFS=: and \$x $what in < 1 s (got ${P_US} ms)" "$([[ $want == 1 && $P_US -lt 1000 ]] && echo 1 || echo 0)"
+    done
+    assert "the big here-doc is at least 60 KB (${#p_big} bytes) and the small one under the 8 KB cap (${#p_small})" "$([[ ${#p_big} -ge 61440 && ${#p_small} -lt 8192 ]] && echo 1 || echo 0)"
+    # Under the cap, each IFS word walks its statement; ~1300 of them took ~10 s (adapter fail-open).
+    p_case="$(printf 'IFS=: %.0s' {1..1300})cmd"$'\nD=build; rm -rf $D'
+    t0="${EPOCHREALTIME/[.,]/}"; decide pb "$p_case"; t1="${EPOCHREALTIME/[.,]/}"; P_US=$(( (t1 - t0) / 1000 ))
+    assert "policy on ${#p_case} bytes of IFS=: prefixes denies rm -rf \$D in < 1 s (got ${P_US} ms)" "$([[ "$(denied)" == 1 && $P_US -lt 1000 ]] && echo 1 || echo 0)"
     # M-n3 + B-c2: 1 000 active entries of dead sessions (a reap that lags), each with its own
     # harness PID (above pid_max, so none runs), cost one registry pass, not one /proc probe each.
     # B-d1: each run is paired with the same command over a copy of the registry WITHOUT the 1000

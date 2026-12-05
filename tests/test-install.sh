@@ -1633,6 +1633,19 @@ sed -i.bak 's/^RESOURCES = {"lookup": "", "artifacts": "artifacts."}$/RESOURCES 
 RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
 assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'alvo neogo-artifacts.mjs: bloco divergente'* ]] && echo 1 || echo 0)" \
   "check-agent-lookup: an installer that skips the artifacts registration fails the gate"
+# The gate also compares the INSTALLED artifacts.* companions byte for byte (before, only the
+# lookup ones): a real claude-code install passes (its settings.json hooks no longer crash the
+# config section), and a changed ~/.claude/neogo-artifacts/artifacts.mjs fails it.
+ca_home="$(sandbox check-artifacts-companion)"; mkdir -p "$ca_home/bin"
+env PATH="$ca_home/bin:/usr/local/bin:/usr/bin:/bin" HOME="$ca_home" "$INSTALL" --no-interactive --tool claude-code >/dev/null 2>&1
+RUN_OUT="$(NEOGO_CHECK_HOME="$ca_home" "$REPO_ROOT/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+assert_eq "0 0" "$RUN_STATUS $(grep -c 'Traceback' <<< "$RUN_OUT")" \
+  "check-agent-lookup: a home with claude-code installed (lookup + artifacts) passes"
+printf '// changed after install\n' >> "$ca_home/.claude/neogo-artifacts/artifacts.mjs"
+RUN_OUT="$(NEOGO_CHECK_HOME="$ca_home" "$REPO_ROOT/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
+assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'companion artifacts.mjs divergente da fonte hooks/claude/artifacts.mjs'* ]] && echo 1 || echo 0)" \
+  "check-agent-lookup: a changed installed artifacts companion fails the gate"
 
 # Case: $HOME/bin shortcuts come from tools.json launcher.bins (no harness name in the code).
 # Each installed tool with launcher.bins gets its shortcut, rendered with its tool id; a tool
@@ -1647,9 +1660,26 @@ assert_eq "0|alien claude codex copilot neogo-artifacts|tool='claude-code' tool=
   "launcher.bins: claude-code, copilot and codex get their shortcut (with their tool id); other tools get none"
 assert_eq 0 "$(grep -c 'NeoGoAgents wrapper' <<< "$RUN_OUT")" \
   "launcher.bins: no PATH warning when \$HOME/bin comes first in PATH"
+# --tool scopes $HOME/bin: only that tool's shortcut goes; the others and the core they call stay.
+RUN_OUT="$(env PATH="$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --tool codex --uninstall-artifacts 2>&1)"; RUN_STATUS=$?
+assert_eq "0|.neogo-agents-bin alien claude copilot neogo-artifacts|claude copilot neogo-artifacts" \
+  "$RUN_STATUS|$(ls -A "$lb_home/bin" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')|$(cut -f1 "$lb_home/bin/.neogo-agents-bin" 2>/dev/null | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')" \
+  "launcher.bins: --tool codex --uninstall-artifacts removes only codex's shortcut; other shortcuts, the core and their manifest lines stay"
 RUN_OUT="$(env PATH="$lb_path" HOME="$lb_home" "$INSTALL" --no-interactive --uninstall-artifacts 2>&1)"; RUN_STATUS=$?
 assert_eq "0 alien" "$RUN_STATUS $(ls -A "$lb_home/bin" | tr '\n' ' ' | sed 's/ $//')" \
   "launcher.bins: --uninstall-artifacts removes every shortcut and the manifest, keeps the user's file"
+# QA fixes4 M-d1: a tool left out of --tool whose artifacts registration is still on disk (cursor:
+# no launcher.bins, its hook fails open without the core) keeps the core and the manifest.
+cc_home="$(sandbox core-kept-for-registration)"; mkdir -p "$cc_home/bin"
+cc_ls() { ls -A "$cc_home/bin" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//'; }
+env PATH="$lb_path" HOME="$cc_home" "$INSTALL" --no-interactive --tool claude-code,cursor > /dev/null 2>&1
+RUN_OUT="$(env PATH="$lb_path" HOME="$cc_home" "$INSTALL" --no-interactive --tool claude-code --uninstall-artifacts 2>&1)"; RUN_STATUS=$?
+assert_eq "0|.neogo-agents-bin neogo-artifacts|1" \
+  "$RUN_STATUS|$(cc_ls)|$(grep -c 'BEGIN neogo-cursor-artifacts' "$cc_home/$ck_target")" \
+  "--tool claude-code --uninstall-artifacts keeps the core and manifest while cursor's artifacts registration remains"
+RUN_OUT="$(env PATH="$lb_path" HOME="$cc_home" "$INSTALL" --no-interactive --tool cursor --uninstall-artifacts 2>&1)"; RUN_STATUS=$?
+assert_eq "0||0" "$RUN_STATUS|$(cc_ls)|$(grep -c 'neogo' "$cc_home/$ck_target")" \
+  "then --tool cursor --uninstall-artifacts removes its registration, the core and the manifest"
 # PATH order: a real binary earlier in PATH than $HOME/bin wins over the wrapper; the installer
 # says so on stderr, names it and the fix, and edits no shell file.
 lb_early="$lb_home/early"; mkdir -p "$lb_early"

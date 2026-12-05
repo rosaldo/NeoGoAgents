@@ -460,6 +460,7 @@ UNINSTALL_ARTIFACTS=false   # --uninstall-artifacts
 # registration (and the core it calls) is always user scope, so it is still synced.
 ARTIFACTS_ONLY_TOOLS=()
 ARTIFACTS_DECLARED=false # set by maestro_sync when the synced tool's adapter declares artifacts
+ARTIFACTS_INSTALLED=false # set by maestro_sync when that tool's artifacts registration is on disk
 SELECTION_ACTIVE=false   # true once any agent-level filter is applied
 _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
@@ -818,6 +819,13 @@ tool_declares_artifacts() {
   ARTIFACTS_DECLARED=false
   maestro_sync "$1" user 0 artifacts >/dev/null || return 1
   $ARTIFACTS_DECLARED
+}
+
+# tool_artifacts_installed <tool> — its artifacts registration (marker or install-dir) is on disk.
+tool_artifacts_installed() {
+  ARTIFACTS_INSTALLED=false
+  maestro_sync "$1" user 0 artifacts >/dev/null || return 1
+  $ARTIFACTS_INSTALLED
 }
 
 # filter_scope — drop tools whose tools.json scope.<SCOPE> is false. An explicit
@@ -2079,21 +2087,48 @@ bin_path_check() {
   fi
 }
 
-# uninstall_artifacts_bin — removes only the manifest's files (known names, never a path) that
-# still hold what NeoGoAgents installed; a changed one is kept and named.
+# uninstall_artifacts_bin all | only <tool>... — removes only the manifest's files (known names,
+# never a path) that still hold what NeoGoAgents installed; a changed one is kept and named.
+# "only" (--tool): just those tools' launcher.bins shortcuts; the neogo-artifacts core and the
+# manifest go too only when no other tool still calls the core: no other tool's shortcut stays in
+# the manifest and no tool left out of --tool has its artifacts registration on disk (adapter data:
+# its BEGIN neogo-*-artifacts marker or its artifacts install-dir; a hook without the core fails open).
 uninstall_artifacts_bin() {
-  local bin="$HOME/bin" m="$HOME/bin/$BIN_MANIFEST" name
+  local bin="$HOME/bin" m="$HOME/bin/$BIN_MANIFEST" mode="$1" name t only=' ' keep_core=0 tmp
+  shift
   [[ -e "$m" ]] || { ok "nothing to remove: no $m (NeoGoAgents installed nothing in $bin)"; return 0; }
   [[ -f "$m" ]] || { err "$m is not a regular file — not the NeoGoAgents manifest; remove nothing. Move it away, then rerun."; exit 1; }
+  if [[ "$mode" == only ]]; then
+    # With --tool, the other tools keep their $HOME/bin: only the chosen tools' shortcuts go.
+    for t in "$@"; do for name in $(bin_wrapper_name "$t"); do only+="$name "; done; done
+    while IFS=$'\t' read -r name _; do
+      [[ "$name" != neogo-artifacts && "$only" != *" $name "* && -e "$bin/$name" ]] && bin_tool "$name" >/dev/null && keep_core=1
+    done < "$m"
+    if (( ! keep_core )); then
+      for t in "${CATALOG_KEYS[@]}"; do
+        [[ " $* " != *" $t "* ]] && tool_artifacts_installed "$t" && { keep_core=1; break; }
+      done
+    fi
+    (( keep_core )) || only+='neogo-artifacts '
+  fi
   while IFS=$'\t' read -r name _; do
     # Known names only (never a path): neogo-artifacts or a launcher.bins name of tools.json.
     [[ "$name" == neogo-artifacts ]] || bin_tool "$name" >/dev/null || continue
+    [[ "$mode" == all || "$only" == *" $name "* ]] || continue
     [[ -e "$bin/$name" || -L "$bin/$name" ]] || continue
     if ! bin_ours "$name"; then
       warn "$bin/$name kept: it changed since NeoGoAgents installed it (or is not a regular file) — remove it yourself if you do not need it"
     elif $DRY_RUN; then dim "would remove $bin/$name"; else rm -f -- "$bin/$name"; ok "removed $bin/$name"; fi
   done < "$m"
-  $DRY_RUN || rm -f -- "$m"
+  (( keep_core == 0 )) || dim "kept $bin/neogo-artifacts: other tools still call it (their shortcuts or artifacts registrations) (run --uninstall-artifacts without --tool to remove everything)"
+  $DRY_RUN && return 0
+  if [[ "$mode" == all || "$only" == *' neogo-artifacts '* ]]; then rm -f -- "$m"; return 0; fi
+  # Manifest rewritten without the rows whose files were just removed.
+  tmp="$(mktemp "$bin/.neogo-agents-bin.XXXXXX")" || return 1
+  while IFS= read -r t; do
+    name="${t%%$'\t'*}"
+    [[ "$only" == *" $name "* && ! -e "$bin/$name" && ! -L "$bin/$name" ]] || printf '%s\n' "$t"
+  done < "$m" > "$tmp" && mv -f "$tmp" "$m" || { rm -f -- "$tmp"; return 1; }
 }
 
 skill_unmark() {
@@ -3689,6 +3724,16 @@ try:
     tool_items = [item for item in discovered if item["entry"]["id"] == TOOL]
     if any(item["resource"] == "artifacts" for item in tool_items):
         print("RESOURCE\tartifacts")
+    # INSTALLED: this tool's artifacts registration is on disk (its BEGIN marker in the target,
+    # or its install-dir present); --uninstall-artifacts --tool keeps the shared core for it.
+    for item in tool_items:
+        if item["resource"] != "artifacts":
+            continue
+        marker = "BEGIN " + MARKER_TOKEN.search(item["begin"]).group(2)
+        target = item["destination"]
+        if (target.is_file() and marker in target.read_bytes().decode("utf-8", "replace")) \
+                or (item["install_dir"] is not None and item["install_dir"].exists()):
+            print("INSTALLED\tartifacts")
     selected = [item for item in tool_items if RESOURCE in ("all", item["resource"])]
     # Several registrations may share one target file: each one starts from what the
     # previous one leaves (None = file removed), never from the bytes on disk.
@@ -3799,6 +3844,7 @@ PY
       PENDING) dim "  $label" ;;
       SUMMARY) dim "  $label" ;;
       RESOURCE) [[ "$label" != artifacts ]] || ARTIFACTS_DECLARED=true ;;
+      INSTALLED) ARTIFACTS_INSTALLED=true ;;
     esac
   done <<< "$out"
 }
@@ -4024,7 +4070,8 @@ main() {
     local _u _res=lookup
     if $UNINSTALL_ARTIFACTS; then
       _res=artifacts
-      uninstall_artifacts_bin
+      if [[ "$tool" == all ]]; then uninstall_artifacts_bin all
+      else uninstall_artifacts_bin only ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"} ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; fi
       # No adapter declares an artifacts registration: nothing else to remove (skip N uvx runs).
       compgen -G "$REPO_ROOT/hooks/*/artifacts.registration.block" >/dev/null \
         || compgen -G "$REPO_ROOT/integrations/*/artifacts.registration.block" >/dev/null || exit 0

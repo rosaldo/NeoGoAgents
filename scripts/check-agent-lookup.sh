@@ -1267,6 +1267,24 @@ for entry in ADAPTERS:
                          "apos instalacao da tool")
                     show_diff(f"{where} bloco", ("\n".join(reg_lines) + "\n").encode(),
                               text.encode("utf-8"))
+    # Companions of each extra feature (artifacts.*) installed in the home: compared byte by byte
+    # like the lookup ones, when the feature is installed (the BEGIN marker of its block in its own
+    # target, or any companion present). Before, only the lookup was compared.
+    for prefix in registered_prefixes(directory)[1:]:
+        own = resource_target(directory, prefix, global_target)
+        if own is None:
+            continue
+        names, sources = declared_companions(directory, report=False, prefix=prefix)
+        base = companion_base(directory, own, prefix=prefix)
+        first = (directory / (prefix + "registration.block")).read_text(
+            encoding="utf-8", errors="replace").split("\n", 1)[0]
+        marker = re.search(r"\bBEGIN\s+(neogo-[A-Za-z0-9_-]+)\b", first)
+        own_text = own.read_text(encoding="utf-8", errors="replace") if own.is_file() else ""
+        installed = (marker is not None and re.search(
+            r"\bBEGIN\s+" + re.escape(marker.group(1)) + r"\b", own_text) is not None) or any(
+            (base / name).is_file() for name in names)
+        if names and installed:
+            verify_companions(f"{harness} ({prefix}resource)", own, names, sources, base)
     ok(f"adapter {ident} via {label(directory)} ({entry['modo']}): "
        "artefatos presentes, ponteiros conferidos com a tabela")
 
@@ -1408,8 +1426,9 @@ for path, harness in sorted(config_targets.items(), key=lambda item: str(item[0]
         paths = {path for path, _ in payload_arrays(payload)} | {("plugin",), ("plugins",)}
         if isinstance(parsed.get("hooks"), dict):
             paths |= {("hooks", event) for event in parsed["hooks"]}
-        for path in sorted(paths):
-            json_entries.extend(relevant_entries(at_path(parsed, path)))
+        # json_path, never path: path is the audited file, used right below in label(path).
+        for json_path in sorted(paths):
+            json_entries.extend(relevant_entries(at_path(parsed, json_path)))
     if suffix != ".json" and not found:
         continue  # sem bloco: NA antes do sync
     if suffix == ".json" and not json_entries and not found:

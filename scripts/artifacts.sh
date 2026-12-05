@@ -662,6 +662,18 @@ _dead_sessions() {
 # _session_dead S — S still has an active entry and no live harness (re-read from the registry).
 _session_dead() { [[ "$(_dead_sessions "$1")" == "$1"$'\t'dead ]]; }
 
+# _session_untrusted S — true when some row of session S is rejected by _row_untrusted.
+_session_untrusted() {
+  local row
+  while IFS= read -r row; do
+    [[ "$(_row_field "$row" 11)" == "$1" && -n "$(_row_untrusted "$row")" ]] && return 0
+  done < <(_rows)
+  return 1
+}
+
+# _session_killable S — dead and without an untrusted row; rechecked right before the KILL.
+_session_killable() { _session_dead "$1" && ! _session_untrusted "$1"; }
+
 # _stop_orphans [S] — caller holds the lock. A session whose harness died (kill -9) leaves
 # its tagged children running, reparented to init; they would hold its entries "alive" forever.
 # Stop them with the scope-end rules (_stop_tagged: never PID 1, the caller, its ancestors or a
@@ -677,10 +689,12 @@ _stop_orphans() {
   while IFS=$'\t' read -r s why; do
     [[ -n "$s" && "$_RUNNING" == *" $s "* ]] || continue
     if [[ "$why" != dead ]]; then _log_event "orphan-skip tag=$s reason=$why"; continue; fi
+    # A row that _row_untrusted rejects never decides a kill: the whole session stays.
+    if _session_untrusted "$s"; then _log_event "orphan-skip tag=$s reason=corrupt-row"; continue; fi
     [[ -n "$harness" ]] || harness="$(awk -F '\t' '$0 !~ /^#/ && $13 ~ /^[0-9]+$/ { print $13 }' "$_REG" | tr '\n' ' ')"
     # Re-read under the lock: an earlier session's grace released it, and S may have resumed since.
     if (( stopped )) && ! _session_dead "$s"; then _log_event "orphan-skip tag=$s reason=resumed"; continue; fi
-    _stop_tagged "$s" "$harness" _session_dead
+    _stop_tagged "$s" "$harness" _session_killable
     stopped=1
   done <<< "$dead"
   (( stopped == 0 )) || _RUNNING=''   # rescan: the stopped processes are gone
@@ -1561,21 +1575,178 @@ _has_symlink() {
 # from the caller's environment (the hook's, which is the harness's).
 # Limit: a guard rail against an agent's accidental cleanup, not a sandbox. python/perl
 # rmtree, mv, git clean, rmdir, sh -c '…' strings and eval are not parsed.
-# _ifs_resplits CMD — true when CMD sets IFS for the shell itself to a non-empty value (IFS=X as a
-# statement of its own, also after export/local/declare/typeset/readonly or in a chain of bare
-# assignments) and a $ expansion follows. Left out: IFS= (empty, splits nothing) and IFS=… cmd (a
-# command prefix, set in that command's environment only), so `while IFS= read …` stays allowed.
-# shortcut: a quoted value with blanks later in the assignment chain, printf -v IFS and read IFS
-# are not seen (deliberate evasion); upgrade to a full shell grammar if one slips through.
+# _ifs_resplits CMD — true when CMD sets IFS for the shell itself to a non-empty value and a $
+# expansion follows. Fail closed: every word that reads IFS= or IFS+= once its quotes and \ are
+# removed (IFS=…, "IFS=…", I"FS"=…, IF\S=…; \+newline is dropped first, as the shell does) counts
+# wherever it sits — alone, after export/declare/builtin/command/if/then/case…, among other
+# arguments — unless it is a command prefix: only reserved words (if, while, then, !…) and bare
+# assignments before it in its statement, and a command word after the assignment chain
+# (IFS=… read, A=1 IFS=: cmd), which sets it in that command's environment only. Also counted:
+# the word IFS given to read/mapfile/readarray or after printf -v, and NAME=IFS under
+# declare/typeset/local -n (a nameref). Left out: an empty value (IFS=, IFS='', IFS="" split
+# nothing) and IFS inside a quoted argument ("fix IFS=: x"). Here-doc bodies (<<, <<-, quoted or
+# not, several on one line) are data and are skipped. A quote, $( or ` left open at the end, or a
+# command over _IFS_MAX bytes, counts as a hit whenever the text holds a non-empty IFS=.
+# shortcut: $(…)/`…` bodies, a here-doc opened inside $(…), and eval/sh -c strings are not parsed
+# (deliberate evasion); upgrade to a full shell grammar if one slips through.
+# _IFS_MAX: the tokenizer costs ~8 ms per KB (measured 20 KB 144 ms, 60 KB 480 ms, uncapped); 8 KB
+# keeps it under ~100 ms, far from the adapters' 3 s kill, which would allow every command.
+_IFS_MAX=8192
+# _ifs_mentioned CMD — CMD names IFS (also as I"FS", IF\S, I\+newline FS) and holds a $: the cheap gate.
+_ifs_mentioned() { local t=${1//\\$'\n'/}; t=${t//[\\\"\']/}; [[ $t == *IFS*'$'* ]]; }
 _ifs_resplits() {
-  local nl=$'\n' val asg pre re
-  val="(\\\$'[^']+'|'[^']+'|\"[^\"]+\"|[^[:space:];&|()'\"]+)"
-  asg="[[:blank:]]+[A-Za-z_][A-Za-z0-9_]*\\+?=[^[:space:];&|]*"
-  pre="(^|[;&|({]|${nl})[[:blank:]]*((export|local|declare|typeset|readonly)([[:blank:]]+-[[:alpha:]]+)*[[:blank:]]+)?"
-  re="${pre}IFS\\+?=${val}(${asg})*[[:blank:]]*([;&|)}]|${nl}|\$)"
-  [[ "$1" =~ $re ]] || return 1
-  [[ "${1#*"${BASH_REMATCH[0]}"}" == *'$'* ]]
+  local LC_ALL=C s="$1" c w='' j k val x t tq _ic _io
+  # tq: the text without \+newline, \ and quotes (I"FS"=: reads IFS=:); t keeps quotes, minus '' and "".
+  t=${s//\\$'\n'/}; t=${t//\\/}; tq=${t//[\"\']/}
+  [[ $tq == *IFS*'$'* ]] || return 1
+  t=${t//\'\'/}; t=${t//\"\"/}
+  local -i i=0 n word=0 open=0 lastd hd=0 full=0
+  [[ $t =~ IFS\+?=[^[:space:]\;\&\|\)] || $tq =~ IFS\+?=[^[:space:]\;\&\|\)] ]] && full=1
+  (( ${#s} <= _IFS_MAX )) || { (( full )); return; }
+  t=${s%\$*}; lastd=${#t}
+  local -a ch=() tok=() typ=() end=() hdq=() hdd=()
+  # One byte per element (a newline is an empty one): ${s:i:1} copies all of s each time, so a
+  # walk over it is quadratic; an array walked in order is linear.
+  mapfile -t ch < <(printf '%s' "$s" | LC_ALL=C awk '{ n = length($0); for (i = 1; i <= n; i++) print substr($0, i, 1); print "" }')
+  n=${#ch[@]}
+  while (( i < n )); do
+    c=${ch[i]}
+    case "$c" in
+      [[:blank:]]) _ifs_word; i+=1 ;;
+      # (( … )) is arithmetic: its << is a shift, not a here-doc.
+      '(') if (( ! word )) && [[ ${ch[i+1]-} == '(' ]]; then i+=1; _ifs_skip ')'; tok+=('(('); typ+=(o); end+=("$i")
+           else _ifs_word; tok+=('('); typ+=(o); i+=1; end+=("$i"); fi ;;
+      ''|';'|')'|'|') _ifs_word; tok+=("${c:-$'\n'}"); typ+=(o); i+=1; end+=("$i")
+         [[ -n $c || ${#hdq[@]} == 0 ]] || _ifs_body ;;
+      '&') if [[ ${ch[i+1]-} == '>' ]]; then _ifs_redir
+           else _ifs_word; tok+=('&'); typ+=(o); i+=1; end+=("$i"); fi ;;
+      '<'|'>') _ifs_redir ;;
+      '#') if (( word )); then w+=$c; i+=1; else while (( i < n )) && [[ -n ${ch[i]} ]]; do i+=1; done; fi ;;
+      \\) if (( i + 1 < n )) && [[ -z ${ch[i+1]} ]]; then i+=2; else w+=$c${ch[i+1]-}; word=1; i+=2; fi ;;
+      "'"|'"'|'`') j=$i; i+=1; if [[ $c == "'" ]]; then _ifs_sq; else _ifs_skip "$c"; fi; _ifs_cat "$j"; word=1 ;;
+      '$') j=$i; i+=1
+           case "${ch[i]-}" in '(') i+=1; _ifs_skip ')' ;; '{') i+=1; _ifs_skip '}' ;; "'") i+=1; _ifs_skip "'" ;; esac
+           _ifs_cat "$j"; word=1 ;;
+      *) w+=$c; word=1; i+=1
+         if [[ $c == '=' && ${ch[i]-} == '(' && $w =~ ^[A-Za-z_][A-Za-z0-9_]*\+?=$ ]]; then
+           j=$i; i+=1; _ifs_skip ')'; _ifs_cat "$j"
+         fi ;;
+    esac
+  done
+  _ifs_word
+  (( open && full )) && return 0
+  # Each IFS word walks its statement (O(n)): past 16 of them fail closed, not quadratic (1300 took 10 s).
+  j=0; for (( k = 0; k < ${#tok[@]}; k++ )); do [[ ${typ[k]} != w || ${tok[k]} != *I*F*S* ]] || j=$(( j + 1 )); done
+  (( j <= 16 )) || return 0
+  for (( k = 0; k < ${#tok[@]}; k++ )); do
+    [[ ${typ[k]} == w ]] || continue
+    (( lastd >= end[k] )) || continue
+    x=${tok[k]//[\\\"\']/}
+    if [[ $x =~ ^IFS\+?=(.*)$ ]]; then
+      val=${BASH_REMATCH[1]}
+      [[ -n "$val" ]] || continue
+      # A quoted word with a blank in its value ("IFS=: x") is message text unless a declaration builtin takes it.
+      [[ ${tok[k]%%=*} != *[\"\']* || $val != *[[:blank:]]* ]] || _ifs_declares "$k" || continue
+      _ifs_is_prefix "$k" || return 0
+    elif [[ $x == IFS ]]; then
+      _ifs_cmd "$k" || continue
+      [[ $_ic =~ ^(read|mapfile|readarray)$ ]] && return 0
+      [[ $_ic == printf && ${tok[k-1]//[\\\"\']/} == -v ]] && return 0
+    elif [[ $x =~ ^[A-Za-z_][A-Za-z0-9_]*=IFS$ ]]; then
+      _ifs_cmd "$k" && [[ $_ic =~ ^(declare|typeset|local)$ && $_io == *n* ]] && return 0
+    fi
+  done
+  return 1
 }
+
+# Helpers of _ifs_resplits; they read and move its ch/n/i/w/word/open/hd/tok/typ/end/hdq/hdd (dynamic scope).
+_ifs_word() {
+  (( word )) || return 0
+  tok+=("$w"); typ+=(w); end+=("$i")
+  # The word after << or <<- is a here-doc delimiter (its quotes and \ removed).
+  if (( hd )); then hdq+=("${w//[\\\"\']/}"); hdd+=("$(( hd - 1 ))"); hd=0; fi
+  w=''; word=0
+}
+# _ifs_cat J — append bytes J..i-1 to the word.
+_ifs_cat() { local -i p; for (( p = $1; p < i && p < n; p++ )); do w+=${ch[p]:-$'\n'}; done; }
+_ifs_sq() { while (( i < n )); do [[ ${ch[i]} != "'" ]] || { i+=1; return 0; }; i+=1; done; open=1; }
+# _ifs_skip END — move i past the END that closes the current $( ${ " ` or $' (nesting and quotes skipped).
+_ifs_skip() {
+  local e="$1" x
+  while (( i < n )); do
+    x=${ch[i]}; i+=1
+    case "$x" in
+      "$e") return 0 ;;
+      \\) i+=1 ;;
+      "'") [[ $e == '"' ]] || _ifs_sq ;;
+      '"'|'`') _ifs_skip "$x" ;;
+      '$') case "${ch[i]-}" in '(') i+=1; _ifs_skip ')' ;; '{') i+=1; _ifs_skip '}' ;; esac ;;
+      '(') [[ $e != ')' ]] || _ifs_skip ')' ;;
+    esac
+  done
+  open=1
+}
+# _ifs_redir — one redirection operator (2>, &>>, <<<, >&…); a pending fd number is part of it.
+_ifs_redir() {
+  local op=''
+  if (( word )) && [[ $w =~ ^([0-9]+|\{[A-Za-z_][A-Za-z0-9_]*\})$ ]]; then w=''; word=0; else _ifs_word; fi
+  [[ ${ch[i]} != '&' ]] || { op+='&'; i+=1; }
+  while [[ ${ch[i]-} == [\<\>] ]]; do op+=${ch[i]}; i+=1; done
+  [[ ${ch[i]-} != [\&\|-] ]] || { op+=${ch[i]}; i+=1; }
+  [[ $op != '<<' ]] || hd=1
+  [[ $op != '<<-' ]] || hd=2
+  tok+=(r); typ+=(r); end+=("$i")
+}
+# _ifs_body — at the newline that ends a line with here-docs, skip each body up to its delimiter
+# line (leading tabs stripped for <<-); a missing delimiter makes the rest of the text the body.
+_ifs_body() {
+  local -i q p; local line
+  for (( q = 0; q < ${#hdq[@]}; q++ )); do
+    while (( i < n )); do
+      line=''
+      for (( p = i; p < n; p++ )); do [[ -n ${ch[p]} ]] || break; line+=${ch[p]}; done
+      i=$(( p + 1 ))
+      if (( hdd[q] )); then while [[ $line == $'\t'* ]]; do line=${line#?}; done; fi
+      [[ $line != "${hdq[q]}" ]] || break
+    done
+  done
+  hdq=(); hdd=()
+}
+# _ifs_is_prefix K — word K is an assignment prefix of a simple command (see _ifs_resplits).
+_ifs_is_prefix() {
+  local -i a=$1 b=$1
+  while (( a > 0 )) && [[ ${typ[a-1]} == w ]]; do a+=-1; done
+  while (( a < $1 )) && [[ ${tok[a]} =~ ^(\{|!|if|then|do|else|elif|while|until|time)$ ]]; do a+=1; done
+  for (( ; a < $1; a++ )); do [[ ${tok[a]} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]] || return 1; done
+  for (( b = $1 + 1; b < ${#tok[@]}; b++ )); do
+    case "${typ[b]}" in
+      r) [[ ${typ[b+1]:-} != w ]] || b+=1 ;;
+      w) [[ ${tok[b]} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]] || return 0 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+# _ifs_cmd K — sets _ic to the command word of word K's statement (past reserved words,
+# builtin/command, their options and assignments; quotes and \ removed) and _io to the options
+# that follow it before K. False when K is the command word itself.
+_ifs_cmd() {
+  local -i a=$1; local x
+  _ic=''; _io=''
+  while (( a > 0 )) && [[ ${typ[a-1]} == w ]]; do a+=-1; done
+  for (( ; a < $1; a++ )); do
+    x=${tok[a]//[\\\"\']/}
+    if [[ -z $_ic ]]; then
+      [[ $x =~ ^(\{|!|if|then|do|else|elif|while|until|time|builtin|command|-.*|[A-Za-z_][A-Za-z0-9_]*\+?=.*)$ ]] || _ic=$x
+    elif [[ $x == -* ]]; then
+      _io+=$x
+    fi
+  done
+  [[ -n $_ic ]]
+}
+# _ifs_declares K — the statement of word K runs export/declare/typeset/local/readonly.
+_ifs_declares() { _ifs_cmd "$1" && [[ $_ic =~ ^(export|declare|typeset|local|readonly)$ ]]; }
 
 _cmd_policy() {
   local me="${NEOGO_ART_ID:-}" cwd="$PWD" cmd out kind val loop=0 subst=0 why='' hit targets
@@ -1603,8 +1774,6 @@ _cmd_policy() {
       T) paths+=("$val") ;;
     esac
   done <<< "$out"
-  # The lexer splits $X on the default IFS only: a shell-wide IFS change makes every target unresolved.
-  [[ -n "$why" ]] || ! _ifs_resplits "$cmd" || why='an IFS assignment changes how $X splits'
   if (( loop )); then
     printf "denied: pgrep -f/pkill -f in a while/until loop matches the loop's own command line (it waits forever or kills its caller) — list a session's processes with: neogo-artifacts procs --id %s\n" "${me:-<session>[/<agent>]}"
     return 5
@@ -1626,6 +1795,11 @@ _cmd_policy() {
       return 5
     fi
   fi
+  # The lexer splits $X on the default IFS only: a shell-wide IFS change makes every target
+  # unresolved. Checked last and only while another live session has paths, so a literal deny
+  # never waits on the tokenizer.
+  [[ -n "$why" ]] || ! _ifs_mentioned "$cmd" || ! _policy_reach / "$me" || ! _ifs_resplits "$cmd" ||
+    why='an IFS assignment changes how $X splits'
   if [[ -n "$why" ]] && _policy_reach / "$me"; then
     printf "denied: a recursive rm target cannot be resolved before it runs (%s) while the live session/agent '%s' has registered paths — write the literal path\n" "$why" "${_HIT%%$'\t'*}"
     return 5
