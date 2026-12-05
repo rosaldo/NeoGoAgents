@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.59.12** (2026-12-05) · `fix` — install.sh migration safety: the openclaw migration never deletes through a symlinked dir or file and keeps an agent's old workspace when openclaw config set fails, so the next install retries; hermes copies and checks neogoagents-router before removing the old router
 - **v2.59.11** (2026-12-05) · `fix` — openclaw and hermes install to neogoagents destinations (~/.openclaw/neogoagents, ~/.hermes/plugins/neogoagents-router) and migrate an agency-agents install: only our files go, a foreign file or plugin stays, plugins.enabled is renamed in place with a backup keeping neogo-artifacts, a known openclaw agent is re-pointed with config set, and the openclaw agent id parser now reads agents list --json
 - **v2.59.10** (2026-12-05) · `fix` — templates/maestro-adapters.json uses English keys (mode, target, scope, verification); install.sh, check-agent-lookup.sh, the adapter verify.py scripts and test-install.sh read them, and the error hint names them
 - **v2.59.9** (2026-12-05) · `fix` — install.sh --parallel keeps each worker's exit code, so a skill or $HOME/bin refusal in a worker exits 3 and only a real failure exits 1

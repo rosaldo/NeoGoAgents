@@ -2346,9 +2346,14 @@ install_openclaw() {
   local src="$CONVERTED/openclaw"
   local dest; dest="$(first_target < <(tool_targets openclaw "$SCOPE"))"
   local count=0
-  local existing_agents="" moved=() relocate_failed=()
-  # Workspaces lived in ~/.openclaw/agency-agents before: only our three files per agent move.
+  local existing_agents="" moved=() relocate_failed=() linked=()
+  # Workspaces lived in ~/.openclaw/agency-agents before: only our three files per agent move,
+  # and never through a symlink (a linked dir or file is the user's, so that agent is skipped).
   local old="" ; [[ "$(basename "$dest")" == neogoagents ]] && old="$(dirname "$dest")/agency-agents"
+  if [[ -n "$old" && -L "$old" ]]; then
+    warn "OpenClaw: $old is a symlink — the old workspaces are not migrated; move them away by hand if they are ours"
+    old=""
+  fi
   [[ -d "$src" ]] || { err "integrations/openclaw missing — rerun ./scripts/install.sh --tool openclaw"; return 1; }
   mkdir -p "$dest"
   if command -v openclaw >/dev/null 2>&1; then
@@ -2363,21 +2368,29 @@ install_openclaw() {
     install_file "$d/SOUL.md" "$dest/$name/SOUL.md"
     install_file "$d/AGENTS.md" "$dest/$name/AGENTS.md"
     install_file "$d/IDENTITY.md" "$dest/$name/IDENTITY.md"
-    local was_moved=0
+    local has_old=0 f
     if [[ -n "$old" && -f "$old/$name/SOUL.md" && -f "$old/$name/AGENTS.md" && -f "$old/$name/IDENTITY.md" ]]; then
-      rm -f "$old/$name/SOUL.md" "$old/$name/AGENTS.md" "$old/$name/IDENTITY.md"
-      rmdir "$old/$name" 2>/dev/null || true   # a file of the user's keeps the dir
-      was_moved=1
+      has_old=1
+      for f in "$old/$name" "$old/$name/SOUL.md" "$old/$name/AGENTS.md" "$old/$name/IDENTITY.md"; do
+        [[ -L "$f" ]] && has_old=0
+      done
+      (( has_old )) || linked+=("$name")
     fi
     if command -v openclaw >/dev/null 2>&1; then
       if [[ "$existing_agents" != *$'\n'"$name"$'\n'* ]]; then
         openclaw agents add "$name" --workspace "$dest/$name" --non-interactive || true
-      elif (( was_moved )); then
-        # documented relocation of an existing agent (docs.openclaw.ai/cli/agents)
-        openclaw config set "agents.entries.$name.workspace" "$dest/$name" > /dev/null 2>&1 || relocate_failed+=("$name")
+      elif (( has_old )); then
+        # documented relocation of an existing agent (docs.openclaw.ai/cli/agents); a failure
+        # keeps the old workspace, so the next install retries
+        openclaw config set "agents.entries.$name.workspace" "$dest/$name" > /dev/null 2>&1 \
+          || { relocate_failed+=("$name"); has_old=0; }
       fi
-    elif (( was_moved )); then
+    elif (( has_old )); then
       moved+=("$name")
+    fi
+    if (( has_old )); then
+      rm -f "$old/$name/SOUL.md" "$old/$name/AGENTS.md" "$old/$name/IDENTITY.md"
+      rmdir "$old/$name" 2>/dev/null || true   # a file of the user's keeps the dir
     fi
     (( count++ )) || true
   done < <(find "$src" -mindepth 1 -maxdepth 1 -type d -print0)
@@ -2389,7 +2402,10 @@ install_openclaw() {
   [[ -n "$old" ]] && rmdir "$old" 2>/dev/null && ok "OpenClaw: removed the old workspaces dir $old"
   local n
   for n in ${relocate_failed[@]+"${relocate_failed[@]}"}; do
-    warn "OpenClaw: could not re-point agent '$n' — run: openclaw config set agents.entries.$n.workspace $dest/$n"
+    warn "OpenClaw: could not re-point agent '$n' — its old workspace in $old/$n is kept and the next install retries; or run: openclaw config set agents.entries.$n.workspace $dest/$n"
+  done
+  for n in ${linked[@]+"${linked[@]}"}; do
+    warn "OpenClaw: $old/$n holds a symlink — not migrated; move it away by hand if it is ours"
   done
   if [[ ${#moved[@]} -gt 0 ]]; then
     warn "OpenClaw: ${#moved[@]} workspaces moved from $old to $dest — if OpenClaw already knows these agents, re-point each one: openclaw config set agents.entries.<id>.workspace $dest/<id> (e.g. openclaw config set agents.entries.${moved[0]}.workspace $dest/${moved[0]})"
@@ -2793,6 +2809,11 @@ install_hermes() {
   fi
   # Before NeoGoAgents the router was agency-agents-router: ours goes and its plugins.enabled
   # entry is renamed; a homonym that is not ours stays, and so does its entry.
+  rm -rf "$dest"
+  cp -R "$src" "$dest" || { err "Hermes: could not copy the plugin to $dest — nothing else changed"; return 1; }
+  [[ -f "$dest/plugin.yaml" && -f "$dest/__init__.py" && -f "$dest/data/agents.json" ]] \
+    || { err "Hermes: $dest is incomplete after the copy — nothing else changed; rerun"; return 1; }
+  # Only now that the new router is in place: our old one goes.
   local old_dir old_plugin=agency-agents-router
   old_dir="$(dirname "$dest")/agency-agents-router"
   if [[ -e "$old_dir" || -L "$old_dir" ]]; then
@@ -2804,8 +2825,6 @@ install_hermes() {
       old_plugin=""
     fi
   fi
-  rm -rf "$dest"
-  cp -R "$src" "$dest"
   ensure_hermes_plugin_enabled "$old_plugin" || warn "Hermes: plugin installed but config.yaml was not updated."
   local count
   count="$(uvx python - "$src/data/agents.json" <<'PY'

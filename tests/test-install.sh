@@ -2148,6 +2148,49 @@ run_install_at "$mg2_home" "$mg2_home" --tool hermes
 assert_eq "1 1 1" \
   "$([[ -f "$mg2_home/.hermes/plugins/agency-agents-router/mine.txt" ]] && echo 1 || echo 0) $(grep -cx '  - agency-agents-router' "$mg2_home/.hermes/config.yaml") $([[ "$RUN_OUT" == *"agency-agents-router"*"not installed by NeoGoAgents"* ]] && echo 1 || echo 0)" \
   "hermes: a foreign agency-agents-router is refused with a message, kept, and stays enabled"
+
+# The openclaw migration never deletes through a symlink: a linked agency-agents dir, a
+# linked <slug> dir or a linked workspace file is the user's; that agent is skipped (warn).
+mg_slugs=($(for f in "$REPO_ROOT"/engineering/*.md; do [[ "$f" == *.reference.md ]] || agent_slug "$f"; echo; done | grep . | head -3))
+ml_home="$(sandbox migrate-openclaw-links)"; ml_ext="$ml_home/elsewhere"; ml_old="$ml_home/.openclaw/agency-agents"
+mkdir -p "$ml_ext/d1" "$ml_old/${mg_slugs[1]}"
+for f in SOUL AGENTS IDENTITY; do printf 'x\n' > "$ml_ext/d1/$f.md"; printf 'x\n' > "$ml_old/${mg_slugs[1]}/$f.md"; done
+ln -s "$ml_ext/d1" "$ml_old/${mg_slugs[0]}"
+printf 'x\n' > "$ml_ext/soul2"; rm "$ml_old/${mg_slugs[1]}/SOUL.md"; ln -s "$ml_ext/soul2" "$ml_old/${mg_slugs[1]}/SOUL.md"
+run_install_at "$ml_home" "$ml_home" --tool openclaw
+assert_eq "0 3 1 1 1 1" \
+  "$RUN_STATUS $(ls "$ml_ext/d1" | wc -l | tr -d ' ') $([[ -L "$ml_old/${mg_slugs[0]}" ]] && echo 1 || echo 0) $([[ -L "$ml_old/${mg_slugs[1]}/SOUL.md" && -f "$ml_ext/soul2" ]] && echo 1 || echo 0) $([[ -f "$ml_old/${mg_slugs[1]}/AGENTS.md" ]] && echo 1 || echo 0) $([[ "$RUN_OUT" == *"symlink"* ]] && echo 1 || echo 0)" \
+  "openclaw: a symlinked <slug> dir or workspace file is never deleted through; that agent is skipped with a warn"
+ml2_home="$(sandbox migrate-openclaw-dirlink)"; ml2_ext="$ml2_home/elsewhere"
+mkdir -p "$ml2_ext/${mg_slugs[0]}" "$ml2_home/.openclaw"
+for f in SOUL AGENTS IDENTITY; do printf 'x\n' > "$ml2_ext/${mg_slugs[0]}/$f.md"; done
+ln -s "$ml2_ext" "$ml2_home/.openclaw/agency-agents"
+run_install_at "$ml2_home" "$ml2_home" --tool openclaw
+assert_eq "0 3 1" \
+  "$RUN_STATUS $(ls "$ml2_ext/${mg_slugs[0]}" | wc -l | tr -d ' ') $([[ -L "$ml2_home/.openclaw/agency-agents" ]] && echo 1 || echo 0)" \
+  "openclaw: a symlinked agency-agents dir is left alone (nothing deleted through it)"
+
+# A failed re-point (openclaw config set) keeps that agent's old workspace, so the next install retries.
+mf_home="$(sandbox migrate-openclaw-setfail)"; mf_bin="$mf_home/shim-bin"; mf_old="$mf_home/.openclaw/agency-agents/${mg_slugs[0]}"
+mkdir -p "$mf_bin" "$mf_old"
+for f in SOUL AGENTS IDENTITY; do printf 'old\n' > "$mf_old/$f.md"; done
+printf '#!/bin/sh\n[ "$1 $2" = "config set" ] && exit 1\n[ "$1 $2" = "agents list" ] && printf '"'"'[{"id": "%s"}]\\n'"'"'\nexit 0\n' "${mg_slugs[0]}" > "$mf_bin/openclaw"
+chmod +x "$mf_bin/openclaw"
+RUN_OUT="$(cd "$mf_home" && PATH="$mf_bin:$PATH" HOME="$mf_home" "$INSTALL" --no-interactive --tool openclaw 2>&1)"; RUN_STATUS=$?
+assert_eq "0 3 1" \
+  "$RUN_STATUS $(ls "$mf_old" 2>/dev/null | wc -l | tr -d ' ') $([[ "$RUN_OUT" == *"could not re-point agent '${mg_slugs[0]}'"* ]] && echo 1 || echo 0)" \
+  "openclaw: a failed config set keeps the old workspace files of that agent and warns"
+
+# Hermes copies the new router first: if that copy fails, our old router is still there.
+mc_home="$(sandbox migrate-hermes-copyfail)"; mc_bin="$mc_home/shim-bin"; mc_old="$mc_home/.hermes/plugins/agency-agents-router"
+mkdir -p "$mc_bin" "$mc_old/data"
+printf 'name: agency-agents-router\n' > "$mc_old/plugin.yaml"; printf '' > "$mc_old/__init__.py"; printf '[]\n' > "$mc_old/data/agents.json"
+printf '#!/bin/sh\nfor a; do last="$a"; done\ncase "$last" in */neogoagents-router) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v cp)" > "$mc_bin/cp"
+chmod +x "$mc_bin/cp"
+RUN_OUT="$(cd "$mc_home" && PATH="$mc_bin:$PATH" HOME="$mc_home" "$INSTALL" --no-interactive --tool hermes 2>&1)"; RUN_STATUS=$?
+assert_eq "1 1" \
+  "$([[ "$RUN_STATUS" -ne 0 ]] && echo 1 || echo 0) $([[ -f "$mc_old/plugin.yaml" && -f "$mc_old/data/agents.json" ]] && echo 1 || echo 0)" \
+  "hermes: a failed copy of neogoagents-router fails the install and keeps the old router"
 fi
 # ---------------------------------------------------------------------------
 echo ""
