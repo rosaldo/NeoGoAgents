@@ -27,13 +27,13 @@
 #   cursor       -- project only: .cursor/rules/
 #   aider        -- project only: CONVENTIONS.md
 #   windsurf     -- project only: .windsurfrules
-#   openclaw     -- ~/.openclaw/agency-agents/
+#   openclaw     -- ~/.openclaw/neogoagents/  (an old ~/.openclaw/agency-agents/ install is migrated)
 #   qwen         -- ~/.qwen/agents/            (project: .qwen/agents/)
 #   zcode        -- ~/.zcode/agents/           (project: .zcode/agents/)
 #   codex        -- ~/.codex/agents/           (project: .codex/agents/)
 #   osaurus      -- ~/.osaurus/skills/
 #   kimi         -- ~/.config/kimi/agents/
-#   hermes       -- ~/.hermes/plugins/agency-agents-router/ and enable it
+#   hermes       -- ~/.hermes/plugins/neogoagents-router/ and enable it (replaces our old agency-agents-router)
 #   vibe         -- ~/.vibe/agents/ + ~/.vibe/prompts/ (same paths under .vibe/ in project)
 #   all          -- Install every tool available in the selected scope (default)
 #
@@ -669,7 +669,7 @@ integration_ready() {
     gemini-cli|qwen|zcode)
       [[ -n "$(find "$d/agents" -maxdepth 1 -type f -print 2>/dev/null | head -1)" ]] ;;
     vibe)       [[ -d "$d/agents" && -d "$d/prompts" ]] ;;
-    hermes)     [[ -f "$d/agency-agents-router/plugin.yaml" ]] ;;
+    hermes)     [[ -f "$d/neogoagents-router/plugin.yaml" ]] ;;
     opencode)   [[ -n "$(find "$d" -name '*.md' -type f ! -name README.md -print 2>/dev/null | head -1)" ]] ;;
     codex)      [[ -n "$(find "$d/agents" -maxdepth 1 -name '*.toml' -type f -print 2>/dev/null | head -1)" ]] ;;
     antigravity|osaurus|kimi|openclaw)
@@ -1453,7 +1453,7 @@ remove_tool_output() {
       find "$dir" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} + ;;
     aider)     rm -f "$dir/CONVENTIONS.md" ;;
     windsurf)  rm -f "$dir/.windsurfrules" ;;
-    hermes)    rm -rf "$dir/agency-agents-router" ;;
+    hermes)    rm -rf "$dir/neogoagents-router" "$dir/agency-agents-router" ;;
     *)
       rm -rf "$dir/agents" "$dir/prompts" "$dir/rules" ;;
   esac
@@ -1566,7 +1566,7 @@ tool_label() {
     antigravity) printf "%-14s  %s" "Antigravity"  "(~/.gemini/config/skills)" ;;
     gemini-cli)  printf "%-14s  %s" "Gemini CLI"   "(~/.gemini/agents)"      ;;
     opencode)    printf "%-14s  %s" "OpenCode"     "(opencode.ai)"           ;;
-    openclaw)    printf "%-14s  %s" "OpenClaw"     "(~/.openclaw/agency-agents)" ;;
+    openclaw)    printf "%-14s  %s" "OpenClaw"     "(~/.openclaw/neogoagents)" ;;
     cursor)      printf "%-14s  %s" "Cursor"       "(.cursor/rules)"         ;;
     aider)       printf "%-14s  %s" "Aider"        "(CONVENTIONS.md)"        ;;
     windsurf)    printf "%-14s  %s" "Windsurf"     "(.windsurfrules)"        ;;
@@ -2346,11 +2346,13 @@ install_openclaw() {
   local src="$CONVERTED/openclaw"
   local dest; dest="$(first_target < <(tool_targets openclaw "$SCOPE"))"
   local count=0
-  local existing_agents=""
+  local existing_agents="" moved=() relocate_failed=()
+  # Workspaces lived in ~/.openclaw/agency-agents before: only our three files per agent move.
+  local old="" ; [[ "$(basename "$dest")" == neogoagents ]] && old="$(dirname "$dest")/agency-agents"
   [[ -d "$src" ]] || { err "integrations/openclaw missing — rerun ./scripts/install.sh --tool openclaw"; return 1; }
   mkdir -p "$dest"
   if command -v openclaw >/dev/null 2>&1; then
-    existing_agents=$'\n'"$(openclaw agents list --json 2>/dev/null | sed -n 's/^[[:space:]]*\"id\": \"\\([^\"]*\\)\".*/\\1/p')"$'\n'
+    existing_agents=$'\n'"$(openclaw agents list --json 2>/dev/null | grep -o '"id"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')"$'\n'
   fi
   local d
   while IFS= read -r -d '' d; do
@@ -2361,10 +2363,21 @@ install_openclaw() {
     install_file "$d/SOUL.md" "$dest/$name/SOUL.md"
     install_file "$d/AGENTS.md" "$dest/$name/AGENTS.md"
     install_file "$d/IDENTITY.md" "$dest/$name/IDENTITY.md"
+    local was_moved=0
+    if [[ -n "$old" && -f "$old/$name/SOUL.md" && -f "$old/$name/AGENTS.md" && -f "$old/$name/IDENTITY.md" ]]; then
+      rm -f "$old/$name/SOUL.md" "$old/$name/AGENTS.md" "$old/$name/IDENTITY.md"
+      rmdir "$old/$name" 2>/dev/null || true   # a file of the user's keeps the dir
+      was_moved=1
+    fi
     if command -v openclaw >/dev/null 2>&1; then
       if [[ "$existing_agents" != *$'\n'"$name"$'\n'* ]]; then
         openclaw agents add "$name" --workspace "$dest/$name" --non-interactive || true
+      elif (( was_moved )); then
+        # documented relocation of an existing agent (docs.openclaw.ai/cli/agents)
+        openclaw config set "agents.entries.$name.workspace" "$dest/$name" > /dev/null 2>&1 || relocate_failed+=("$name")
       fi
+    elif (( was_moved )); then
+      moved+=("$name")
     fi
     (( count++ )) || true
   done < <(find "$src" -mindepth 1 -maxdepth 1 -type d -print0)
@@ -2373,6 +2386,14 @@ install_openclaw() {
     return 1
   fi
   ok "OpenClaw: $count workspaces -> $dest"
+  [[ -n "$old" ]] && rmdir "$old" 2>/dev/null && ok "OpenClaw: removed the old workspaces dir $old"
+  local n
+  for n in ${relocate_failed[@]+"${relocate_failed[@]}"}; do
+    warn "OpenClaw: could not re-point agent '$n' — run: openclaw config set agents.entries.$n.workspace $dest/$n"
+  done
+  if [[ ${#moved[@]} -gt 0 ]]; then
+    warn "OpenClaw: ${#moved[@]} workspaces moved from $old to $dest — if OpenClaw already knows these agents, re-point each one: openclaw config set agents.entries.<id>.workspace $dest/<id> (e.g. openclaw config set agents.entries.${moved[0]}.workspace $dest/${moved[0]})"
+  fi
   if command -v openclaw >/dev/null 2>&1; then
     warn "OpenClaw: run 'openclaw gateway restart' to activate new agents"
   fi
@@ -2539,21 +2560,24 @@ hermes_home_dir() {
   printf '%s\n' "${HERMES_HOME:-${HOME}/.hermes}"
 }
 
+# ensure_hermes_plugin_enabled [old_plugin] — puts neogoagents-router in plugins.enabled of
+# config.yaml (backup first); an entry named old_plugin is renamed to it in place.
 ensure_hermes_plugin_enabled() {
-  local hermes_home config plugin backup
+  local hermes_home config plugin backup old_plugin="${1:-}"
   hermes_home="$(hermes_home_dir)"
   config="${hermes_home}/config.yaml"
-  plugin="agency-agents-router"
+  plugin="neogoagents-router"
   mkdir -p "$hermes_home"
-  backup="${config}.bak.agency-agents-plugin.$$"
+  backup="${config}.bak.neogoagents-plugin.$$"
   [[ -f "$config" ]] && cp "$config" "$backup"
-  uvx python - "$config" "$plugin" <<'PY'
+  uvx python - "$config" "$plugin" "$old_plugin" <<'PY'
 from pathlib import Path
 import sys
 import re
 
 path = Path(sys.argv[1])
 plugin = sys.argv[2]
+old = sys.argv[3] if len(sys.argv) > 3 else ""
 text = path.read_text() if path.exists() else ""
 lines = text.splitlines()
 plugin_strip = plugin.strip()
@@ -2596,7 +2620,7 @@ for i, line in enumerate(lines):
 # Detect both "plugin already enabled" and the corrupted-scalar failure mode.
 # The previous bug emitted a 2-space-indent entry under a 4-space-indented
 # list, which PyYAML parses as a plain scalar string:
-#   plugins.enabled: ['agency-agents-router - basic - chronos - ponytail']
+#   plugins.enabled: ['neogoagents-router - basic - chronos - ponytail']
 # The file on disk still has literal "- " markers glued together — we repair
 # it by splitting the line back into one item per line.
 corrupted_lines = []
@@ -2610,7 +2634,7 @@ if has_enabled and not enabled_empty:
         # Count "- " occurrences in the full stripped line. A healthy item
         # has exactly one (the leading "- " marker); a corrupted glued line
         # has more. We can't use whitespace-strict matching because words
-        # like "agency-agents-router" contain dashes.
+        # like "neogoagents-router" contain dashes.
         if stripped.count("- ") > 1:
             corrupted_lines.append(idx)
         else:
@@ -2637,6 +2661,35 @@ for idx in sorted(corrupted_lines, reverse=True):
         if nl.strip().startswith("-") and nl[len(item_indent):].strip() == f"- {plugin_strip}":
             has_plugin_already = True
             break
+
+# The plugin's old name in plugins.enabled is renamed in place (same line, same
+# indent); when the new name is enabled too, the old line goes. Other keys untouched.
+def enabled_items():
+    key = None
+    for idx in range(plugin_start + 1, end_line):
+        st = lines[idx].strip()
+        if not st or st.startswith("#"):
+            continue
+        if st.startswith("-"):
+            if key == "enabled":
+                yield idx, st[1:].strip().strip('"\'')
+        else:
+            key = st.split(":", 1)[0].strip()
+
+if old and plugin_start is not None:
+    items = list(enabled_items())
+    has_new = any(v == plugin_strip for _, v in items)
+    for idx, v in reversed(items):
+        if v != old:
+            continue
+        if has_new:
+            del lines[idx]
+            end_line -= 1
+        else:
+            l = lines[idx]
+            lines[idx] = f"{l[: len(l) - len(l.lstrip())]}- {plugin}"
+            has_new = True
+    has_plugin_already = any(v == plugin_strip for _, v in enabled_items())
 
 # Idempotent fast path.
 if has_plugin_already:
@@ -2708,29 +2761,52 @@ PY
   fi
 }
 
+# hermes_old_router_is_ours <dir> — 0 when <dir> is the router an older NeoGoAgents
+# installed as agency-agents-router: its plugin.yaml names it and it holds only the files
+# scripts/build-hermes-plugin.py writes (Hermes' own __pycache__/ tolerated).
+hermes_old_router_is_ours() {
+  [[ -d "$1" && ! -L "$1" ]] || return 1
+  grep -qx 'name: agency-agents-router' "$1/plugin.yaml" 2>/dev/null || return 1
+  [[ -z "$(cd "$1" && find . -mindepth 1 \( -path ./__pycache__ -prune \) -o -print \
+    | grep -vxE '\./(plugin\.yaml|__init__\.py|README\.md|data|data/agents\.json)')" ]]
+}
+
 install_hermes() {
-  local src="$CONVERTED/hermes/agency-agents-router"
+  local src="$CONVERTED/hermes/neogoagents-router"
   local dest; dest="$(first_target < <(tool_targets hermes "$SCOPE"))"
   # HERMES_PLUGIN_DIR is ambiguous: its name invites setting it to the plugins
   # parent (~/.hermes/plugins) rather than the full plugin path. Always target
-  # the agency-agents-router subdir so we never rm -rf a shared plugins dir that
+  # the neogoagents-router subdir so we never rm -rf a shared plugins dir that
   # holds other plugins.
-  if [[ "$(basename "$dest")" != "agency-agents-router" ]]; then
-    dest="${dest%/}/agency-agents-router"
+  if [[ "$(basename "$dest")" != "neogoagents-router" ]]; then
+    dest="${dest%/}/neogoagents-router"
   fi
   [[ -f "$src/plugin.yaml" && -f "$src/__init__.py" && -f "$src/data/agents.json" ]] || {
-    err "integrations/hermes/agency-agents-router missing — rerun ./scripts/install.sh --tool hermes"
+    err "integrations/hermes/neogoagents-router missing — rerun ./scripts/install.sh --tool hermes"
     return 1
   }
   mkdir -p "$(dirname "$dest")"
   # Safety net: only ever remove our own plugin directory, never a parent.
-  if [[ "$(basename "$dest")" != "agency-agents-router" ]]; then
-    err "Hermes: refusing to remove '$dest' — expected an agency-agents-router directory."
+  if [[ "$(basename "$dest")" != "neogoagents-router" ]]; then
+    err "Hermes: refusing to remove '$dest' — expected a neogoagents-router directory."
     return 1
+  fi
+  # Before NeoGoAgents the router was agency-agents-router: ours goes and its plugins.enabled
+  # entry is renamed; a homonym that is not ours stays, and so does its entry.
+  local old_dir old_plugin=agency-agents-router
+  old_dir="$(dirname "$dest")/agency-agents-router"
+  if [[ -e "$old_dir" || -L "$old_dir" ]]; then
+    if hermes_old_router_is_ours "$old_dir"; then
+      rm -rf "$old_dir"
+      ok "Hermes: removed the old plugin $old_dir (replaced by neogoagents-router)"
+    else
+      err "Hermes: $old_dir was not installed by NeoGoAgents (its plugin.yaml or files differ from ours) — left in place, and its plugins.enabled entry too. Move it away if it is an old NeoGoAgents install, then rerun."
+      old_plugin=""
+    fi
   fi
   rm -rf "$dest"
   cp -R "$src" "$dest"
-  ensure_hermes_plugin_enabled || warn "Hermes: plugin installed but config.yaml was not updated."
+  ensure_hermes_plugin_enabled "$old_plugin" || warn "Hermes: plugin installed but config.yaml was not updated."
   local count
   count="$(uvx python - "$src/data/agents.json" <<'PY'
 from pathlib import Path

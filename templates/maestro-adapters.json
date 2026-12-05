@@ -30,7 +30,7 @@
   {
     "id": "openclaw",
     "mode": "hook-capable",
-    "target": "~/.openclaw/agency-agents/maestro/AGENTS.md",
+    "target": "~/.openclaw/neogoagents/maestro/AGENTS.md",
     "scope": "user",
     "verification": "Registro evidenciado no workspace; alvo instruction-driven. Regra curta e CLI unicos, sem lista de agentes; sem paridade de enforcement comprovada."
   },

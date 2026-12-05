@@ -122,7 +122,7 @@ if not errors:
 
     check("hook-capable" in reg_text and "REGISTRO EVIDENCIADO" in reg_text
           and all(item in reg_text for item in EVIDENCE)
-          and "agency-agents-router" in reg_text and "roteador lazy" in reg_text,
+          and "neogoagents-router" in reg_text and "roteador lazy" in reg_text,
           "modo hook-capable por registro evidenciado do roteador lazy",
           "declare hook-capable por REGISTRO EVIDENCIADO citando as duas evidencias e o roteador")
     check("NÃO há paridade comprovada" in reg_text
@@ -149,7 +149,7 @@ if not errors:
           and not any(bullet in example for bullet in rule_bullets),
           "config.yaml.example sem segunda copia de marcadores ou da regra",
           "remova marcadores e o corpo da regra do exemplo; mantenha so o contrato em registration.block")
-    check("plugins:" in example and "agency-agents-router" in example
+    check("plugins:" in example and "neogoagents-router" in example
           and "preservado byte a byte" not in example
           and CLI not in example and not bad_pointers(example),
           "exemplo YAML ilustrativo e sem CLI/ponteiro divergente",

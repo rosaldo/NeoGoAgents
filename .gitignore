@@ -99,6 +99,8 @@ integrations/kimi/*/
 !integrations/kimi/README.md
 integrations/codex/agents/*
 integrations/osaurus/agency-*/
+integrations/hermes/neogoagents-router/
+# converter output of releases before the router was renamed (left in older clones)
 integrations/hermes/agency-agents-router/
 integrations/vibe/agents/
 integrations/vibe/prompts/

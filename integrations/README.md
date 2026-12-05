@@ -43,9 +43,9 @@ scope eligibility below. Only `user` and `project` are supported in this release
 | `aider` | `aider-conventions` | — | `CONVENTIONS.md` |
 | `antigravity` | `skill-md` | `.gemini/config/skills/{slug}/SKILL.md` | `.agents/skills/{slug}/SKILL.md` |
 | `kimi` | `kimi-agent` | `.config/kimi/agents/{slug}/agent.yaml`, `.config/kimi/agents/{slug}/system.md` | — |
-| `openclaw` | `openclaw-workspace` | `.openclaw/agency-agents/{slug}/SOUL.md`, `.openclaw/agency-agents/{slug}/AGENTS.md`, `.openclaw/agency-agents/{slug}/IDENTITY.md` | — |
+| `openclaw` | `openclaw-workspace` | `.openclaw/neogoagents/{slug}/SOUL.md`, `.openclaw/neogoagents/{slug}/AGENTS.md`, `.openclaw/neogoagents/{slug}/IDENTITY.md` | — |
 | `windsurf` | `windsurf-rules` | — | `.windsurfrules` |
-| `hermes` | `hermes-router-plugin` | `.hermes/plugins/agency-agents-router` | — |
+| `hermes` | `hermes-router-plugin` | `.hermes/plugins/neogoagents-router` | — |
 | `vibe` | `vibe-toml` | `.vibe/agents/{slug}.toml`, `.vibe/prompts/{slug}.md` | `.vibe/agents/{slug}.toml`, `.vibe/prompts/{slug}.md` |
 | `zcode` | `zcode-md` | `.zcode/agents/{slug}.md` | `.zcode/agents/{slug}.md` |
 

@@ -1,7 +1,7 @@
 <!-- BEGIN neogo-openclaw-maestro-lookup -->
 # Lookup de agentes — OpenClaw (hook-capable por registro evidenciado; alvo instruction-driven)
 
-Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do workspace `AGENTS.md` do agente maestro; o instalador registra o workspace `.openclaw/agency-agents/{slug}/` (AGENTS.md/SOUL.md/IDENTITY.md). O **ALVO É instruction-driven**: `~/.openclaw/agency-agents/maestro/AGENTS.md` contém a regra marcada abaixo e depende de ela ser seguida pelo agente. **NÃO há pre-tool comprovado** neste harness e **NÃO se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Registro evidenciado não é hook de escolha: nenhum enforcement determinístico de runtime é reivindicado aqui.
+Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do workspace `AGENTS.md` do agente maestro; o instalador registra o workspace `.openclaw/neogoagents/{slug}/` (AGENTS.md/SOUL.md/IDENTITY.md). O **ALVO É instruction-driven**: `~/.openclaw/neogoagents/maestro/AGENTS.md` contém a regra marcada abaixo e depende de ela ser seguida pelo agente. **NÃO há pre-tool comprovado** neste harness e **NÃO se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Registro evidenciado não é hook de escolha: nenhum enforcement determinístico de runtime é reivindicado aqui.
 
 <!-- BEGIN neogo-agent-lookup-rule -->
 # Regra de Lookup de Agentes

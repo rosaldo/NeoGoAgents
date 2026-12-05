@@ -21,7 +21,9 @@ from pathlib import Path
 INSTALL_SH = Path(__file__).resolve().parent / "install.sh"
 HERMES_BACKUP = Path(os.path.expanduser("~/.hermes/config.yaml.bak.pre-agency-agents"))
 
-PLUGIN = "agency-agents-router"
+PLUGIN = "neogoagents-router"
+# The plugin's name before NeoGoAgents: an install renames its plugins.enabled entry in place.
+OLD = "agency-agents-router"
 
 
 def extract_heredoc(path: Path) -> str:
@@ -29,7 +31,7 @@ def extract_heredoc(path: Path) -> str:
     # The heredoc body sits between <<'PY' and the next "PY" sentinel on
     # its own line. The sentinel is exactly "PY" at column 0.
     pattern = re.compile(
-        r"""uvx python - "\$config" "\$plugin" <<'PY'\n(.+?)\nPY\n""",
+        r"""uvx python - "\$config" "\$plugin" "\$old_plugin" <<'PY'\n(.+?)\nPY\n""",
         re.DOTALL,
     )
     match = pattern.search(text)
@@ -45,7 +47,7 @@ def run_heredoc(heredoc: str, cfg_text: str):
         p = Path(d) / "config.yaml"
         p.write_text(cfg_text)
         result = subprocess.run(
-            ["uvx", "--with", "pyyaml", "python", "-", str(p), PLUGIN],
+            ["uvx", "--with", "pyyaml", "python", "-", str(p), PLUGIN, OLD],
             input=heredoc,
             capture_output=True,
             text=True,
@@ -60,7 +62,7 @@ def run_heredoc(heredoc: str, cfg_text: str):
             return None, f"yaml parse: {e}"
 
 
-def check_case(heredoc: str, name: str, cfg_text: str) -> list[str]:
+def check_case(heredoc: str, name: str, cfg_text: str, expect: list[str] | None = None) -> list[str]:
     import yaml
     failures: list[str] = []
     parsed, err = run_heredoc(heredoc, cfg_text)
@@ -73,6 +75,12 @@ def check_case(heredoc: str, name: str, cfg_text: str) -> list[str]:
         return failures
     if PLUGIN not in enabled:
         failures.append(f"{name}: plugin missing from enabled")
+    if OLD in enabled:
+        failures.append(f"{name}: old plugin name {OLD} still enabled")
+    if enabled.count(PLUGIN) > 1:
+        failures.append(f"{name}: plugin enabled twice")
+    if expect is not None and enabled != expect:
+        failures.append(f"{name}: enabled is {enabled!r}, expected {expect!r}")
     # Idempotency: re-run on the produced text; expect no further changes.
     text = yaml.safe_dump(parsed, sort_keys=False)
     parsed2, err2 = run_heredoc(heredoc, text)
@@ -94,7 +102,7 @@ def main() -> int:
         f"{heredoc.count(chr(10)) + 1} lines"
     )
 
-    configs: list[tuple[str, str]] = [
+    configs: list[tuple] = [
         (
             "Hermes 4-space indent, fresh install",
             textwrap.dedent("""\
@@ -114,7 +122,7 @@ def main() -> int:
         (
             "Corrupted-scalar (post-bug recovery)",
             "model:\n  name: x\nplugins:\n  enabled:\n"
-            "  - agency-agents-router - basic - chronos - ponytail\n",
+            "  - neogoagents-router - basic - chronos - ponytail\n",
         ),
         (
             "Already present (no-op)",
@@ -123,10 +131,43 @@ def main() -> int:
                   name: x
                 plugins:
                   enabled:
-                    - agency-agents-router
+                    - neogoagents-router
                     - basic
                     - chronos
             """),
+        ),
+        (
+            "Old name renamed in place, neogo-artifacts kept (2-space items)",
+            "model: x\nplugins:\n  enabled:\n  - agency-agents-router\n  - neogo-artifacts\n",
+            ["neogoagents-router", "neogo-artifacts"],
+        ),
+        (
+            "Old name renamed in place (4-space items, quoted)",
+            textwrap.dedent("""\
+                plugins:
+                  enabled:
+                    - basic
+                    - "agency-agents-router"
+                    - neogo-artifacts
+                other:
+                  x: 1
+            """),
+            ["basic", "neogoagents-router", "neogo-artifacts"],
+        ),
+        (
+            "Old and new names both enabled: the old one goes",
+            "plugins:\n  enabled:\n    - agency-agents-router\n    - neogoagents-router\n    - neogo-artifacts\n",
+            ["neogoagents-router", "neogo-artifacts"],
+        ),
+        (
+            "Old name only under disabled: left alone",
+            "plugins:\n  disabled:\n    - agency-agents-router\n  enabled:\n    - basic\n",
+            ["basic", "neogoagents-router"],
+        ),
+        (
+            "Corrupted scalar holding the old name",
+            "plugins:\n  enabled:\n  - agency-agents-router - basic - neogo-artifacts\n",
+            ["neogoagents-router", "basic", "neogo-artifacts"],
         ),
         (
             "Empty inline enabled: []",
@@ -182,9 +223,9 @@ def main() -> int:
 
     total = 0
     failures: list[str] = []
-    for name, cfg in configs:
+    for name, cfg, *expect in configs:
         total += 1
-        for f in check_case(heredoc, name, cfg):
+        for f in check_case(heredoc, name, cfg, *expect):
             failures.append(f)
 
     if failures:

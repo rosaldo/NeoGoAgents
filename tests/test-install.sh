@@ -1612,7 +1612,7 @@ print("zcode[v=%s enabled=%s %s strict=%s theme=%s] openclaw[%s %s] hermes[%s %s
 PY
 }
 gl_bytes() { cat "$gl_home/.zcode/cli/config.json" "$gl_home/.openclaw/openclaw.json" "$gl_home/.hermes/config.yaml" | cksum; }
-gl_full="zcode[v=1 enabled=False PreToolUse:Read:user,PreToolUse:Bash:neogo,SessionStart:-:neogo strict=True theme=x] openclaw[/opt/mine,neogo ['x']] hermes[x other,agency-agents-router,neogo-artifacts] dirs=3"
+gl_full="zcode[v=1 enabled=False PreToolUse:Read:user,PreToolUse:Bash:neogo,SessionStart:-:neogo strict=True theme=x] openclaw[/opt/mine,neogo ['x']] hermes[x other,neogoagents-router,neogo-artifacts] dirs=3"
 gl_all
 assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" \
   "generic layout: hooks.events + flags, marker on the hook object, JSON array and YAML list appends, user scope"
@@ -1624,7 +1624,7 @@ assert_eq "0 0 $gl_first" "$gl_rc $(gl_bytes)" "generic layout: two more install
 gl_all --uninstall-lookup
 assert_eq "0 0 $gl_full" "$gl_rc $(gl_state)" "generic layout: --uninstall-lookup keeps every artifacts registration and dir"
 gl_all; gl_all --uninstall-artifacts; gl_all --uninstall-artifacts
-assert_eq "0 0 zcode[v=1 enabled=False PreToolUse:Read:user strict=True theme=x] openclaw[/opt/mine ['x']] hermes[x other,agency-agents-router] dirs=0 0" \
+assert_eq "0 0 zcode[v=1 enabled=False PreToolUse:Read:user strict=True theme=x] openclaw[/opt/mine ['x']] hermes[x other,neogoagents-router] dirs=0 0" \
   "$gl_rc $(gl_state) $(find "$gl_home" -name 'neogo-artifacts' | wc -l | tr -d ' ')" \
   "generic layout: --uninstall-artifacts twice removes only its entries, values and whole install-dirs (flags stay)"
 printf '"BEGIN neogo-zcode-artifacts": ""\n,"hooks": {"PreToolUse": [{"neogo": "artifacts"}]}\n,"END neogo-zcode-artifacts": ""\n' \
@@ -2064,18 +2064,18 @@ hy_yaml() {
 run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc="$RUN_STATUS"; hy_y1="$(hy_yaml)"; hy_b1="$(cksum < "$hy_cfg")"
 run_install_at "$hy_home" "$hy_home" --tool hermes; hy_rc+=" $RUN_STATUS"
 # The artifacts registration shares the file: its YAML block plus neogo-artifacts in plugins.enabled.
-assert_eq "0 0 x other agency-agents-router neogo-artifacts 1 1" \
+assert_eq "0 0 x other neogoagents-router neogo-artifacts 1 1" \
   "$hy_rc $hy_y1 $(grep -c 'BEGIN neogo-hermes-maestro-lookup' "$hy_cfg") $(grep -c 'BEGIN neogo-hermes-artifacts' "$hy_cfg")" \
   "hermes: install and reinstall keep config.yaml valid YAML with the user's keys, one lookup and one artifacts block"
 assert_eq "$hy_b1" "$(cksum < "$hy_cfg")" "hermes: reinstall leaves config.yaml byte-identical"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc="$RUN_STATUS"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-lookup; hy_rc+=" $RUN_STATUS"
-assert_eq "0 0 x other agency-agents-router neogo-artifacts 0 1" \
+assert_eq "0 0 x other neogoagents-router neogo-artifacts 0 1" \
   "$hy_rc $(hy_yaml) $(grep -c 'neogo-hermes-maestro-lookup' "$hy_cfg") $(grep -c 'BEGIN neogo-hermes-artifacts' "$hy_cfg")" \
   "hermes: --uninstall-lookup twice removes the lookup block, keeps the artifacts one, the YAML valid and the user's keys"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-artifacts; hy_rc="$RUN_STATUS"
 run_install_at "$hy_home" "$hy_home" --tool hermes --uninstall-artifacts; hy_rc+=" $RUN_STATUS"
-assert_eq "0 0 x other agency-agents-router 0 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg") $(ls "$hy_home/.hermes/plugins" | grep -c neogo)" \
+assert_eq "0 0 x other neogoagents-router 0 0" "$hy_rc $(hy_yaml) $(grep -c 'neogo-' "$hy_cfg") $(ls "$hy_home/.hermes/plugins" | grep -cx neogo-artifacts)" \
   "hermes: --uninstall-artifacts twice removes its block, its plugins.enabled value and its plugin dir"
 
 fi
@@ -2105,6 +2105,49 @@ uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc+=" $?"
 assert_eq "0 3" "$cl_rc" \
   "vibe verify: ignored converter output does not count, a new untracked adapter file does"
 
+fi
+if in_part 2; then
+# Case: the openclaw and hermes destinations moved from agency-agents to neogoagents. A
+# reinstall migrates the old install: only our files go, a foreign file stays, and the
+# Hermes plugins.enabled entry is renamed through the tested rewrite (with a backup),
+# neogo-artifacts and the user's entries kept. An openclaw binary on PATH (a shim that
+# logs its argv) gets the moved workspace of an agent it already knows re-pointed.
+mg_home="$(sandbox migrate-neogoagents)"; mg_bin="$mg_home/shim-bin"; mg_log="$mg_home/openclaw.argv"
+mkdir -p "$mg_bin" "$mg_home/.openclaw/agency-agents/$FIRST_ENG_SLUG" "$mg_home/.openclaw/agency-agents/x" \
+  "$mg_home/.hermes/plugins/agency-agents-router/data" "$mg_home/.hermes/plugins/agency-agents-router/__pycache__"
+for f in SOUL AGENTS IDENTITY; do printf 'old\n' > "$mg_home/.openclaw/agency-agents/$FIRST_ENG_SLUG/$f.md"; done
+printf 'mine\n' > "$mg_home/.openclaw/agency-agents/x/notes.md"
+printf 'name: agency-agents-router\n' > "$mg_home/.hermes/plugins/agency-agents-router/plugin.yaml"
+printf '' > "$mg_home/.hermes/plugins/agency-agents-router/__init__.py"
+printf '[]\n' > "$mg_home/.hermes/plugins/agency-agents-router/data/agents.json"
+printf 'b' > "$mg_home/.hermes/plugins/agency-agents-router/__pycache__/x.pyc"
+printf 'model: x\nplugins:\n  enabled:\n  - agency-agents-router\n  - neogo-artifacts\n  - other\n' > "$mg_home/.hermes/config.yaml"
+printf '#!/bin/sh\necho "$*" >> "%s"\n[ "$1 $2" = "agents list" ] && printf '"'"'[\\n  {\\n    "id": "%s",\\n  }\\n]\\n'"'"'\nexit 0\n' \
+  "$mg_log" "$FIRST_ENG_SLUG" > "$mg_bin/openclaw"
+chmod +x "$mg_bin/openclaw"
+RUN_OUT="$(cd "$mg_home" && PATH="$mg_bin:$PATH" HOME="$mg_home" "$INSTALL" --no-interactive --tool openclaw,hermes 2>&1)"; RUN_STATUS=$?
+$VERBOSE && printf '%s\n' "$RUN_OUT"
+mg_new="$mg_home/.openclaw/neogoagents"
+assert_eq "0 $(find "$mg_new" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ') 0 1" \
+  "$RUN_STATUS $(find "$mg_new" -mindepth 2 -maxdepth 2 -name SOUL.md | wc -l | tr -d ' ') $([[ -e "$mg_home/.openclaw/agency-agents/$FIRST_ENG_SLUG" ]] && echo 1 || echo 0) $([[ "$(cat "$mg_home/.openclaw/agency-agents/x/notes.md" 2>/dev/null)" == mine ]] && echo 1 || echo 0)" \
+  "openclaw: workspaces install under ~/.openclaw/neogoagents; the old ones of ours go, a foreign file stays"
+assert_eq "1 0 1" \
+  "$(grep -cxF "config set agents.entries.$FIRST_ENG_SLUG.workspace $mg_new/$FIRST_ENG_SLUG" "$mg_log") $(grep -c "agents add $FIRST_ENG_SLUG " "$mg_log") $([[ "$(grep -c '^agents add ' "$mg_log")" -gt 0 ]] && echo 1 || echo 0)" \
+  "openclaw: a known agent's moved workspace is re-pointed with config set; unknown agents are added"
+mg_p="$mg_home/.hermes/plugins"
+assert_eq "0 1 x agency-agents-router-absent neogoagents-router neogo-artifacts other 1" \
+  "$([[ -e "$mg_p/agency-agents-router" ]] && echo 1 || echo 0) $([[ -f "$mg_p/neogoagents-router/plugin.yaml" ]] && echo 1 || echo 0) $(uvx --from pyyaml python -c 'import sys, yaml; d = yaml.safe_load(open(sys.argv[1])); e = d["plugins"]["enabled"]; print(d["model"], "agency-agents-router-present" if "agency-agents-router" in e else "agency-agents-router-absent", *e)' "$mg_home/.hermes/config.yaml" 2>&1 | tail -1) $(ls "$mg_home/.hermes" | grep -c '^config.yaml.bak.neogoagents-plugin\.')" \
+  "hermes: our old router goes, neogoagents-router installs and replaces it in plugins.enabled (backup kept), neogo-artifacts and the user's entry stay"
+# A homonym that is not ours (an extra file) is refused, kept, and its plugins.enabled entry left alone.
+mg2_home="$(sandbox migrate-neogoagents-foreign)"
+mkdir -p "$mg2_home/.hermes/plugins/agency-agents-router"
+printf 'name: agency-agents-router\n' > "$mg2_home/.hermes/plugins/agency-agents-router/plugin.yaml"
+printf 'mine\n' > "$mg2_home/.hermes/plugins/agency-agents-router/mine.txt"
+printf 'model: x\nplugins:\n  enabled:\n  - agency-agents-router\n' > "$mg2_home/.hermes/config.yaml"
+run_install_at "$mg2_home" "$mg2_home" --tool hermes
+assert_eq "1 1 1" \
+  "$([[ -f "$mg2_home/.hermes/plugins/agency-agents-router/mine.txt" ]] && echo 1 || echo 0) $(grep -cx '  - agency-agents-router' "$mg2_home/.hermes/config.yaml") $([[ "$RUN_OUT" == *"agency-agents-router"*"not installed by NeoGoAgents"* ]] && echo 1 || echo 0)" \
+  "hermes: a foreign agency-agents-router is refused with a message, kept, and stays enabled"
 fi
 # ---------------------------------------------------------------------------
 echo ""

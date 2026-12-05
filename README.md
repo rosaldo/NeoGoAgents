@@ -832,7 +832,7 @@ gate. The wizard shows a checkbox UI and lets you pick exactly what to install:
   [x]  3)  [*]  Antigravity     (~/.gemini/antigravity)
   [ ]  4)  [ ]  Gemini CLI      (~/.gemini/agents)
   [ ]  5)  [ ]  OpenCode        (opencode.ai)
-  [ ]  6)  [ ]  OpenClaw        (~/.openclaw/agency-agents)
+  [ ]  6)  [ ]  OpenClaw        (~/.openclaw/neogoagents)
   [x]  7)  [*]  Cursor          (.cursor/rules)
   [ ]  8)  [ ]  Aider           (CONVENTIONS.md)
   [ ]  9)  [ ]  Windsurf        (.windsurfrules)
@@ -1024,13 +1024,18 @@ See [integrations/windsurf/README.md](integrations/windsurf/README.md) for detai
 <details>
 <summary><strong>OpenClaw</strong></summary>
 
-Each agent becomes a workspace with `SOUL.md`, `AGENTS.md`, and `IDENTITY.md` in `~/.openclaw/agency-agents/`.
+Each agent becomes a workspace with `SOUL.md`, `AGENTS.md`, and `IDENTITY.md` in `~/.openclaw/neogoagents/`.
 
 ```bash
 ./scripts/install.sh --tool openclaw --scope user
 ```
 
 If the `openclaw` CLI is available, the installer registers each workspace automatically.
+An older install in `~/.openclaw/agency-agents/` is migrated: only our three files per agent are
+moved (a file of yours stays), and an agent OpenClaw already knows is re-pointed with
+`openclaw config set agents.entries.<id>.workspace <dir>` (without the CLI, the installer prints that command).
+The Hermes router is likewise renamed: `agency-agents-router` becomes `neogoagents-router`, and its
+`plugins.enabled` entry in `~/.hermes/config.yaml` is renamed in place (a backup is kept first).
 Run `openclaw gateway restart` after installation so the new agents are activated.
 
 See [integrations/openclaw/README.md](integrations/openclaw/README.md) for details.

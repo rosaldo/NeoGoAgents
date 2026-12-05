@@ -28,7 +28,7 @@ INDEX_TOKEN = "agents.index" + ".json"
 WRONG_CLI = "install-maestro-" + "lookup" + chr(46) + "sh"
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
 CLI = 'agent-lookup.py" --name'
-EXPECTED_TARGET = "~/.openclaw/agency-agents/maestro/AGENTS.md"
+EXPECTED_TARGET = "~/.openclaw/neogoagents/maestro/AGENTS.md"
 # A instalacao nao cita o repositorio: as evidencias ficam so no README do adapter.
 EVIDENCE: tuple[str, ...] = ()
 EXIT_DRIFT = 3

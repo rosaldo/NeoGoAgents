@@ -15,7 +15,7 @@ import shutil
 import textwrap
 from pathlib import Path
 
-PLUGIN_NAME = "agency-agents-router"
+PLUGIN_NAME = "neogoagents-router"
 
 
 def division_dirs(repo_root: Path) -> list[str]:
@@ -532,17 +532,17 @@ def readme(agent_count: int) -> str:
         Recommended project instruction:
 
         ```text
-        Use the agency-agents-router plugin. Search the Agency roster for the right
+        Use the neogoagents-router plugin. Search the Agency roster for the right
         specialists, then load or delegate only the specific agents needed for each
         part of the project. For multi-discipline projects, use multiple selected
         specialists across the project, but keep routing lazy: do not preload the
-        full Agency roster and do not add agency-agents to skills.external_dirs.
+        full Agency roster and do not add the NeoGoAgents roster to skills.external_dirs.
         ```
 
         Example:
 
         ```text
-        For this Data Swami build, use the agency-agents-router plugin to pick
+        For this Data Swami build, use the neogoagents-router plugin to pick
         relevant Agency specialists. Search first, then delegate to selected agents
         such as frontend, backend, UX, QA, data engineering, and product strategy as
         needed. Load/delegate each specialist on demand rather than loading all

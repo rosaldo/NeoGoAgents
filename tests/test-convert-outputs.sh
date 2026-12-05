@@ -162,7 +162,7 @@ SPEC = {
     "openclaw":    ("*/SOUL.md",         "plain"),
     "aider":       ("CONVENTIONS.md",    "accum"),
     "windsurf":    (".windsurfrules",    "accum"),
-    "hermes":      ("agency-agents-router/data/agents.json", "json"),
+    "hermes":      ("neogoagents-router/data/agents.json", "json"),
 }
 
 def slug_of(path):
