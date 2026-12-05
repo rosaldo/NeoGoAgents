@@ -1953,9 +1953,11 @@ SKILLS_REFUSED=()
 
 # skill_tree_print <dir> — "<blob> <path>" per file, sorted, build junk excluded
 # (the same set the copy drops), in the shape git ls-tree gives a published one.
+# Symlinks are listed too: a link the user put in the dir then matches no published
+# version, so the skill is refused instead of replaced (the link would be lost).
 skill_tree_print() {
   (cd "$1" && find . \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune \) \
-      -o \( -type f ! -name '*.py[co]' ! -name .DS_Store -print \) | sed 's|^\./||' | LC_ALL=C sort > "$2.paths" \
+      -o \( \( -type f -o -type l \) ! -name '*.py[co]' ! -name .DS_Store -print \) | sed 's|^\./||' | LC_ALL=C sort > "$2.paths" \
     && awk -v d="$PWD/" '{ print d $0 }' "$2.paths" | git hash-object --no-filters --stdin-paths | paste -d' ' - "$2.paths")
   # absolute paths: inside a git work tree (a dotfiles repo) relative ones resolve from its top
   rm -f "$2.paths"

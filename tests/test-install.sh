@@ -732,6 +732,15 @@ assert_eq 1 "$([[ "$(sed -n 5p "$sk/hist-skill/SKILL.md")" == v2 ]] && grep -qxF
   "an older published version of our skill is adopted and replaced"
 assert_eq 1 "$([[ "$RUN_STATUS" -eq 3 && "$(cat "$sk/fixture-skill/SKILL.md")" == mine ]] && echo 1 || echo 0)" \
   "with git history at hand, a skill matching no published version is still refused"
+# A symlink the user put inside an otherwise published install is theirs: it makes the
+# dir match no published version, so the skill is refused and the link kept.
+home="$(sandbox skill-history-symlink)"
+sk="$home/.claude/skills"
+mkdir -p "$sk"; cp -R "$OLD_HIST" "$sk/hist-skill"
+ln -s "$SANDBOX_ROOT/hist-v2.md" "$sk/hist-skill/my-notes.md"
+run_fixture_install "$home"
+assert_eq 1 "$([[ "$RUN_STATUS" -eq 3 && -L "$sk/hist-skill/my-notes.md" && "$(sed -n 5p "$sk/hist-skill/SKILL.md")" == v1 ]] && echo 1 || echo 0)" \
+  "a user's symlink inside a published skill blocks the adoption and survives (exit 3)"
 rm -rf "$FIXTURE_REPO/.git" "$FIXTURE_REPO/skills/hist-skill"
 
 # A skill may name its owning agent (metadata: { agent: <slug> }); a selective

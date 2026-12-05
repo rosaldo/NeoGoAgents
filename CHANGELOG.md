@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.59.7** (2026-12-05) · `fix` — install.sh lists symlinks when matching a skill dir against published versions, so a user's link inside an adopted skill refuses the replacement instead of being lost
 - **v2.59.6** (2026-12-05) · `test` — the adapter test runner also runs the Python and shell hook tests (hooks/*/*_test.py, hooks/*/*.test.sh), so they join the gate and CI
 - **v2.59.5** (2026-12-05) · `test` — the CI shell-syntax step checks every tracked *.sh, the same set as the gate
 - **v2.59.4** (2026-12-05) · `fix` — neogo-artifacts policy: the IFS rule also catches for/select IFS, printf -vIFS, namerefs declared apart (r=IFS, r+=IFS), ${IFS=x}/${IFS:=x}, ${ …; } bodies, arithmetic IFS assignments (=, op=, ++, --), exec {IFS}>file, an IFS prefix on eval/source/a function defined in the command or a command word built from $ or a backtick, and a $ before the IFS word inside a loop or function
