@@ -766,6 +766,15 @@ home="$(sandbox unpinned)"
 run_fixture_install "$home" --agent quant-trader
 assert_eq 1 "$([[ "$RUN_OUT" == *"unpinned-skill"*"release"* && ! -e "$home/.claude/skills/unpinned-skill" ]] && echo 1 || echo 0)" \
   "a skill with no pinned Release is tried with its owning agent and refused whole"
+# A reinstall whose binary step fails keeps the version installed before, and says so (exit 3).
+home="$(sandbox unpinned-upgrade)"
+sk="$home/.claude/skills"
+mkdir -p "$sk/unpinned-skill"; printf 'previous\n' > "$sk/unpinned-skill/SKILL.md"
+printf 'unpinned-skill\n' > "$sk/.neogo-agents-skills"
+run_fixture_install "$home" --agent quant-trader
+assert_eq 1 "$([[ "$RUN_STATUS" -eq 3 && "$(cat "$sk/unpinned-skill/SKILL.md" 2>/dev/null)" == previous \
+  && "$RUN_OUT" == *"skill(s) refused: unpinned-skill (binary)"* && -z "$(find "$sk" -maxdepth 1 -name '.*.new')" ]] && echo 1 || echo 0)" \
+  "a failed binary step keeps the previous install, leaves no staging dir and exits 3"
 
 # A skill with release.conf gets ONE prebuilt binary, the platform's, fetched
 # from the pinned Release and checked against the skill's SHA256SUMS. The

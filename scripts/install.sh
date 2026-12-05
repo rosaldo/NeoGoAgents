@@ -69,7 +69,8 @@
 #   --help                Show this help
 #
 # Exit codes: 0 installed · 1 error · 2 usage · 3 installed, but a Claude Code
-#   skill or a $HOME/bin file was refused (a file NeoGoAgents did not install holds its name)
+#   skill or a $HOME/bin file was refused (a file NeoGoAgents did not install holds its name,
+#   or the skill's prebuilt binary could not be installed: its previous version is kept)
 #
 # Env: CLAUDE_CONFIG_DIR, COPILOT_AGENT_DIR, CURSOR_RULES_DIR, GEMINI_AGENTS_DIR,
 #      OPENCODE_AGENTS_DIR, OPENCLAW_DIR, QWEN_AGENTS_DIR, ZCODE_AGENTS_DIR,
@@ -2133,16 +2134,9 @@ uninstall_artifacts_bin() {
   done < "$m" > "$tmp" && mv -f "$tmp" "$m" || { rm -f -- "$tmp"; return 1; }
 }
 
-skill_unmark() {
-  local f="$1/$SKILLS_MANIFEST"
-  [[ -f "$f" ]] || return 0
-  grep -vxF -- "$2" "$f" > "$f.tmp" || true
-  mv -f "$f.tmp" "$f"
-}
-
 # A skill is its whole directory (SKILL.md plus scripts/, references/, ...):
-# copied recursively. The previous
-# install of that one skill is removed first so no stale file survives, and a
+# copied recursively into a staging dir; once complete it replaces the previous
+# install of that one skill, so no stale file survives, and a
 # copy drops build junk (__pycache__, .pyc, .pytest_cache, .DS_Store).
 install_claude_code_skills() {
   local agents_dest="$1" skills_dest skill slug
@@ -2170,17 +2164,22 @@ install_claude_code_skills() {
       SKILLS_REFUSED+=("$slug")
       continue
     fi
-    rm -rf "${skills_dest:?}/$slug"
-    cp -R "$skill" "$skills_dest/$slug"
+    # The new copy is built (and its binary fetched) in a staging dir: only a complete
+    # one replaces the installed skill, so a failure keeps the previous version intact.
+    local stage="$skills_dest/.$slug.new"
+    rm -rf "${stage:?}"
+    cp -R "$skill" "$stage"
     # build junk (bytecode caches, test caches, Finder files) never ships
-    find "$skills_dest/$slug" \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} + \) \
+    find "$stage" \( -type d \( -name __pycache__ -o -name .pytest_cache \) -prune -exec rm -rf {} + \) \
       -o \( -type f \( -name '*.py[co]' -o -name .DS_Store \) -exec rm -f {} + \)
-    if ! install_skill_binary "$skills_dest/$slug"; then
-      rm -rf "${skills_dest:?}/$slug"   # never leave a skill without its binary
-      skill_unmark "$skills_dest" "$slug"
-      err "Claude Code: skill /$slug not installed (see above)"
+    if ! install_skill_binary "$stage"; then
+      rm -rf "${stage:?}"   # never leave a skill without its binary
+      err "Claude Code: skill /$slug not installed (see above)$([[ -e "$skills_dest/$slug" ]] && echo "; the installed version is kept")"
+      SKILLS_REFUSED+=("$slug (binary)")
       continue
     fi
+    rm -rf "${skills_dest:?}/$slug"
+    mv "$stage" "$skills_dest/$slug"
     skill_mark_ours "$skills_dest" "$slug"
     ok "Claude Code: skill /$slug -> $skills_dest/$slug"
   done
