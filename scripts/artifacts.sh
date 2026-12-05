@@ -1581,27 +1581,44 @@ _has_symlink() {
 # wherever it sits — alone, after export/declare/builtin/command/if/then/case…, among other
 # arguments — unless it is a command prefix: only reserved words (if, while, then, !…) and bare
 # assignments before it in its statement, and a command word after the assignment chain
-# (IFS=… read, A=1 IFS=: cmd), which sets it in that command's environment only. Also counted:
-# the word IFS given to read/mapfile/readarray or after printf -v, and NAME=IFS under
-# declare/typeset/local -n (a nameref). Left out: an empty value (IFS=, IFS='', IFS="" split
-# nothing) and IFS inside a quoted argument ("fix IFS=: x"). Here-doc bodies (<<, <<-, quoted or
-# not, several on one line) are data and are skipped. A quote, $( or ` left open at the end, or a
-# command over _IFS_MAX bytes, counts as a hit whenever the text holds a non-empty IFS=.
-# shortcut: $(…)/`…` bodies, a here-doc opened inside $(…), and eval/sh -c strings are not parsed
-# (deliberate evasion); upgrade to a full shell grammar if one slips through.
+# (IFS=… read, A=1 IFS=: cmd), which sets it in that command's environment only — except when
+# that command is eval, source, . , a function defined in CMD, or a word built from $ or `. Also
+# counted: the word IFS given to read/mapfile/readarray or after printf -v (also
+# -vIFS), the loop variable of for/select, ${IFS=x} or ${IFS:=x} anywhere, a ${ …; } or ${| …; }
+# body (bash 5.3: unparsed code in this shell), an arithmetic IFS assignment ((IFS=5)), $[…],
+# a[IFS=5]), exec {IFS}>…, and NAME=IFS (or +=) or a bare IFS word once CMD declares
+# any nameref (declare/typeset/local -n). The $ may come before the IFS word when CMD holds a
+# loop or a function definition (a later iteration or call runs it). Left out: an empty value
+# (IFS=, IFS='', IFS="" split nothing) and IFS inside a quoted argument ("fix IFS=: x"). Here-doc
+# bodies (<<, <<-, quoted or not, several on one line) are data and are skipped. A quote, $( or `
+# left open at the end, or a command over _IFS_MAX bytes, counts as a hit whenever the text holds
+# a non-empty IFS=.
+# shortcut: $(…)/`…` bodies, a here-doc opened inside $(…), eval/sh -c/trap strings and functions
+# defined outside CMD are not parsed (deliberate evasion); upgrade to a full shell grammar if one
+# slips through.
 # _IFS_MAX: the tokenizer costs ~8 ms per KB (measured 20 KB 144 ms, 60 KB 480 ms, uncapped); 8 KB
 # keeps it under ~100 ms, far from the adapters' 3 s kill, which would allow every command.
 _IFS_MAX=8192
 # _ifs_mentioned CMD — CMD names IFS (also as I"FS", IF\S, I\+newline FS) and holds a $: the cheap gate.
-_ifs_mentioned() { local t=${1//\\$'\n'/}; t=${t//[\\\"\']/}; [[ $t == *IFS*'$'* ]]; }
+_ifs_mentioned() { local t=${1//\\$'\n'/}; t=${t//[\\\"\']/}; [[ $t == *IFS* && $t == *'$'* ]]; }
 _ifs_resplits() {
   local LC_ALL=C s="$1" c w='' j k val x t tq _ic _io
   # tq: the text without \+newline, \ and quotes (I"FS"=: reads IFS=:); t keeps quotes, minus '' and "".
   t=${s//\\$'\n'/}; t=${t//\\/}; tq=${t//[\"\']/}
-  [[ $tq == *IFS*'$'* ]] || return 1
+  [[ $tq == *IFS* && $tq == *'$'* ]] || return 1
   t=${t//\'\'/}; t=${t//\"\"/}
-  local -i i=0 n word=0 open=0 lastd hd=0 full=0
+  local -i i=0 n word=0 open=0 lastd hd=0 full=0 nref=0
+  local fns=' ' _ip
   [[ $t =~ IFS\+?=[^[:space:]\;\&\|\)] || $tq =~ IFS\+?=[^[:space:]\;\&\|\)] ]] && full=1
+  # Code the tokenizer does not walk but that runs in this shell: ${IFS=x}/${IFS:=x} assign IFS
+  # (quoted or in an unquoted here-doc body too), and a ${ …; } or ${| …; } body (bash 5.3).
+  [[ $tq =~ \$\{(IFS:?=[^\}]|[[:space:]\|]) ]] && return 0
+  # Arithmetic assigns IFS too: ((IFS=5)), $((IFS+=1)), ((IFS++)), $[++IFS], a[IFS=5]=1 (not $IFS,
+  # not ==); and exec {IFS}>file stores a fd number (>= 10) in IFS.
+  [[ $tq =~ (\(\(|\$\[|\[)([^]\)]*[^[:alnum:]_\$])?((\+\+|--)[[:space:]]*IFS|IFS[[:space:]]*(\+\+|--|([-+*/%\&\|^]|<<|>>)?=[^=])) ]] && return 0
+  [[ $tq =~ \{IFS\}[\<\>] ]] && return 0
+  # A nameref declared anywhere can point at IFS from a later word (declare -n r; r=IFS; r=:).
+  [[ $tq =~ (^|[^[:alnum:]_])(declare|typeset|local)([[:space:]]+-[[:alpha:]]*)*[[:space:]]+-[[:alpha:]]*n ]] && nref=1
   (( ${#s} <= _IFS_MAX )) || { (( full )); return; }
   t=${s%\$*}; lastd=${#t}
   local -a ch=() tok=() typ=() end=() hdq=() hdd=()
@@ -1636,8 +1653,17 @@ _ifs_resplits() {
   _ifs_word
   (( open && full )) && return 0
   # Each IFS word walks its statement (O(n)): past 16 of them fail closed, not quadratic (1300 took 10 s).
-  j=0; for (( k = 0; k < ${#tok[@]}; k++ )); do [[ ${typ[k]} != w || ${tok[k]} != *I*F*S* ]] || j=$(( j + 1 )); done
+  # The same pass collects the functions defined here (f() or function f) and sees a loop: a $
+  # written before the IFS word runs after it in a later iteration or a later call.
+  j=0; for (( k = 0; k < ${#tok[@]}; k++ )); do
+    [[ ${typ[k]} == w ]] || continue
+    [[ ${tok[k]} != *I*F*S* ]] || j=$(( j + 1 ))
+    [[ ${tok[k+1]-} != '(' || ${tok[k+2]-} != ')' ]] || fns+="${tok[k]} "
+    [[ ${tok[k]} != function ]] || fns+="${tok[k+1]-} "
+    [[ ! ${tok[k]} =~ ^(for|while|until|select)$ ]] || lastd=$n
+  done
   (( j <= 16 )) || return 0
+  [[ $fns == ' ' ]] || lastd=$n
   for (( k = 0; k < ${#tok[@]}; k++ )); do
     [[ ${typ[k]} == w ]] || continue
     (( lastd >= end[k] )) || continue
@@ -1648,12 +1674,18 @@ _ifs_resplits() {
       # A quoted word with a blank in its value ("IFS=: x") is message text unless a declaration builtin takes it.
       [[ ${tok[k]%%=*} != *[\"\']* || $val != *[[:blank:]]* ]] || _ifs_declares "$k" || continue
       _ifs_is_prefix "$k" || return 0
-    elif [[ $x == IFS ]]; then
+      # A prefix stays set while a function or eval/source runs, and their $X split on it.
+      # A command word built from $ or ` ($e, $(echo eval)) may be any of them: fail closed.
+      [[ $_ip =~ ^(eval|source|\.)$ || $_ip == *[\$\`]* || $fns == *" $_ip "* ]] && return 0
+    elif [[ $x == IFS || $x =~ ^-[[:alpha:]]*vIFS$ ]]; then
+      (( nref )) && return 0
       _ifs_cmd "$k" || continue
       [[ $_ic =~ ^(read|mapfile|readarray)$ ]] && return 0
-      [[ $_ic == printf && ${tok[k-1]//[\\\"\']/} == -v ]] && return 0
-    elif [[ $x =~ ^[A-Za-z_][A-Za-z0-9_]*=IFS$ ]]; then
-      _ifs_cmd "$k" && [[ $_ic =~ ^(declare|typeset|local)$ && $_io == *n* ]] && return 0
+      [[ $_ic == printf && ( $x == -* || ${tok[k-1]//[\\\"\']/} == -v ) ]] && return 0
+      # for IFS in …; select IFS in …: the loop variable is IFS itself.
+      [[ $_ic =~ ^(for|select)$ && ${tok[k-1]} == "$_ic" ]] && return 0
+    elif [[ $x =~ ^[A-Za-z_][A-Za-z0-9_]*\+?=IFS$ ]]; then
+      (( nref )) && return 0
     fi
   done
   return 1
@@ -1712,16 +1744,20 @@ _ifs_body() {
   done
   hdq=(); hdd=()
 }
-# _ifs_is_prefix K — word K is an assignment prefix of a simple command (see _ifs_resplits).
+# _ifs_is_prefix K — word K is an assignment prefix of a simple command (see _ifs_resplits); sets
+# _ip to that command word (past builtin/command and their options, quotes and \ removed).
 _ifs_is_prefix() {
   local -i a=$1 b=$1
+  _ip=''
   while (( a > 0 )) && [[ ${typ[a-1]} == w ]]; do a+=-1; done
   while (( a < $1 )) && [[ ${tok[a]} =~ ^(\{|!|if|then|do|else|elif|while|until|time)$ ]]; do a+=1; done
   for (( ; a < $1; a++ )); do [[ ${tok[a]} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]] || return 1; done
   for (( b = $1 + 1; b < ${#tok[@]}; b++ )); do
     case "${typ[b]}" in
       r) [[ ${typ[b+1]:-} != w ]] || b+=1 ;;
-      w) [[ ${tok[b]} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]] || return 0 ;;
+      w) [[ ! ${tok[b]} =~ ^[A-Za-z_][A-Za-z0-9_]*\+?= ]] || continue
+         _ip=${tok[b]//[\\\"\']/}
+         [[ $_ip =~ ^(builtin|command|-.*)$ ]] || return 0 ;;
       *) return 1 ;;
     esac
   done

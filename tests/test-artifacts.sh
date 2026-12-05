@@ -847,11 +847,22 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     $'cat > n.txt <<"E"\ndon\'t\nE\nIFS=:;' $'cat <<A >a; cat <<B >b\ndon\'t\nA\nit\'s\nB\nIFS=:;' $'x=$(cat <<E\ndon\'t\nE\n); IFS=:;'
     # quotes or \ inside the name, \+newline, nameref, printf -v, read/mapfile into IFS
     'export I"FS"=:;' 'export IF\S=:;' 'declare -- "I""FS=:";' $'I\\\nFS=:;' 'declare -n r=IFS; r=:;' 'printf -v IFS %s :;'
-    'read IFS <<< :;' 'mapfile -t IFS < f;' $'(( n = 1 << 3 ))\nIFS=:;' )
+    'read IFS <<< :;' 'mapfile -t IFS < f;' $'(( n = 1 << 3 ))\nIFS=:;'
+    # loop variable, attached option, two-step nameref, ${IFS=x} and ${ …; } bodies (bash 5.3)
+    'for IFS in :; do :; done;' 'select IFS in :; do break; done <<< 1;' 'printf -vIFS %s :;'
+    'declare -n r; r=IFS; r=:;' 'typeset -n r; read r <<< IFS; r=:;' 'unset IFS; : ${IFS:=:};' ': "${IFS=:}";'
+    'x=${ IFS=:; };' 'x=${| IFS=:; };' 'declare -n r; r+=IFS; r=:;'
+    # arithmetic assignments and a {IFS} fd redirection
+    ': $((IFS=5));' '((IFS=5));' ': $[IFS=5];' 'a[IFS=5]=1;' ': $((IFS += 1));' 'exec {IFS}>/dev/null;'
+    '((IFS++));' '((++IFS));' '((IFS--));' ': $[++IFS];' 'a[IFS++]=1;' )
+  # The $ before the IFS word: a function or a later loop iteration runs it under the new IFS.
+  ifs_late=( 'f(){ rm -rf $D; }; IFS=:; f' 'for i in 1 2; do rm -rf $D; IFS=:; done' 'f(){ rm -rf $D; }; IFS=: f'
+    'function f { rm -rf $D; }; IFS=: command f' 'f(){ rm -rf $D; }; g=f; IFS=: $g' 'f(){ rm -rf $D; }; IFS=: $(echo f)' )
   for p_case in "echo $pa_x | xargs rm -rf" 'rm -rf $1' 'rm -rf ${P_DIR%/*}' 'rm -rf ~nosuchuser-t11' \
     'cd -; rm -rf x' 'while read d; do rm -rf "$d"; done < list' 'for d in $(ls); do rm -rf "$d"; done' \
     'tmp=$(mktemp -d); rm -rf "$tmp"/..' 'tmp=$(ls -d x); rm -rf "$tmp"' 'tmp=$(mktemp -d | tee l); rm -rf "$tmp"' \
-    'for d in "$@"; do rm -rf "$d"; done' "${ifs_deny[@]/%/ D=\"a:$pa_x\"; rm -rf \$D}"; do
+    'for d in "$@"; do rm -rf "$d"; done' "${ifs_deny[@]/%/ D=\"a:$pa_x\"; rm -rf \$D}" \
+    "${ifs_late[@]/#/D=\"a:$pa_x\"; }"; do
     decide pb "$p_case"
     assert "policy denies an unresolvable target and says why: $p_case" "$([[ "$(denied)" == 1 && "$P_OUT" == *'cannot be resolved'* ]] && echo 1 || echo 0)"
   done
@@ -868,7 +879,10 @@ if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then
     'while IFS=: read -r a b; do echo "$a"; done < f; rm -rf build' "IFS='' ; D=build; rm -rf \$D" \
     'IFS=""; D=build; rm -rf $D' 'git commit -m "IFS=: x"; D=build; rm -rf $D' 'MYIFS=:; D=build; rm -rf $D' \
     'IFS=: 2>/dev/null read a; rm -rf build' \
-    $'cat > n.txt <<E\nset IFS=: and read $x, it\'s fine\nE\nD=build; rm -rf $D' 'echo read IFS; declare r=IFS; D=build; rm -rf $D'; do
+    $'cat > n.txt <<E\nset IFS=: and read $x, it\'s fine\nE\nD=build; rm -rf $D' 'echo read IFS; declare r=IFS; D=build; rm -rf $D' \
+    'for x in a IFS b; do D=build; rm -rf $D; done' 'f(){ IFS=, read -r a b < f; }; f; D=build; rm -rf $D' \
+    'echo "${IFS:-x}"; D=build; rm -rf $D' 'IFS=, read -ra arr <<< "$x"; f() { :; }; D=build; rm -rf $D' \
+    '[ "$IFS" = ":" ] && D=build; rm -rf $D' '(( ${#IFS} == 3 )); a[i]=x; D=build; rm -rf $D' '((MYIFS=5)); D=build; rm -rf $D'; do
     decide pb "$p_case"
     assert "policy allows: ${p_case%%$'\n'*}" "$(allowed)"
   done
