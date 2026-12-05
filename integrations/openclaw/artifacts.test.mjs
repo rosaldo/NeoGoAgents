@@ -134,7 +134,7 @@ test("session_end: returns at once (detached), then session-end and reap run to 
   const path = rows().find((r) => r.session === "oc-s5" && r.status === "active").path
   const started = Date.now()
   await fire("session_end", { reason: "shutdown" }, { sessionId: "s5" })
-  assert.ok(Date.now() - started < 300, "session_end handler did not wait")
+  assert.ok(Date.now() - started < 2000, "session_end handler did not wait (a waited 4 s reap takes >= 4000 ms)")
   assert.equal(existsSync(mark) && readFileSync(mark, "utf8").includes("reaped"), false)
   assert.ok(await waitFor(() => existsSync(mark) && readFileSync(mark, "utf8") === "ended\nreaped\n" && !existsSync(path), 15000),
     "session ended, then the slow reap removed its scratch")
@@ -197,7 +197,7 @@ test("timeout: a policy slower than the cap is killed and the call goes on (fail
   const { result, lines } = await captureStderr(() => fire("before_tool_call", exec("ls"), { sessionId: "s9" }))
   const elapsed = Date.now() - started
   assert.equal(result, undefined)
-  assert.ok(elapsed >= 2900 && elapsed < 5000, `elapsed ${elapsed} ms`)
+  assert.ok(elapsed >= 2900 && elapsed < 10000, `elapsed ${elapsed} ms (an unkilled core sleeps 30 s)`)
   assert.ok(lines.some((l) => l.includes("killed")), lines.join("|"))
   await new Promise((r) => setTimeout(r, 200))
   assert.throws(() => process.kill(Number(readFileSync(pidFile, "utf8")), 0), /ESRCH/, "the slow core was killed")
@@ -251,7 +251,7 @@ test("subagent_ended returns at once: a slow agent-end (grace) runs detached, ne
   await fire("subagent_spawned", { childSessionKey: "slow" }, { sessionId: "p2" })
   const started = Date.now()
   await fire("subagent_ended", { targetSessionKey: "slow" }, {})
-  assert.ok(Date.now() - started < 200, `subagent_ended waited ${Date.now() - started} ms`)
+  assert.ok(Date.now() - started < 1500, `subagent_ended waited ${Date.now() - started} ms (a waited 3 s agent-end takes >= 3000)`)
   assert.ok(await waitFor(() => existsSync(mark), 8000), "the detached agent-end still ran to the end")
   assert.equal(readFileSync(mark, "utf8"), "agent-end --session oc-p2 --agent oc-slow\n")
 })

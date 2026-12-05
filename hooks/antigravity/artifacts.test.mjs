@@ -161,17 +161,17 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
   const r = hook(pre("ls", "c9"), { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Antigravity\)/)
   const pid = Number(readFileSync(join(h, "pid"), "utf8"))
   assert.throws(() => process.kill(pid, 0), "the core was killed")
 })
 
-test("SessionStart: a slow reap (6 s) runs detached and uncapped; the hook returns in < 300 ms", async () => {
+test("SessionStart: a slow reap (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore('[ "$1" = reap ] || exit 0; sleep 6; printf "%s\\n" "$@" > "$H/done"')
   const r = start("c9", { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 300, `SessionStart took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SessionStart took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   // Bounded wait (9 s): the detached core has no PID to wait on.
   let done = ""
   for (let i = 0; i < 90 && !done; i++) {

@@ -108,13 +108,13 @@ test("beforeShellExecution allows a plain command; other events are ignored", ()
   assert.equal(r.stdout, "")
 })
 
-test("sessionEnd returns in < 200 ms and the detached end + reap ends the session and its agents", async () => {
+test("sessionEnd returns within 1 s and the detached end + reap ends the session and its agents", async () => {
   const sleeper = spawn("sleep", ["300"], { env: { ...base, NEOGO_ART_ID: "s1/ag1" }, stdio: "ignore" })
   const exited = new Promise((resolve) => sleeper.on("exit", resolve))
   const r = hook({ hook_event_name: "sessionEnd", session_id: "s1", reason: "completed", duration_ms: 1 })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 200, `sessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 1000, `sessionEnd took ${r.ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   await exited
   // The core ends the rows one by one: wait for both (the same bound), then assert both.
   await until(() => row("s1")?.[8] !== "active" && row("s1", "ag1")?.[8] !== "active")
@@ -166,17 +166,17 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
   const r = hook({ hook_event_name: "beforeShellExecution", conversation_id: "s9", command: "ls" }, { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Cursor\)/)
   const pid = Number(readFileSync(join(h, "pid"), "utf8"))
   assert.throws(() => process.kill(pid, 0), "the core was killed")
 })
 
-test("sessionEnd: a slow session-end (6 s) runs detached and uncapped; the hook returns in < 200 ms", async () => {
+test("sessionEnd: a slow session-end (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore('[ "$1" = session-end ] && { sleep 6; printf "%s\\n" "$@" > "$H/done"; }; exit 0')
   const r = hook({ hook_event_name: "sessionEnd", session_id: "s9" }, { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 200, `sessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `sessionEnd took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   let done = ""
   for (let i = 0; i < 90 && !done; i++) {
     await new Promise((res) => setTimeout(res, 100))

@@ -166,17 +166,17 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
   const r = bash("ls", "s9", { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking ZCode\)/)
   const pid = Number(readFileSync(join(h, "pid"), "utf8"))
   assert.throws(() => process.kill(pid, 0), "the core was killed")
 })
 
-test("SessionStart: a slow reap (6 s) runs detached and uncapped; the hook returns in < 1 s", async () => {
+test("SessionStart: a slow reap (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore(argvOf('[ "$1" = reap ] && { sleep 6; echo done > "$H/reaped"; }; exit 0'))
   const r = start("s9", "startup", { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 1000, `SessionStart took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SessionStart took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   assert.match(readFileSync(join(h, "argv"), "utf8"), /^session-begin\n--session\ns9\n--harness-pid\n[0-9]+\n/)
   // Bounded wait (9 s): the detached core has no PID to wait on.
   let done = ""

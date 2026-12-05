@@ -81,7 +81,7 @@ test("SessionStart runs reap detached: a slow reap (6 s) does not hold the hook"
   const h = stubCore('[ "$1" = reap ] && { sleep 6; printf "%s\\n" "$@" > "$H/reaped"; }; exit 0')
   const r = hook(ev("SessionStart", { source: "startup" }), { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 1000, `SessionStart took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SessionStart took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   let done = ""
   await waitFor(() => { try { done = readFileSync(join(h, "reaped"), "utf8") } catch {} return done }, 90, 100)
   assert.equal(done, "reap\n--json\n")
@@ -163,20 +163,20 @@ test("SubagentStart/SubagentStop call nothing: no per-run agent id, granularity 
   assert.equal(argv(h), "")
 })
 
-test("SessionEnd returns in < 200 ms and the detached end + reap ends the session (real core)", async () => {
+test("SessionEnd returns within 1 s and the detached end + reap ends the session (real core)", async () => {
   const r = hook(ev("SessionEnd", { reason: "exit" }))
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 200, `SessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 1000, `SessionEnd took ${r.ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   await waitFor(() => row("s1")?.[8] !== "active")
   assert.notEqual(row("s1")?.[8], "active")
 })
 
-test("SessionEnd: a slow session-end (6 s) runs detached and uncapped; the hook returns in < 200 ms", async () => {
+test("SessionEnd: a slow session-end (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore('sleep 6; printf "%s\\n" "$@" >> "$H/done"')
   const r = hook(ev("SessionEnd", { session_id: "s9", reason: "archive" }), { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 200, `SessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SessionEnd took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   let done = ""
   await waitFor(() => { try { done = readFileSync(join(h, "done"), "utf8") } catch {} return done.includes("reap") }, 150, 100)
   assert.equal(done, "session-end\n--session\ns9\nreap\n", "session-end then reap, after the hook returned")
@@ -222,7 +222,7 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
   const r = bash("ls", "s9", { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Kimi\)/)
   const pid = Number(readFileSync(join(h, "pid"), "utf8"))
   assert.throws(() => process.kill(pid, 0), "the core was killed")

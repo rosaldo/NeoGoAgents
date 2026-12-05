@@ -85,11 +85,11 @@ test("BeforeTool allows a plain command and ignores tools other than run_shell_c
   assert.equal(r.stdout, "")
 })
 
-test("SessionEnd returns in < 200 ms and the detached end + reap ends the session", async () => {
+test("SessionEnd returns within 1 s and the detached end + reap ends the session", async () => {
   const r = hook({ hook_event_name: "SessionEnd", session_id: "s1", reason: "exit" })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 200, `SessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 1000, `SessionEnd took ${r.ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   await waitFor(() => row("s1")?.[8] !== "active") // bounded (5 s): the detached child has no PID to wait on
   assert.notEqual(row("s1")?.[8], "active")
 })
@@ -143,7 +143,7 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
     tool_input: { command: "ls" } }, { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Gemini CLI\)/)
   assert.throws(() => process.kill(Number(readFileSync(join(h, "pid"), "utf8")), 0), "the core was killed")
 })
@@ -189,11 +189,11 @@ for (const ev of ["SessionEnd", "BeforeTool"]) {
 // Field 6 of /proc/PID/stat is the session id: a detached (setsid) core is in a session of its own.
 const sid = (pid) => readFileSync(`/proc/${pid}/stat`, "utf8").replace(/^.*\) /, "").split(" ")[3]
 
-test("SessionEnd: a slow end (6 s) runs detached and uncapped; the hook returns in < 200 ms", async () => {
+test("SessionEnd: a slow end (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore('cut -d" " -f6 /proc/$$/stat > "$H/sid"; sleep 6; printf "%s\\n" "$@" >> "$H/done"')
   const r = hook({ hook_event_name: "SessionEnd", session_id: "s9", reason: "exit" }, { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 200, `SessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SessionEnd took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   let done = ""
   await waitFor(() => { try { done = readFileSync(join(h, "done"), "utf8") } catch {} return done.includes("reap") }, 150, 100)
   assert.equal(done, "session-end\n--session\ns9\nreap\n", "session-end and reap completed after the hook returned")

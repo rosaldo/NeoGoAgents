@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.59.3** (2026-12-05) · `fix` — adapter tests: load-tolerant time bounds that still tell detached from waited and killed from not (slow-core hooks under 4 s vs a 6 s core, killed core under 10 s vs a 30 s sleep, real-core end under 1 s); a loaded gate no longer fails them
 - **v2.59.2** (2026-12-04) · `docs` — README: the artifacts section describes the current behaviour (reap skips untrusted rows and stops tagged orphans of a dead harness, the IFS rule fails closed, uninstall with --tool keeps a shared core) and which harnesses were checked in real sessions, with the reason for each one not tested
 - **v2.59.1** (2026-12-04) · `fix` — neogo-artifacts: a session with any untrusted registry row never decides a kill, rechecked right before the KILL; the IFS rule of policy fails closed (only a simple-command prefix such as IFS=: read is allowed, here-doc bodies are skipped, an open quote or a long text denies) and stays linear in time; uninstall-artifacts with --tool keeps the core while another tool still has artifacts installed; check-agent-lookup also compares the installed artifacts companions and no longer crashes on a home with Claude Code
 - **v2.59.0** (2026-12-04) · `feat` — commit: refuse a message that names a task, plan or review-finding code in the subject or body, before the gate and the version bump; the error shows the code found, and a short allow list keeps common technical names

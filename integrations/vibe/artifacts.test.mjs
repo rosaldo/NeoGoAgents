@@ -117,13 +117,13 @@ test("pre_tool allows a plain command and ignores tools that are not a shell", (
   assert.equal(r.stdout, "")
 })
 
-test("session_end returns in < 200 ms and the detached end + reap ends the session and its agents", async () => {
+test("session_end returns within 1 s and the detached end + reap ends the session and its agents", async () => {
   const sleeper = spawn("sleep", ["300"], { env: { ...base, NEOGO_ART_ID: "s1/reviewer" }, stdio: "ignore" })
   const exited = new Promise((resolve) => sleeper.on("exit", resolve))
   const r = hook(ev("session_end", { reason: "exit" }))
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 200, `session_end took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 1000, `session_end took ${r.ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   await until(() => row("s1")?.[8] !== "active" && row("s1", "reviewer")?.[8] !== "active")
   assert.notEqual(row("s1")?.[8], "active")
   assert.notEqual(row("s1", "reviewer")?.[8], "active")
@@ -177,7 +177,7 @@ test("a core past 3 s is killed; the hook fails open with a warning", () => {
   const r = hook(ev("pre_tool", { session_id: "s9", tool_name: "file_system.bash", tool_input: { command: "ls" } }), { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Vibe\)/)
   assert.throws(() => process.kill(Number(readFileSync(join(h, "pid"), "utf8")), 0), "the core was killed")
 })
@@ -238,11 +238,11 @@ for (const name of ["session_end", "pre_tool"]) {
   })
 }
 
-test("session_end: a slow session-end (6 s) runs detached and uncapped; the hook returns in < 200 ms", async () => {
+test("session_end: a slow session-end (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore(`case "$1" in session-end) sleep 6; ${recordArgv.replace("argv", "done")} ;; esac`)
   const r = hook(ev("session_end", { session_id: "s9", reason: "exit" }), { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 200, `session_end took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `session_end took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   let done = ""
   await until(() => { try { done = readFileSync(join(h, "done"), "utf8") } catch {} return done }, 180)
   assert.equal(done, "session-end\n--session\ns9\n", "session-end completed after the hook returned")

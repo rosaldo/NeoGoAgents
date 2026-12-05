@@ -99,11 +99,11 @@ test("PreToolUse allows a plain command and ignores tools other than Bash", () =
   assert.equal(r.stdout, "")
 })
 
-test("SessionEnd returns in < 200 ms and the detached end + reap ends the session", async () => {
+test("SessionEnd returns within 1 s and the detached end + reap ends the session", async () => {
   const r = hook({ hook_event_name: "SessionEnd", session_id: "s1", reason: "other" })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 200, `SessionEnd took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 1000, `SessionEnd took ${r.ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   // Bounded wait (5 s) for the detached child: it has no PID to wait on.
   for (let i = 0; i < 100 && row("s1")?.[8] === "active"; i++) await new Promise((res) => setTimeout(res, 50))
   assert.notEqual(row("s1")?.[8], "active")
@@ -166,7 +166,7 @@ test("B1: a core past 3 s is killed; the hook fails open with a warning", () => 
     tool_input: { command: "ls" } }, { HOME: h })
   assert.equal(r.status, 0)
   assert.equal(r.stdout, "")
-  assert.ok(r.ms < 4500, `took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 10000, `took ${r.ms.toFixed(0)} ms (an unkilled core sleeps 30 s)`)
   assert.match(r.stderr, /past 3 s and was killed \(not blocking Codex\)/)
   const pid = Number(readFileSync(join(h, "pid"), "utf8"))
   assert.throws(() => process.kill(pid, 0), "the core was killed")
@@ -219,11 +219,11 @@ test("B4: an argv array reaches the policy shell-quoted, so its words are the sa
   assert.equal(readFileSync(join(h, "stdin"), "utf8"), "rm -rf 'x y' 'a'\\''b' -- /tmp/ok")
 })
 
-test("SubagentStop: a slow agent-end (6 s) runs detached and uncapped; the hook returns in < 200 ms", async () => {
+test("SubagentStop: a slow agent-end (6 s) runs detached and uncapped; the hook returns well before it ends", async () => {
   const h = stubCore('sleep 6; printf "%s\\n" "$@" > "$H/done"')
   const r = hook({ hook_event_name: "SubagentStop", session_id: "s9", agent_id: "ag9" }, { HOME: h })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(r.ms < 200, `SubagentStop took ${r.ms.toFixed(0)} ms`)
+  assert.ok(r.ms < 4000, `SubagentStop took ${r.ms.toFixed(0)} ms (a waited 6 s core takes >= 6000)`)
   // Bounded wait (9 s): the detached core has no PID to wait on.
   let done = ""
   for (let i = 0; i < 90 && !done; i++) {

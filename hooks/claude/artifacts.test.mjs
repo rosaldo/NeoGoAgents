@@ -158,14 +158,14 @@ test("SessionEnd detaches through /bin/sh, never sh from PATH: an empty PATH sti
   assert.ok(await waitFor(() => existsSync(done), 5000), "the detached core never ran")
 })
 
-test("SessionEnd returns in < 200 ms and the detached core ends the session", async () => {
+test("SessionEnd returns within 1 s and the detached core ends the session", async () => {
   const child = sleeper("s1")
   const start = process.hrtime.bigint()
   const r = hook({ hook_event_name: "SessionEnd", session_id: "s1", reason: "other" })
   const ms = Number(process.hrtime.bigint() - start) / 1e6
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(ms < 200, `SessionEnd took ${ms.toFixed(0)} ms`)
+  assert.ok(ms < 1000, `SessionEnd took ${ms.toFixed(0)} ms (detached: no wait on the end or reap)`)
   assert.ok(await waitFor(() => !alive(child), 5000), "session process still alive")
   assert.ok(await waitFor(() => rows().every((x) => x.session !== "s1" || x.status !== "active"), 3000))
 })
@@ -188,7 +188,7 @@ test("SubagentStop: a slow agent-end (6 s) runs detached, past the hook's return
   const ms = Date.now() - start
   assert.equal(r.status, 0, r.stderr)
   assert.equal(r.stdout, "")
-  assert.ok(ms < 200, `SubagentStop took ${ms} ms`)
+  assert.ok(ms < 4000, `SubagentStop took ${ms} ms (a waited 6 s core takes >= 6000)`)
   assert.equal(existsSync(done), false, "agent-end finished before the hook returned")
   assert.ok(await waitFor(() => existsSync(done), 10_000), "detached agent-end never completed")
   assert.deepEqual(readFileSync(join(stubHome, "args"), "utf8").split("\n").slice(0, 5),

@@ -289,7 +289,7 @@ test("only policy is capped (3 s); workdir absent or relative reaches the core a
   for (const c of calls) assert.equal(c.timeoutMs, c.args[0] === "policy" ? 3000 : undefined, c.args[0])
 })
 
-test("cleanup is detached: returns in < 200 ms, a 6 s reap finishes after it", { timeout: 20000 }, async () => {
+test("cleanup is detached: returns well before a 6 s reap, which finishes after it", { timeout: 20000 }, async () => {
   const flag = join(scratch, "slow-reap.flag"), mark = join(scratch, "slow-reap.mark")
   const home = fakeHome("slow-reap-home", [
     "#!/bin/sh",
@@ -303,7 +303,7 @@ test("cleanup is detached: returns in < 200 ms, a 6 s reap finishes after it", {
   const started = Date.now()
   await cleanup()
   const elapsed = Date.now() - started
-  assert.ok(elapsed < 200, `cleanup took ${elapsed} ms`)
+  assert.ok(elapsed < 4000, `cleanup took ${elapsed} ms (a waited 6 s reap takes >= 6000)`)
   assert.equal(existsSync(mark) && readFileSync(mark, "utf8").includes("reaped"), false, "reap still running when cleanup returned")
   assert.ok(await waitFor(() => existsSync(mark) && readFileSync(mark, "utf8") === "ended\nreaped\n", 12000), "session-end, then the slow reap, ran to the end")
   rmSync(flag)
