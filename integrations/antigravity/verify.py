@@ -151,12 +151,12 @@ if not errors:
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "antigravity"), None)
         canonical = sorted(tools.get("tools", {}))
-        check(isinstance(entry, dict) and entry.get("modo") == "hook-capable"
-              and entry.get("alvo") == EXPECTED_TARGET and entry.get("escopo") == "user",
+        check(isinstance(entry, dict) and entry.get("mode") == "hook-capable"
+              and entry.get("target") == EXPECTED_TARGET and entry.get("scope") == "user",
               "entrada antigravity coerente na tabela declarativa",
               "ajuste modo/alvo/escopo da entrada antigravity sem alterar outras entradas")
-        check(isinstance(entry, dict) and "registro evidenciado" in entry.get("verificação", "").lower()
-              and "sem paridade" in entry.get("verificação", "").lower(),
+        check(isinstance(entry, dict) and "registro evidenciado" in entry.get("verification", "").lower()
+              and "sem paridade" in entry.get("verification", "").lower(),
               "verificação da tabela registra limites do hook",
               "descreva registro evidenciado, sem pre-tool comprovado e sem paridade")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,

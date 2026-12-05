@@ -97,9 +97,9 @@ if not errors:
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "copilot"), None)
         canonical = sorted(tools.get("tools", {}))
-        check(isinstance(entry, dict) and entry.get("modo") == "instruction-driven"
-              and entry.get("alvo") == EXPECTED_TARGET
-              and entry.get("escopo") == "repo",
+        check(isinstance(entry, dict) and entry.get("mode") == "instruction-driven"
+              and entry.get("target") == EXPECTED_TARGET
+              and entry.get("scope") == "repo",
               "entrada copilot coerente na tabela declarativa",
               "ajuste modo/alvo/escopo da entrada copilot sem alterar outras entradas")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,

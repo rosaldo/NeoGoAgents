@@ -181,13 +181,13 @@ if not errors:
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "windsurf"), None)
         canonical = sorted(tools.get("tools", {}))
-        check(isinstance(entry, dict) and entry.get("modo") == "instruction-driven"
-              and entry.get("alvo") == EXPECTED_TARGET and entry.get("escopo") == "repo",
+        check(isinstance(entry, dict) and entry.get("mode") == "instruction-driven"
+              and entry.get("target") == EXPECTED_TARGET and entry.get("scope") == "repo",
               "entrada windsurf coerente na tabela declarativa",
               "ajuste modo/alvo/escopo da entrada windsurf sem alterar outras entradas")
         check(isinstance(entry, dict)
-              and "sem paridade" in entry.get("verificação", "").lower()
-              and "sem hook" in entry.get("verificação", "").lower(),
+              and "sem paridade" in entry.get("verification", "").lower()
+              and "sem hook" in entry.get("verification", "").lower(),
               "verificação da tabela registra convencao sem hook e sem paridade",
               "descreva a superficie instruction-driven sem hook e sem paridade")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,

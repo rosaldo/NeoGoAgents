@@ -182,14 +182,14 @@ if not errors:
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "zcode"), None)
         canonical = sorted(tools.get("tools", {}))
-        check(isinstance(entry, dict) and entry.get("modo") == "hook-capable"
-              and entry.get("alvo") == EXPECTED_TARGET and entry.get("escopo") == "repo",
+        check(isinstance(entry, dict) and entry.get("mode") == "hook-capable"
+              and entry.get("target") == EXPECTED_TARGET and entry.get("scope") == "repo",
               "entrada zcode coerente na tabela declarativa",
               "ajuste modo/alvo/escopo da entrada zcode sem alterar outras entradas")
         check(isinstance(entry, dict)
-              and "registro evidenciado" in entry.get("verificação", "").lower()
-              and "sem hook de escolha comprovado" in entry.get("verificação", "").lower()
-              and "sem paridade" in entry.get("verificação", "").lower(),
+              and "registro evidenciado" in entry.get("verification", "").lower()
+              and "sem hook de escolha comprovado" in entry.get("verification", "").lower()
+              and "sem paridade" in entry.get("verification", "").lower(),
               "verificação da tabela registra limites do hook",
               "descreva registro evidenciado, sem hook de escolha comprovado e sem paridade")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,

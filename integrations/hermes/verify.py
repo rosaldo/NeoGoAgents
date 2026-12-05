@@ -206,14 +206,14 @@ if not errors:
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "hermes"), None)
         canonical = sorted(tools.get("tools", {}))
-        check(isinstance(entry, dict) and entry.get("modo") == "hook-capable"
-              and entry.get("alvo") == EXPECTED_TARGET and entry.get("escopo") == "user",
+        check(isinstance(entry, dict) and entry.get("mode") == "hook-capable"
+              and entry.get("target") == EXPECTED_TARGET and entry.get("scope") == "user",
               "entrada hermes coerente na tabela declarativa",
               "ajuste modo/alvo/escopo da entrada hermes sem alterar outras entradas")
         check(isinstance(entry, dict)
-              and "registro evidenciado" in entry.get("verificação", "").lower()
-              and "roteador lazy" in entry.get("verificação", "").lower()
-              and "sem paridade" in entry.get("verificação", "").lower(),
+              and "registro evidenciado" in entry.get("verification", "").lower()
+              and "roteador lazy" in entry.get("verification", "").lower()
+              and "sem paridade" in entry.get("verification", "").lower(),
               "verificação da tabela registra classe (a) sem paridade",
               "descreva registro evidenciado do roteador lazy e ausencia de paridade")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,

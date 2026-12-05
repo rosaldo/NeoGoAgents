@@ -1,114 +1,114 @@
 [
   {
     "id": "claude-code",
-    "modo": "hook-capable",
-    "alvo": "~/.claude/settings.json",
-    "escopo": "user",
-    "verificação": "PreToolUse (Agent|Task) registrado em hooks/claude/registration.block; falha do lookup = deny. Superficie de escolha confirmada; sem duplicacao de indice ou regra."
+    "mode": "hook-capable",
+    "target": "~/.claude/settings.json",
+    "scope": "user",
+    "verification": "PreToolUse (Agent|Task) registrado em hooks/claude/registration.block; falha do lookup = deny. Superficie de escolha confirmada; sem duplicacao de indice ou regra."
   },
   {
     "id": "opencode",
-    "modo": "hook-capable",
-    "alvo": "~/.config/opencode/plugin/neogo-maestro-lookup.js",
-    "escopo": "user",
-    "verificação": "Plugin V2 em hooks/opencode/registration.block: tool.execute.before no tool subagent resolve input.agent pelo nome exato no indice (built-ins do OpenCode em hooks/opencode/harness.json) e anexa o resultado ao prompt; desconhecido ou falha = bloqueio sem fallback."
+    "mode": "hook-capable",
+    "target": "~/.config/opencode/plugin/neogo-maestro-lookup.js",
+    "scope": "user",
+    "verification": "Plugin V2 em hooks/opencode/registration.block: tool.execute.before no tool subagent resolve input.agent pelo nome exato no indice (built-ins do OpenCode em hooks/opencode/harness.json) e anexa o resultado ao prompt; desconhecido ou falha = bloqueio sem fallback."
   },
   {
     "id": "codex",
-    "modo": "hook-capable",
-    "alvo": "~/.codex/config.toml",
-    "escopo": "user",
-    "verificação": "PreToolUse (^spawn_agent$) registrado em hooks/codex/registration.block: agent_type resolvido pelo nome exato no indice, built-ins do Codex em hooks/codex/harness.json; desconhecido = deny. Copia autocontida em ~/.codex/neogo-maestro-lookup."
+    "mode": "hook-capable",
+    "target": "~/.codex/config.toml",
+    "scope": "user",
+    "verification": "PreToolUse (^spawn_agent$) registrado em hooks/codex/registration.block: agent_type resolvido pelo nome exato no indice, built-ins do Codex em hooks/codex/harness.json; desconhecido = deny. Copia autocontida em ~/.codex/neogo-maestro-lookup."
   },
   {
     "id": "hermes",
-    "modo": "hook-capable",
-    "alvo": "~/.hermes/config.yaml",
-    "escopo": "user",
-    "verificação": "Registro evidenciado do roteador lazy em hooks/hermes; sem hook de escolha pre-tool comprovado. Regra fail-closed por convencao no alvo; sem paridade de enforcement."
+    "mode": "hook-capable",
+    "target": "~/.hermes/config.yaml",
+    "scope": "user",
+    "verification": "Registro evidenciado do roteador lazy em hooks/hermes; sem hook de escolha pre-tool comprovado. Regra fail-closed por convencao no alvo; sem paridade de enforcement."
   },
   {
     "id": "openclaw",
-    "modo": "hook-capable",
-    "alvo": "~/.openclaw/agency-agents/maestro/AGENTS.md",
-    "escopo": "user",
-    "verificação": "Registro evidenciado no workspace; alvo instruction-driven. Regra curta e CLI unicos, sem lista de agentes; sem paridade de enforcement comprovada."
+    "mode": "hook-capable",
+    "target": "~/.openclaw/agency-agents/maestro/AGENTS.md",
+    "scope": "user",
+    "verification": "Registro evidenciado no workspace; alvo instruction-driven. Regra curta e CLI unicos, sem lista de agentes; sem paridade de enforcement comprovada."
   },
   {
     "id": "qwen",
-    "modo": "hook-capable",
-    "alvo": "repo:.qwen/agents/maestro.md",
-    "escopo": "repo",
-    "verificação": "Registro evidenciado em .qwen/agents/{slug}.md; sem hook de escolha comprovado. Regra + CLI sem duplicar indice; sem paridade de enforcement."
+    "mode": "hook-capable",
+    "target": "repo:.qwen/agents/maestro.md",
+    "scope": "repo",
+    "verification": "Registro evidenciado em .qwen/agents/{slug}.md; sem hook de escolha comprovado. Regra + CLI sem duplicar indice; sem paridade de enforcement."
   },
   {
     "id": "zcode",
-    "modo": "hook-capable",
-    "alvo": "repo:.zcode/agents/maestro.md",
-    "escopo": "repo",
-    "verificação": "Registro evidenciado em .zcode/agents/{slug}.md; sem hook de escolha comprovado. Regra + CLI sem duplicar indice; sem paridade de enforcement."
+    "mode": "hook-capable",
+    "target": "repo:.zcode/agents/maestro.md",
+    "scope": "repo",
+    "verification": "Registro evidenciado em .zcode/agents/{slug}.md; sem hook de escolha comprovado. Regra + CLI sem duplicar indice; sem paridade de enforcement."
   },
   {
     "id": "antigravity",
-    "modo": "hook-capable",
-    "alvo": "~/.gemini/config/skills/agency-maestro-lookup/SKILL.md",
-    "escopo": "user",
-    "verificação": "Registro evidenciado da skill; sem interceptacao pre-tool comprovada. Apenas regra e caminho do CLI; sem paridade de enforcement."
+    "mode": "hook-capable",
+    "target": "~/.gemini/config/skills/agency-maestro-lookup/SKILL.md",
+    "scope": "user",
+    "verification": "Registro evidenciado da skill; sem interceptacao pre-tool comprovada. Apenas regra e caminho do CLI; sem paridade de enforcement."
   },
   {
     "id": "copilot",
-    "modo": "instruction-driven",
-    "alvo": "repo:.github/agents/maestro-lookup.md",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven: regra fail-closed e CLI unico no alvo. Nenhum hook de runtime evidenciado; enforcement deterministico nao comprovado, sem paridade."
+    "mode": "instruction-driven",
+    "target": "repo:.github/agents/maestro-lookup.md",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven: regra fail-closed e CLI unico no alvo. Nenhum hook de runtime evidenciado; enforcement deterministico nao comprovado, sem paridade."
   },
   {
     "id": "gemini-cli",
-    "modo": "instruction-driven",
-    "alvo": "repo:.gemini/agents/maestro.md",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven: regra fail-closed e CLI unico no alvo. Nenhum hook de runtime evidenciado; enforcement deterministico nao comprovado, sem paridade."
+    "mode": "instruction-driven",
+    "target": "repo:.gemini/agents/maestro.md",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven: regra fail-closed e CLI unico no alvo. Nenhum hook de runtime evidenciado; enforcement deterministico nao comprovado, sem paridade."
   },
   {
     "id": "cursor",
-    "modo": "instruction-driven",
-    "alvo": "repo:.cursor/rules/maestro-lookup.mdc",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven em regra .mdc: regra curta e CLI, sem lista de agentes. Sem hook evidenciado; sem paridade de enforcement."
+    "mode": "instruction-driven",
+    "target": "repo:.cursor/rules/maestro-lookup.mdc",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven em regra .mdc: regra curta e CLI, sem lista de agentes. Sem hook evidenciado; sem paridade de enforcement."
   },
   {
     "id": "osaurus",
-    "modo": "instruction-driven",
-    "alvo": "~/.osaurus/skills/agency-maestro-lookup/SKILL.md",
-    "escopo": "user",
-    "verificação": "Convencao instruction-driven na skill: regra fail-closed e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
+    "mode": "instruction-driven",
+    "target": "~/.osaurus/skills/agency-maestro-lookup/SKILL.md",
+    "scope": "user",
+    "verification": "Convencao instruction-driven na skill: regra fail-closed e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
   },
   {
     "id": "aider",
-    "modo": "instruction-driven",
-    "alvo": "repo:CONVENTIONS.md",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven em CONVENTIONS.md: somente bloco marcado da regra e ponteiro para o CLI. Sem hook; sem paridade de enforcement."
+    "mode": "instruction-driven",
+    "target": "repo:CONVENTIONS.md",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven em CONVENTIONS.md: somente bloco marcado da regra e ponteiro para o CLI. Sem hook; sem paridade de enforcement."
   },
   {
     "id": "kimi",
-    "modo": "instruction-driven",
-    "alvo": "~/.config/kimi/agents/maestro/system.md",
-    "escopo": "user",
-    "verificação": "Convencao instruction-driven no system.md: regra curta e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
+    "mode": "instruction-driven",
+    "target": "~/.config/kimi/agents/maestro/system.md",
+    "scope": "user",
+    "verification": "Convencao instruction-driven no system.md: regra curta e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
   },
   {
     "id": "windsurf",
-    "modo": "instruction-driven",
-    "alvo": "repo:.windsurfrules",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven em .windsurfrules: bloco marcado da regra e CLI, sem lista de agentes. Sem hook; sem paridade de enforcement."
+    "mode": "instruction-driven",
+    "target": "repo:.windsurfrules",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven em .windsurfrules: bloco marcado da regra e CLI, sem lista de agentes. Sem hook; sem paridade de enforcement."
   },
   {
     "id": "vibe",
-    "modo": "instruction-driven",
-    "alvo": "repo:.vibe/prompts/maestro.md",
-    "escopo": "repo",
-    "verificação": "Convencao instruction-driven no prompt: regra fail-closed e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
+    "mode": "instruction-driven",
+    "target": "repo:.vibe/prompts/maestro.md",
+    "scope": "repo",
+    "verification": "Convencao instruction-driven no prompt: regra fail-closed e CLI unico. Sem hook evidenciado; enforcement deterministico nao comprovado, sem paridade."
   }
 ]

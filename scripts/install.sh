@@ -2803,7 +2803,7 @@ RULE_TARGETS = {
 IMPORT_LINE = "@AGENTS.md"
 IMPORT_TARGET = ".claude/CLAUDE.md"
 
-ADAPTER_FIELDS = {"id", "modo", "alvo", "escopo", "verificação"}
+ADAPTER_FIELDS = {"id", "mode", "target", "scope", "verification"}
 ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 
 
@@ -3275,9 +3275,9 @@ def load_adapters():
         label = "ADAPTERS table entry %d" % position
         if not isinstance(entry, dict) or set(entry) != ADAPTER_FIELDS:
             error(EXIT_USAGE, "%s: required fields missing or extra fields present" % label,
-                  "use exactly id, modo, alvo, escopo and verificacao in each entry")
+                  "use exactly id, mode, target, scope and verification in each entry")
         ident, mode, alvo, scope, verification = (
-            entry["id"], entry["modo"], entry["alvo"], entry["escopo"], entry["verificação"])
+            entry["id"], entry["mode"], entry["target"], entry["scope"], entry["verification"])
         if not isinstance(ident, str) or not re.match(r"^[a-z][a-z0-9-]*$", ident):
             error(EXIT_USAGE, "%s: invalid id: %r" % (label, ident), "use a kebab-case id")
         if ident in ids:
@@ -3288,8 +3288,8 @@ def load_adapters():
             error(EXIT_USAGE, "adapter %s: invalid modo: %r" % (ident, mode),
                   "use hook-capable or instruction-driven")
         if not isinstance(verification, str) or not verification.strip():
-            error(EXIT_USAGE, "adapter %s: missing verificacao" % ident,
-                  "describe the surface in 'verificacao'")
+            error(EXIT_USAGE, "adapter %s: missing verification" % ident,
+                  "describe the surface in 'verification'")
         if not isinstance(alvo, str):
             error(EXIT_USAGE, "adapter %s: invalid alvo" % ident,
                   "use ~/... for user or repo:... for project")
@@ -3316,7 +3316,7 @@ def discover_adapters(table):
     declared = {entry["id"] for entry in table}
     by_spec = {}
     for entry in table:
-        by_spec.setdefault(spec_parts(entry["alvo"], entry["id"]), []).append(entry)
+        by_spec.setdefault(spec_parts(entry["target"], entry["id"]), []).append(entry)
     found, covered, owners = [], set(), {}
     for base in ADAPTER_ROOTS:
         if not base.is_dir():
@@ -3371,7 +3371,7 @@ def registrations_of(directory, entry, lookup_spec):
         block_path = directory / (prefix + "registration.block")
         if not block_path.is_file():
             continue
-        scope = "user" if prefix else entry["escopo"]
+        scope = "user" if prefix else entry["scope"]
         spec, own_target = lookup_spec, directory / (prefix + "target")
         if prefix and own_target.is_file():
             lines = [line.strip() for line in decode(read_bytes(own_target, str(own_target)),
@@ -3745,15 +3745,15 @@ try:
             return pending[path]
         return path.read_bytes() if path.exists() else None
 
-    if not tool_items and not any(entry["id"] == TOOL and entry["escopo"] == adapter_scope
+    if not tool_items and not any(entry["id"] == TOOL and entry["scope"] == adapter_scope
                                 for entry in table):
         print("PENDING\tadapter %s has no local registration; artifact not created in this checkout" % TOOL)
     for item in selected:
         entry, directory = item["entry"], item["directory"]
         destination, begin, end = item["destination"], item["begin"], item["end"]
-        if item["resource"] == "lookup" and entry["escopo"] != adapter_scope:
+        if item["resource"] == "lookup" and entry["scope"] != adapter_scope:
             print("PENDING\tadapter %s: target is in scope %s; nothing written in scope %s"
-                  % (TOOL, entry["escopo"], SCOPE))
+                  % (TOOL, entry["scope"], SCOPE))
             continue
         if REMOVE:
             removal = removal_ops(item, current)
@@ -3776,7 +3776,7 @@ try:
         pending[destination] = data
         # Copia antes do registro: o registro nunca aponta para arquivo ausente.
         ops.extend(companion_ops(item))
-        ops.append(("adapter %s %s (%s via %s)" % (TOOL, item["resource"], entry["modo"],
+        ops.append(("adapter %s %s (%s via %s)" % (TOOL, item["resource"], entry["mode"],
                     directory.relative_to(ROOT).as_posix()), destination, data, action))
         # After the new file: the old-suffix copy goes once the registration already lives in its new place.
         legacy = legacy_js_ops(item, current)

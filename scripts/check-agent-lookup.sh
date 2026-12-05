@@ -130,7 +130,7 @@ INSTALL_TEXT = (LIVE_INSTALLER.read_text(encoding="utf-8", errors="replace")
 CHECK_TEXT = CHECKER.read_text(encoding="utf-8", errors="replace") if CHECKER.is_file() else ""
 ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
 TOOLS = ROOT / "tools.json"
-ADAPTER_FIELDS = {"id", "modo", "alvo", "escopo", "verificação"}
+ADAPTER_FIELDS = {"id", "mode", "target", "scope", "verification"}
 ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 ADAPTER_SCOPES = {"user", "repo"}
 
@@ -303,8 +303,8 @@ def load_adapters() -> list[dict]:
             fail(f"{where}: campos obrigatorios ausentes ou extras")
             continue
         ident, mode, alvo, scope, verification = (
-            entry["id"], entry["modo"], entry["alvo"], entry["escopo"],
-            entry["verificação"])
+            entry["id"], entry["mode"], entry["target"], entry["scope"],
+            entry["verification"])
         if not isinstance(ident, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", ident):
             fail(f"{where}: id invalido: {ident!r}")
             continue
@@ -316,7 +316,7 @@ def load_adapters() -> list[dict]:
             fail(f"tabela ADAPTERS adapter {ident}: modo invalido {mode!r}; "
                  "use hook-capable ou instruction-driven")
         if not isinstance(verification, str) or not verification.strip():
-            fail(f"tabela ADAPTERS adapter {ident}: verificacao ausente")
+            fail(f"tabela ADAPTERS adapter {ident}: verification ausente")
         if not isinstance(alvo, str):
             fail(f"tabela ADAPTERS adapter {ident}: alvo invalido")
             continue
@@ -512,9 +512,9 @@ def adapter_dirs() -> list[Path]:
 
 def discover_from_table():
     """Mapeia hooks/<id>/ ou integrations/<id>/ a uma entrada da tabela."""
-    by_target = {resolve_target(entry["alvo"]): entry for entry in ADAPTERS
-                 if isinstance(entry, dict) and isinstance(entry.get("alvo"), str)
-                 and resolve_target(entry["alvo"]) is not None}
+    by_target = {resolve_target(entry["target"]): entry for entry in ADAPTERS
+                 if isinstance(entry, dict) and isinstance(entry.get("target"), str)
+                 and resolve_target(entry["target"]) is not None}
     mapping: dict[str, dict] = {}
     for directory in adapter_dirs():
         target_file = directory / "target"
@@ -814,8 +814,8 @@ if template_bytes is None:
 expected_rule_files = {path.resolve() for _, path in CONVENTIONS}
 expected_rule_files.add(TEMPLATE.resolve())
 for _entry in ADAPTERS:
-    if isinstance(_entry, dict) and isinstance(_entry.get("alvo"), str):
-        _t = resolve_target(_entry["alvo"])
+    if isinstance(_entry, dict) and isinstance(_entry.get("target"), str):
+        _t = resolve_target(_entry["target"])
         if _t is not None:
             expected_rule_files.add(_t.resolve())
 # Tambem incluir alvos descobertos por adapters existentes (hooks/integrations).
@@ -1145,7 +1145,7 @@ for entry in ADAPTERS:
     ident = entry["id"]
     item = MAPPING.get(ident)
     if item is None:
-        na(f"adapter {ident} ({entry['modo']}): PENDENTE/NA "
+        na(f"adapter {ident} ({entry['mode']}): PENDENTE/NA "
            "(artefato local ainda nao criado; nao FAIL por ausencia)")
         continue
     directory = item["directory"]
@@ -1209,13 +1209,13 @@ for entry in ADAPTERS:
             if not allowed:
                 fail(f"adapter {harness}: {label(path)} aponta para outro CLI/arquivo: {token}")
     global_target = resolved_targets.get(harness)
-    adapter_installed = ((ident, entry["escopo"]) in INSTALLED_SCOPES
+    adapter_installed = ((ident, entry["scope"]) in INSTALLED_SCOPES
                          or own_registration_present(global_target, registration)
                          or any((companion_base(directory, global_target) / name).is_file()
                                 for name in companion_names if global_target is not None))
     if not adapter_installed:
-        na(f"adapter {ident} ({entry['modo']}): PENDENTE/NA sem evidencia local "
-           f"de instalacao no escopo {entry['escopo']}")
+        na(f"adapter {ident} ({entry['mode']}): PENDENTE/NA sem evidencia local "
+           f"de instalacao no escopo {entry['scope']}")
     elif registration.is_file() and relative_target and global_target is not None:
         if companion_names:
             verify_companions(harness, global_target, companion_names, companion_sources,
@@ -1285,7 +1285,7 @@ for entry in ADAPTERS:
             (base / name).is_file() for name in names)
         if names and installed:
             verify_companions(f"{harness} ({prefix}resource)", own, names, sources, base)
-    ok(f"adapter {ident} via {label(directory)} ({entry['modo']}): "
+    ok(f"adapter {ident} via {label(directory)} ({entry['mode']}): "
        "artefatos presentes, ponteiros conferidos com a tabela")
 
 
@@ -1664,9 +1664,9 @@ def seed_canaries(home: Path, project: Path) -> set[Path]:
         if target is not None:
             targets.add(target)
     for entry in ADAPTERS:
-        target = resolve_target(entry["alvo"], home, project)
+        target = resolve_target(entry["target"], home, project)
         if target is None:
-            fail(f"tabela ADAPTERS: alvo nao resolvido no sandbox: {entry['alvo']!r}")
+            fail(f"tabela ADAPTERS: alvo nao resolvido no sandbox: {entry['target']!r}")
             continue
         targets.add(target)
         directory = MAPPING.get(entry["id"], {}).get("directory")
@@ -1705,10 +1705,10 @@ def allowed_for(ident: str, scope: str, home: Path,
     for entry in ADAPTERS:
         if entry.get("id") != ident:
             continue
-        in_scope = entry.get("escopo") == adapter_scope
-        target = resolve_target(entry["alvo"], home, project)
+        in_scope = entry.get("scope") == adapter_scope
+        target = resolve_target(entry["target"], home, project)
         if target is None:
-            fail(f"adapter {ident}: alvo nao resolvido no sandbox: {entry['alvo']!r}")
+            fail(f"adapter {ident}: alvo nao resolvido no sandbox: {entry['target']!r}")
             continue
         if in_scope:
             allowed.add(target)
