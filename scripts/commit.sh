@@ -12,7 +12,10 @@
 #   feat | refactor              minor
 #   major                        major
 #
-# Exit codes: 0 committed and tagged · 1 gate or git failure · 2 usage
+# The message must not carry a task or finding code (T11, R1a, B-e1, "task 12"): see
+# task_code_in_message in lib-version.sh. It is refused before the gate runs.
+#
+# Exit codes: 0 committed and tagged · 1 task code in the message, gate or git failure · 2 usage
 # Emergency only: AGENCY_SKIP_GATE=1 scripts/commit.sh ...
 set -euo pipefail
 
@@ -231,6 +234,11 @@ case "$1" in
   fix | security | debug | docs | chore | test | build | perf | feat | refactor | major) ;;
   *) echo "error: unknown type '$1'" >&2; usage ;;
 esac
+
+# Before the gate and the bump: a refused message costs no gate run and never becomes a version.
+if code="$(task_code_in_message "$2")"; then
+  fail "the message carries a task code: '$code' — a commit links to its work only by type, title and description; describe the change instead (if '$code' is a real technical name, add it to TASK_CODE_ALLOW in scripts/lib-version.sh)"
+fi
 
 gate
 release "$1" "$2"
