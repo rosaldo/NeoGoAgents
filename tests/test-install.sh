@@ -672,6 +672,12 @@ run_fixture_install "$home"
 assert_eq 3 "$RUN_STATUS" "a refused skill makes the install exit 3"
 assert_eq 1 "$([[ "$RUN_OUT" == *"1 skill(s) refused: fixture-skill"* ]] && echo 1 || echo 0)" \
   "a refused skill is listed in the end-of-run summary"
+# The same refusal in a --parallel worker still exits 3 (not 1): the parent passes it on.
+home="$(sandbox skill-refusal-parallel)"
+sk="$home/.claude/skills"
+mkdir -p "$sk/fixture-skill"; printf 'mine\n' > "$sk/fixture-skill/SKILL.md"
+RUN_OUT="$(HOME="$home" "$FIXTURE_REPO/scripts/install.sh" --no-interactive --tool claude-code,opencode --parallel 2>&1)"; RUN_STATUS=$?
+assert_eq 3 "$RUN_STATUS" "a skill refused in a --parallel worker makes the install exit 3"
 
 # A previous install has no build junk (the copy drops it) while the source tree
 # may have it (the skill's own tests ran): the comparison ignores junk too.

@@ -4148,16 +4148,24 @@ main() {
   fi
   printf "\n"
 
-  local installed=0 t i=0 parallel_failed=0
+  local installed=0 t i=0 parallel_failed=0 parallel_refused=0 rc
   if $use_parallel; then
     local install_out_dir
     install_out_dir="$(mktemp -d)"
     export AGENCY_INSTALL_OUT_DIR="$install_out_dir"
     export AGENCY_INSTALL_SCRIPT="$SCRIPT_DIR/install.sh"
     export AGENCY_INSTALL_EXTRA="$(worker_flags)"
-    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -I {} sh -c 'AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "{}" --no-interactive $AGENCY_INSTALL_EXTRA > "$AGENCY_INSTALL_OUT_DIR/{}" 2>&1' || parallel_failed=1
+    # Each worker's exit code is kept: xargs folds them all into one, and a refusal (3)
+    # must reach this run's exit code as 3, not as a failure (1).
+    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -I {} sh -c 'AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "{}" --no-interactive $AGENCY_INSTALL_EXTRA > "$AGENCY_INSTALL_OUT_DIR/{}" 2>&1; echo $? > "$AGENCY_INSTALL_OUT_DIR/{}.rc"' || parallel_failed=1
     for t in "${SELECTED_TOOLS[@]}"; do
       [[ -f "$install_out_dir/$t" ]] && cat "$install_out_dir/$t"
+      rc="$(cat "$install_out_dir/$t.rc" 2>/dev/null)"
+      case "$rc" in
+        0) ;;
+        3) parallel_refused=1 ;;
+        *) parallel_failed=1 ;;   # a worker that failed, or left no exit code
+      esac
     done
     rm -rf "$install_out_dir"
     installed=$n_selected
@@ -4194,8 +4202,9 @@ main() {
   printf "\n"
   dim "  Integration files are rendered per install in a scratch directory; --convert-only writes them to integrations/."
   printf "\n"
+  [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed — see its output above"; exit 1; }
   report_skill_refusals
-  [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed or refused a skill — see its output above"; exit 1; }
+  [[ "$parallel_refused" == 0 ]] || { err "a parallel install worker refused a skill or a \$HOME/bin file — see the [ERR] lines above"; exit 3; }
 }
 
 if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then

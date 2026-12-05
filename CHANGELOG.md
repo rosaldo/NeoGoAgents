@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v2.59.9** (2026-12-05) · `fix` — install.sh --parallel keeps each worker's exit code, so a skill or $HOME/bin refusal in a worker exits 3 and only a real failure exits 1
 - **v2.59.8** (2026-12-05) · `fix` — install.sh builds a skill in a staging dir and replaces the installed one only when its binary is in place; a failed binary step keeps the previous version and is reported as a refusal (exit 3)
 - **v2.59.7** (2026-12-05) · `fix` — install.sh lists symlinks when matching a skill dir against published versions, so a user's link inside an adopted skill refuses the replacement instead of being lost
 - **v2.59.6** (2026-12-05) · `test` — the adapter test runner also runs the Python and shell hook tests (hooks/*/*_test.py, hooks/*/*.test.sh), so they join the gate and CI
