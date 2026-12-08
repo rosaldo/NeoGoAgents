@@ -11,7 +11,7 @@ from pathlib import Path
 
 from test_render import ENV, chromium_ready
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[3] / "skills" / "motion-studio" / "scripts"
 # 3 s, two scenes, no hold: springs settle in well under a second, so the
 # rest of each scene is still unless the library keeps it moving.
 SCENE = {"preset": "9:16", "quality": "low", "fps": 30, "bpm": 120, "duration": 3,

@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 RENDER = SKILL / "scripts" / "render"
 PIN = (SKILL / "scripts" / "playwright-version").read_text().strip()
 ENV = {**os.environ, "UV_OFFLINE": "1"}

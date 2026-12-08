@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 SCRIPT = SKILL / "scripts" / "encode"
 SCENE = {"width": 320, "height": 240, "fps": 30, "bpm": 120, "duration": 1,
          "scenes": [{"id": "a", "text_only": True, "start": 0, "end": 1, "elements": [{"component": "text", "text": "Hi"}]}]}

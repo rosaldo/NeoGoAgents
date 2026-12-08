@@ -57,7 +57,7 @@ morph 0.6/10, icon 0.5/13, ring 1/7, line-chart 1/6, burst 1/6.
 
 Write a new component only when none of these fits; it goes in
 `lib/components.js` (geometry in `lib/shapes.js`), registers in `scripts/scene_schema.py`, and must pass
-`tests/test_lib_rules.py`.
+the skill's lib rules test (`test_lib_rules.py`).
 
 ## Spring
 

@@ -3,7 +3,7 @@ import re
 import unittest
 from pathlib import Path
 
-SKILL_MD = Path(__file__).resolve().parents[1] / "SKILL.md"
+SKILL_MD = Path(__file__).resolve().parents[3] / "skills" / "motion-studio" / "SKILL.md"
 ALLOWED = {"name", "description", "argument-hint", "allowed-tools", "metadata"}
 
 

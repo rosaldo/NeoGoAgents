@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.5** (2026-12-07) · `test` — the motion-studio skill's tests move to tests/skills/motion-studio/ (tests live in tests/, and the installed skill no longer carries them); install.sh removes the generated files an older clone keeps under skills/motion-studio/tests/
 - **v3.0.4** (2026-12-07) · `chore` — the Go engine moves into skills/quant-engine (README stays with it) and its module path becomes github.com/rosaldo/NeoGoAgents/skills/quant-engine; commit.sh --gate fails when the engine is missing instead of skipping go vet and go test -race
 - **v3.0.3** (2026-12-07) · `chore` — integrations/ is renamed adapters/; install.sh removes the generated files an older clone keeps under integrations/ (only what .gitignore ignores under adapters/), and the adapter test runner, the gate and CI find the adapters' tests under adapters/
 - **v3.0.2** (2026-12-07) · `chore` — tools.json and the Maestro adapter templates (maestro-adapters.json, maestro-agent-lookup.rule.md) move into integrations/ next to the adapters that use them; templates/ is gone

@@ -9,7 +9,7 @@ import sys
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 LIB = SKILL / "lib"
 FORBIDDEN_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "forbidden"
 

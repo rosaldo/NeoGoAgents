@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 SCRIPT = SKILL / "scripts" / "validate-scene"
 VALID_DIR = Path(__file__).resolve().parent / "fixtures" / "valid"
 VALID = json.loads((VALID_DIR / "scene.json").read_text())

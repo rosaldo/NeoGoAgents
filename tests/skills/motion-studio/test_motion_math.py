@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "skills" / "motion-studio" / "scripts"))
 from motion_math import beat_frame, spring  # noqa: E402
 
 SAMPLES = [i / 300 for i in range(0, 1201)]  # 0..4 s

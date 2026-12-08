@@ -4059,8 +4059,9 @@ main() {
   build_selection
 
   check_integrations
-  # A clone that pulled the integrations/ -> adapters/ move keeps the old tree's generated files.
+  # A clone that pulled a tree move (adapters, the motion-studio tests) keeps the old tree's generated files.
   $DRY_RUN || clean_orphan_tree integrations adapters
+  $DRY_RUN || clean_orphan_tree skills/motion-studio/tests tests/skills/motion-studio
 
   # Validate explicit tool(s). --tool accepts a comma-separated list (like
   # --division / --agent), e.g. --tool claude-code,cursor.

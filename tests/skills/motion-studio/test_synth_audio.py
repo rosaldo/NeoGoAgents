@@ -8,7 +8,7 @@ import unittest
 import wave
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 SCRIPT = SKILL / "scripts" / "synth-audio"
 FPS, BPM = 30, 120
 SCENE = {"preset": "1:1", "fps": FPS, "bpm": BPM, "duration": 3,

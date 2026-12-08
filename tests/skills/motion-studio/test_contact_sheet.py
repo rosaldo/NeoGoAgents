@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 SCRIPT = SKILL / "scripts" / "contact-sheet"
 sys.path.insert(0, str(SKILL / "scripts"))
 

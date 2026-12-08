@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check-deps"
+SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "motion-studio" / "scripts" / "check-deps"
 SYSTEM_TOOLS = ("bash", "env", "uname", "grep", "cat", "dirname", "ls", "mkdir", "printf")
 ENCODERS = " V....D libx264  H.264\n V....D libvpx-vp9  VP9\n A....D libopus  Opus\n A....D aac  AAC\n"
 

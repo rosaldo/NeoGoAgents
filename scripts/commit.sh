@@ -199,7 +199,7 @@ gate() {
   run_check tests/test-convert-outputs.sh
   run_check tests/test-versioning.sh
   run_check tests/test-push.sh
-  run_check skills/motion-studio/tests/test_check_deps.py
+  run_check tests/skills/motion-studio/test_check_deps.py
 
   gate_wait
   echo "gate ok"

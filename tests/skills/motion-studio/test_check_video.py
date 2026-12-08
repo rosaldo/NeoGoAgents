@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1]
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "motion-studio"
 SCRIPT = SKILL / "scripts" / "check-video"
 # 3 s at 120 BPM and 30 fps: one beat is 15 frames; the cut lands on beat 3 = frame 45.
 SCENE = {"width": 320, "height": 240, "fps": 30, "bpm": 120, "duration": 3,
