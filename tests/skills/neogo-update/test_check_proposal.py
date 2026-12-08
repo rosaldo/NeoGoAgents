@@ -1,0 +1,72 @@
+#!/usr/bin/env -S uvx python
+"""check-proposal passes the documented example and fails each priced-option rule.
+
+The valid proposal is the EXAMPLE block of references/proposal-format.md, so the
+format the skill documents and the format the lint enforces cannot drift apart.
+"""
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "neogo-update"
+SCRIPT = SKILL / "scripts" / "check-proposal"
+EXAMPLE = re.search(r"<!-- example:start -->\n(.*?)<!-- example:end -->",
+                    (SKILL / "references" / "proposal-format.md").read_text(encoding="utf-8"), re.S).group(1)
+ROW_B = "| B INTEGRACAO BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |"
+
+
+class CheckProposalTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def lint(self, text):
+        path = self.tmp / "proposal.md"
+        path.write_text(text, encoding="utf-8")
+        return subprocess.run([str(SCRIPT), str(path)], capture_output=True, text=True)
+
+    def assertFails(self, old, new, why):
+        self.assertIn(old, EXAMPLE)
+        run = self.lint(EXAMPLE.replace(old, new, 1))
+        self.assertEqual(1, run.returncode, f"should fail: {why}")
+        self.assertIn(why, run.stderr)
+
+    def test_the_documented_example_passes(self):
+        run = self.lint(EXAMPLE)
+        self.assertEqual(0, run.returncode, run.stderr)
+
+    def test_cost_must_be_a_usd_number(self):
+        self.assertFails(ROW_B, ROW_B.replace("| 20 |", "| twenty |"), "is not a USD number")
+
+    def test_source_needs_url_and_date(self):
+        self.assertFails(ROW_B, ROW_B.replace(", 2026-12-05", ""), "needs a URL and a YYYY-MM-DD date")
+
+    def test_who_pays_is_required(self):
+        self.assertFails(ROW_B, ROW_B.replace("user (own key)", ""), "who pays is empty")
+
+    def test_na_source_only_for_free_options(self):
+        self.assertFails(ROW_B, ROW_B.replace("https://example.com/pricing, 2026-12-05", "n/a"), "only for an option that costs 0")
+
+    def test_unverified_cost_cannot_be_recommended(self):
+        self.assertFails("- Recommendation: option C — the port", "- Recommendation: option A — the port", "is 'not verified'")
+
+    def test_reject_leaves_only_nao_integrar(self):
+        self.assertFails("- Gate: APPROVE — skillspector", "- Gate: REJECT — skillspector", "only options are NAO_INTEGRAR")
+
+    def test_other_is_always_offered(self):
+        self.assertFails("[ ] C  [ ] Other: ____", "[ ] C", "must offer 'Other'")
+
+    def test_eth_needs_usdc(self):
+        self.assertFails(ROW_B, ROW_B.replace("| 0.40 / 1M tokens |", "| 0.001 / tx (0.0004 ETH gas) |"), "USDC equivalent")
+
+    def test_missing_cost_section_fails(self):
+        run = self.lint(EXAMPLE.replace("## Cost of this round", "## Notes"))
+        self.assertEqual(1, run.returncode)
+        self.assertIn("Cost of this round", run.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

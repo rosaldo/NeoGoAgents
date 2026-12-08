@@ -1,0 +1,147 @@
+#!/usr/bin/env -S uvx python
+"""check-proposal — lint a neogo-update proposal before it reaches the owner.
+
+Usage: check-proposal <proposal.md>
+
+Every option of every item must carry its cost in USD (fixed per month and per use),
+who pays, and a source with its date; a number is a number ("0" included). A cost with
+no source is written "not verified", and such an option can never be the recommended
+one. "n/a" as a source, and "—" as who pays, are allowed only when both costs are 0.
+A REJECT gate leaves only NAO_INTEGRAR options. ETH or gas amounts carry their USDC
+equivalent. Every item offers "Other". Format: references/proposal-format.md.
+
+Exit codes: 0 the proposal passes · 1 it does not (each problem is listed with its
+line) · 2 usage or unreadable file.
+"""
+import re
+import sys
+from pathlib import Path
+
+HEADER = ["Option", "What enters", "Fixed cost/month (USD)", "Usage cost (USD)", "Who pays",
+          "Source + date", "Effort", "Context"]
+USD = re.compile(r"^\d+(?:\.\d+)?(?:\s*/\s*\S.*)?$")
+DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+URL = re.compile(r"https?://\S+")
+NOT_VERIFIED = "not verified"
+ITEM_LINES = ("- Upstream:", "- What it is:", "- Gate:", "- Fit:", "- Recommendation:")
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def is_zero(cost):
+    return re.fullmatch(r"0(?:\.0+)?", cost) is not None
+
+
+def check_row(row, problems, at):
+    option, fixed, usage, payer, source = row[0], row[2], row[3], row[4], row[5]
+    for label, cost in (("fixed cost", fixed), ("usage cost", usage)):
+        if cost != NOT_VERIFIED and not USD.match(cost):
+            problems.append(f"{at}: option {option}: {label} '{cost}' is not a USD number (0 is a number) nor '{NOT_VERIFIED}'")
+    free = is_zero(fixed) and is_zero(usage)
+    if not payer:
+        problems.append(f"{at}: option {option}: who pays is empty")
+    elif payer == "—" and not free:
+        problems.append(f"{at}: option {option}: '—' as who pays is only for an option that costs 0")
+    if source == "n/a":
+        if not free:
+            problems.append(f"{at}: option {option}: source 'n/a' is only for an option that costs 0")
+    elif source != NOT_VERIFIED and not (URL.search(source) and DATE.search(source)):
+        problems.append(f"{at}: option {option}: source needs a URL and a YYYY-MM-DD date, or '{NOT_VERIFIED}'")
+    for cell in row:
+        if re.search(r"\b(ETH|gas)\b", cell) and "USDC" not in cell:
+            problems.append(f"{at}: option {option}: an ETH or gas amount needs its USDC equivalent beside it")
+
+
+def check_item(title, lines, start, problems):
+    body = "\n".join(lines)
+    for prefix in ITEM_LINES:
+        if not any(line.startswith(prefix) for line in lines):
+            problems.append(f"line {start}: {title}: missing '{prefix}' line")
+    gate = next((l for l in lines if l.startswith("- Gate:")), "")
+    verdict = re.match(r"- Gate: (APPROVE|CAUTION|REJECT)\b", gate)
+    if gate and not verdict:
+        problems.append(f"line {start}: {title}: the gate verdict must be APPROVE, CAUTION or REJECT")
+    rec = re.search(r"^- Recommendation: option ([A-Z])\b", body, re.M)
+    if not rec and any(l.startswith("- Recommendation:") for l in lines):
+        problems.append(f"line {start}: {title}: the recommendation must name one option ('option A')")
+    rows, header_at = {}, None
+    for i, line in enumerate(lines):
+        if line.startswith("|"):
+            c = cells(line)
+            if header_at is None:
+                header_at = i
+                if c != HEADER:
+                    problems.append(f"line {start + i + 1}: {title}: table header must be: | {' | '.join(HEADER)} |")
+                    return
+            elif not set(line) <= set("|-: "):
+                if len(c) != len(HEADER):
+                    problems.append(f"line {start + i + 1}: {title}: option row needs {len(HEADER)} cells, has {len(c)}")
+                    continue
+                letter = c[0].split()[0] if c[0] else ""
+                rows[letter] = (c, start + i + 1)
+                check_row(c, problems, f"line {start + i + 1}")
+    if not rows:
+        problems.append(f"line {start}: {title}: no options table")
+        return
+    if rec:
+        chosen = rows.get(rec.group(1))
+        if not chosen:
+            problems.append(f"line {start}: {title}: recommended option {rec.group(1)} is not in the table")
+        elif NOT_VERIFIED in chosen[0]:
+            problems.append(f"line {chosen[1]}: {title}: the recommended option has a cost that is '{NOT_VERIFIED}'")
+    if verdict and verdict.group(1) == "REJECT":
+        for c, at in rows.values():
+            if "NAO_INTEGRAR" not in c[0]:
+                problems.append(f"line {at}: {title}: gate is REJECT, so the only options are NAO_INTEGRAR (got '{c[0]}')")
+    decision = next((l for l in lines if l.startswith("Owner decision:")), "")
+    if not decision:
+        problems.append(f"line {start}: {title}: missing 'Owner decision:' line")
+    elif "Other" not in decision:
+        problems.append(f"line {start}: {title}: the owner decision must offer 'Other'")
+
+
+def lint(text):
+    problems = []
+    lines = text.splitlines()
+    for heading in ("## Summary", "## Items", "## Cost of this round"):
+        if heading not in lines:
+            problems.append(f"missing section '{heading}'")
+    if "## Items" not in lines:
+        return problems
+    start = lines.index("## Items") + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+    current, item_start, item_lines = None, 0, []
+    for i in range(start, end + 1):
+        line = lines[i] if i < end else "### <end>"
+        if line.startswith("### "):
+            if current:
+                check_item(current, item_lines, item_start, problems)
+            current, item_start, item_lines = line[4:].strip(), i + 1, []
+        elif current:
+            item_lines.append(line)
+    return problems
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        return 2
+    try:
+        text = Path(sys.argv[1]).read_text(encoding="utf-8")
+    except OSError as e:
+        print(f"check-proposal: cannot read {sys.argv[1]}: {e.strerror}", file=sys.stderr)
+        return 2
+    problems = lint(text)
+    for p in problems:
+        print(f"check-proposal: {p}", file=sys.stderr)
+    if problems:
+        print(f"check-proposal: {len(problems)} problem(s) — fix them before the proposal goes to the owner", file=sys.stderr)
+        return 1
+    print("check-proposal: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

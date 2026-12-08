@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.4.0** (2026-12-08) · `feat` — neogo-update SKILL.md (trigger, boundaries, steps, fit rubric), the proposal format with a worked example, and check-proposal, which fails a proposal whose options lack a USD cost, payer, dated source or an Other choice, or that recommends an unverified cost
 - **v3.3.0** (2026-12-08) · `feat` — neogo-update gate script: snapshots each candidate's upstream at the detected commit in an isolated scratch dir, scans it with SkillSpector pinned to a commit (static only), reads its licence, flags verbatim copies and runs a pinned govulncheck on Go modules; semantic-only when SkillSpector is missing
 - **v3.2.0** (2026-12-08) · `feat` — neogo-update detect script: reads the forks-index and the provenance ledger, asks GitHub (GET only) for each upstream's current commit and lists new, renamed, updated and removed forks as JSON, with tests that GitHub is only read and forks are never targets
 - **v3.1.0** (2026-12-08) · `feat` — docs/provenance/forks.json is the provenance ledger of the forks-index: the 184 rows of the 2026-11 consolidation matrix migrated once (English keys, ports, licence, baseline upstream SHA, delivered_in, targets in the agents/<division>/ layout), with a test that the classification counts match the matrix

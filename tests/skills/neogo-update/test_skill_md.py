@@ -1,0 +1,34 @@
+#!/usr/bin/env -S uvx python
+"""SKILL.md names itself, its owner agent and only scripts that exist and run."""
+import os
+import re
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[3] / "skills" / "neogo-update"
+
+
+class SkillMdTest(unittest.TestCase):
+    def test_frontmatter(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        front = text.split("---")[1]
+        self.assertIn("\nname: neogo-update\n", front)
+        self.assertIn("metadata: { agent: skill-spector }", front)
+        self.assertRegex(front, r"\ndescription: .{40,}")
+
+    def test_every_cited_script_exists_and_is_executable(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        cited = set(re.findall(r"scripts/([a-z-]+)", text))
+        self.assertEqual({"detect", "gate", "check-proposal", "update"}, cited)  # update = the forks-index routine
+        for name in cited - {"update"}:
+            self.assertTrue(os.access(SKILL / "scripts" / name, os.X_OK), name)
+        self.assertTrue((SKILL / "references" / "proposal-format.md").is_file())
+
+    def test_no_repo_path_is_built_in(self):
+        for f in SKILL.rglob("*"):
+            if f.is_file():
+                self.assertNotRegex(f.read_text(encoding="utf-8"), r"NeoGoEcoSystem|/home/[a-z]+/", f.name)
+
+
+if __name__ == "__main__":
+    unittest.main()
