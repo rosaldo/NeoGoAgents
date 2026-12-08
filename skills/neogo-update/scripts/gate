@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# gate — static security and licence gate for the candidates detect found.
+#
+# Usage: gate --candidates <candidates.json> --out <dir> [--scratch <dir>]
+#             [--verbatim-against <path>]... [--only a,b] [--jobs N]
+#
+# For every candidate with needs_gate=true: a depth-1 snapshot of the upstream at the
+# detected commit, in a scratch dir with a fake HOME/XDG/git/uv config; nothing in it is
+# executed. Then (a) SkillSpector, pinned, static only (--no-llm); (b) the licence from
+# GitHub (GET); (c) lines over 50 characters of each --verbatim-against path found
+# verbatim in the snapshot; (d) govulncheck, pinned, when the snapshot is a Go module.
+# Writes <out>/gate/<name>.json per item plus <out>/gate/summary.json, and deletes the
+# scratch dir at the end. The posture it records is a starting point: the verdict
+# (APPROVE, CAUTION, REJECT) is the Skill Spector agent's, after reading the findings.
+#
+# SkillSpector missing (no uvx) or failing => the item says no static scan ran and the
+# posture is semantic-only. Nothing is ever installed outside the scratch dir.
+#
+# Exit codes: 0 ok · 2 usage · 3 missing tool · 5 SkillSpector not pinned to a commit
+#             · 6 a candidate points at a fork instead of its upstream (nothing done)
+set -euo pipefail
+
+# Pinned to a full commit: a tag or branch can move under the gate.
+SKILLSPECTOR_SPEC="git+https://github.com/rosaldo/SkillSpector.git@02894ec5b8a0a70637df5a6b45763de92940cedd"
+GOVULNCHECK="golang.org/x/vuln/cmd/govulncheck@v1.10.0"
+# NEOGO_UPDATE_GIT_BASE (tests only) replaces https://github.com as the clone base.
+PERMISSIVE=" MIT Apache-2.0 BSD-2-Clause BSD-3-Clause 0BSD ISC Unlicense Zlib CC0-1.0 "
+
+die() { echo "gate: $2" >&2; exit "$1"; }
+usage() { sed -n '4,5p' "$0" | sed 's/^# //' >&2; exit 2; }
+
+CANDIDATES="" OUT="" SCRATCH="" ONLY="" VERBATIM=() JOBS=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --candidates) CANDIDATES="${2:-}"; shift 2 ;;
+    --out) OUT="${2:-}"; shift 2 ;;
+    --scratch) SCRATCH="${2:-}"; shift 2 ;;
+    --verbatim-against) VERBATIM+=("${2:-}"); shift 2 ;;
+    --only) ONLY="${2:-}"; shift 2 ;;
+    --jobs) JOBS="${2:-}"; shift 2 ;;
+    -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "gate: unknown option '$1'" >&2; usage ;;
+  esac
+done
+[[ -n "$CANDIDATES" && -n "$OUT" ]] || usage
+[[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die 2 "--jobs takes a whole number above 0, got '$JOBS'"
+[[ "$SKILLSPECTOR_SPEC" =~ @[0-9a-f]{40}$ ]] \
+  || die 5 "SKILLSPECTOR_SPEC is not pinned to a 40-hex commit ($SKILLSPECTOR_SPEC) — pin it before scanning anything"
+for tool in git jq gh; do
+  command -v "$tool" > /dev/null || die 3 "$tool is not installed — install it, then rerun"
+done
+jq -e '.candidates | type == "array"' "$CANDIDATES" > /dev/null 2>&1 \
+  || die 2 "$CANDIDATES is not detect output — run scripts/detect first and pass its JSON"
+for p in ${VERBATIM[@]+"${VERBATIM[@]}"}; do [[ -e "$p" ]] || die 2 "--verbatim-against $p does not exist"; done
+
+ITEMS="$(jq -c --arg only "$ONLY" '($only | split(",") | map(select(length > 0))) as $o
+  | .candidates[] | select(.needs_gate and .sha != null)
+  | select(($o | length) == 0 or (.name as $n | $o | index($n)))' "$CANDIDATES")"
+
+# A fork, or anything owned by a fork owner, is never cloned: only upstreams are read.
+OWNERS="$(jq -r '.fork_owners[]?' "$CANDIDATES")"
+while IFS= read -r it; do
+  [[ -n "$it" ]] || continue
+  up="$(jq -r .upstream <<< "$it")" fork="$(jq -r .fork <<< "$it")"
+  [[ "$up" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die 6 "candidate $(jq -r .name <<< "$it") has an invalid upstream '$up' — nothing was scanned"
+  if [[ "$up" == "$fork" ]] || grep -qxF -- "${up%%/*}" <<< "$OWNERS"; then
+    die 6 "candidate $(jq -r .name <<< "$it") points at $up, a fork owner's repo — only upstreams are scanned; nothing was scanned"
+  fi
+done <<< "$ITEMS"
+
+licence() {  # <upstream>
+  local spdx class allowed
+  spdx="$(gh api -X GET "repos/$1/license" --jq .license.spdx_id 2> /dev/null)" || spdx=""
+  if [[ -z "$spdx" || "$spdx" == null ]]; then class=none allowed='["reference"]'
+  elif [[ "$PERMISSIVE" == *" $spdx "* ]]; then class=permissive allowed='["code","doc","reference"]'
+  else class=restricted allowed='["doc","reference"]'; fi
+  [[ "$spdx" == NOASSERTION ]] && class=unknown
+  jq -n --arg s "${spdx:-none}" --arg c "$class" --argjson a "$allowed" '{spdx: $s, class: $c, allowed: $a}'
+}
+
+# Licences first, with the user's gh login: the isolated environment below has none.
+declare -A LICENCE
+while IFS= read -r it; do
+  [[ -n "$it" ]] || continue
+  LICENCE["$(jq -r .name <<< "$it")"]="$(licence "$(jq -r .upstream <<< "$it")")"
+done <<< "$ITEMS"
+
+SCRATCH="${SCRATCH:-/var/tmp/neogo-update/run-$(date -u +%Y%m%dT%H%M%S)-$$}"
+mkdir -p "$SCRATCH" "$OUT/gate"
+trap 'rm -rf -- "$SCRATCH"' EXIT
+# Isolation: nothing the snapshot or the tools read comes from the user's config.
+export HOME="$SCRATCH/home" XDG_CONFIG_HOME="$SCRATCH/home/.config" XDG_CACHE_HOME="$SCRATCH/home/.cache" \
+  XDG_DATA_HOME="$SCRATCH/home/.local/share" XDG_STATE_HOME="$SCRATCH/home/.local/state" \
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1 \
+  UV_CACHE_DIR="$SCRATCH/uv-cache" UV_TOOL_DIR="$SCRATCH/uv-tools" UV_PYTHON_INSTALL_DIR="$SCRATCH/uv-python" \
+  GOPATH="$SCRATCH/go" GOMODCACHE="$SCRATCH/go/mod" GOCACHE="$SCRATCH/go/cache" GOTOOLCHAIN=local
+mkdir -p "$HOME"
+
+snapshot() {  # <upstream> <sha> <dir>
+  git init -q "$3" && git -C "$3" -c core.hooksPath=/dev/null fetch -q --depth 1 --no-tags "${NEOGO_UPDATE_GIT_BASE:-https://github.com}/$1.git" "$2" \
+    && git -C "$3" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
+}
+
+skillspector() {  # <dir> <report> — prints the static_scan JSON object
+  if ! command -v uvx > /dev/null; then
+    jq -n '{ran: false, reason: "no static scan: uvx (needed to run SkillSpector) is not installed — install uv, or review manually (semantic-only)"}'
+    return
+  fi
+  timeout 900 uvx --from "$SKILLSPECTOR_SPEC" skillspector scan "$1" --no-llm --format json -o "$2" > /dev/null 2>&1 || true
+  if jq -e .risk_assessment "$2" > /dev/null 2>&1; then
+    jq --arg tool "skillspector@${SKILLSPECTOR_SPEC##*@}" --arg report "$2" '{ran: true, tool: $tool, report: $report,
+      score: .risk_assessment.score, max_severity: .risk_assessment.max_issue_severity,
+      recommendation: .risk_assessment.recommendation, issues: (.issues | length),
+      serious: [.issues[] | select(.severity == "CRITICAL" or .severity == "HIGH")
+                | {severity, category, pattern, at: "\(.location.file):\(.location.start_line)"}][:10]}' "$2"
+  else
+    jq -n '{ran: false, reason: "no static scan: SkillSpector did not produce a report (offline, or it failed) — review manually (semantic-only)"}'
+  fi
+}
+
+long_lines() { grep -rIh --exclude-dir=.git '' "$@" 2> /dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | awk 'length > 50' | LC_ALL=C sort -u; }
+
+verbatim() {  # <snapshot> — lines over 50 chars of the --verbatim-against paths found in the snapshot
+  [[ ${#VERBATIM[@]} -gt 0 ]] || { jq -n '{checked: false}'; return; }
+  local shared="$1.shared.txt"
+  LC_ALL=C comm -12 <(long_lines "${VERBATIM[@]}") <(long_lines "$1") > "$shared"
+  if [[ -s "$shared" ]]; then
+    grep -rnIF --exclude-dir=.git -f "$shared" "${VERBATIM[@]}" | cut -c1-200 | head -50
+  fi | jq -R -s --argjson n "$(wc -l < "$shared")" '{checked: true, lines: $n, matches: (split("\n") | map(select(length > 0)))}'
+}
+
+govuln() {  # <snapshot>
+  [[ -f "$1/go.mod" ]] || { jq -n '{ran: false, reason: "not a Go module"}'; return; }
+  command -v go > /dev/null || { jq -n '{ran: false, reason: "go is not installed"}'; return; }
+  local out="$1.govuln.json" err="$1.govuln.err"
+  (cd "$1" && timeout 900 go run "$GOVULNCHECK" -format json ./... > "$out" 2> "$err") || true
+  if jq -s -e 'map(select(.config)) | length > 0' "$out" > /dev/null 2>&1; then
+    jq -s --arg tool "$GOVULNCHECK" '{ran: true, tool: $tool,
+      osv: ([.[] | .finding? | select(. != null and (.trace[0].function? != null)) | .osv] | unique)}' "$out"
+  else
+    jq -n --arg e "$(tail -c 300 "$err" 2> /dev/null)" '{ran: false, reason: ("govulncheck failed: " + $e)}'
+  fi
+}
+
+posture() {  # <static_scan JSON>
+  jq -r 'if .ran | not then "semantic-only"
+         elif .max_severity == "CRITICAL" or .max_severity == "HIGH" then "REJECT"
+         elif .max_severity == "MEDIUM" then "CAUTION" else "APPROVE" end' <<< "$1"
+}
+
+gate_item() {  # <candidate JSON>
+  local it="$1" name up sha safe dir scan lic verb vuln
+  name="$(jq -r .name <<< "$it")" up="$(jq -r .upstream <<< "$it")" sha="$(jq -r .sha <<< "$it")"
+  safe="${name//[^A-Za-z0-9_.-]/_}"
+  dir="$SCRATCH/src/$safe"
+  echo "gate: $name ($up@${sha:0:7})" >&2
+  if snapshot "$up" "$sha" "$dir" > /dev/null 2>&1; then
+    scan="$(skillspector "$dir" "$OUT/gate/$safe.skillspector.json")"
+    lic="${LICENCE[$name]}" verb="$(verbatim "$dir")" vuln="$(govuln "$dir")"
+    jq -n --argjson it "$it" --argjson scan "$scan" --argjson lic "$lic" --argjson verb "$verb" --argjson vuln "$vuln" \
+      --arg posture "$(posture "$scan")" --arg date "$(date -u +%F)" \
+      '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha, date: $date, snapshot: "ok",
+        static_scan: $scan, posture: $posture, licence: $lic, verbatim: $verb, govulncheck: $vuln}' > "$OUT/gate/$safe.json"
+  else
+    jq -n --argjson it "$it" '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha,
+      snapshot: "failed", posture: "semantic-only", static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched"}}' \
+      > "$OUT/gate/$safe.json"
+  fi
+  rm -rf -- "$dir" "$dir".*
+}
+# Items run JOBS at a time; each writes only its own files.
+while IFS= read -r it; do
+  [[ -n "$it" ]] || continue
+  while [[ "$(jobs -rp | wc -l)" -ge "$JOBS" ]]; do wait -n || true; done
+  gate_item "$it" &
+done <<< "$ITEMS"
+wait
+
+jq -s 'map({name, posture, licence: .licence.class, static_scan: .static_scan.ran})' \
+  $(find "$OUT/gate" -maxdepth 1 -name '*.json' ! -name '*.skillspector.json' ! -name summary.json | LC_ALL=C sort) \
+  < /dev/null > "$OUT/gate/summary.json"
