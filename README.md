@@ -50,7 +50,7 @@ Prefer the command line? The script-based options below install the same agents.
 
 ### Option 2: Use with Claude Code
 
-**Prerequisites:** a checkout of this repo (`git clone https://github.com/rosaldo/NeoGoAgents.git && cd NeoGoAgents`), Bash 3.2+ (Git Bash/WSL on Windows), and the target tool installed. For the optional Go engine, Go 1.25+ (`quant-engine/go.mod`).
+**Prerequisites:** a checkout of this repo (`git clone https://github.com/rosaldo/NeoGoAgents.git && cd NeoGoAgents`), Bash 3.2+ (Git Bash/WSL on Windows), and the target tool installed. For the optional Go engine, Go 1.25+ (`skills/quant-engine/go.mod`).
 
 ```bash
 # Install all agents to your Claude Code directory (default user scope)
@@ -688,9 +688,9 @@ We welcome contributions! Here's how you can help:
 
 Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `install.sh` and the Hermes builder inline into every integration.
 
-Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and `quant-engine/`. Every commit also runs `tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
+Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and the Go engine. Every commit also runs `tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
 
-The optional Go engine lives in [quant-engine/README.md](quant-engine/README.md). Release history: [CHANGELOG.md](CHANGELOG.md); generated agent catalog: [CATALOG.md](CATALOG.md).
+The optional Go engine lives in [skills/quant-engine/README.md](skills/quant-engine/README.md). Release history: [CHANGELOG.md](CHANGELOG.md); generated agent catalog: [CATALOG.md](CATALOG.md).
 
 ### Add a New Agent
 

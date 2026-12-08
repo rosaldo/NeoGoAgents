@@ -41,6 +41,10 @@ while IFS= read -r c; do
   mkdir -p "$(dirname "$T/$c")"
   printf '#!/bin/sh\nexit 0\n' > "$T/$c"; chmod +x "$T/$c"
 done < <(sed -n 's/^ *\(NEOGO_[A-Z_]*=[^ ]* \)\{0,1\}run_check \([^ ]*\).*/\2/p' "$REPO_ROOT/scripts/commit.sh")
+# A stub Go engine: --gate (push.sh runs it) fails when the engine is missing.
+mkdir -p "$T/skills/quant-engine"
+printf 'module stub\n\ngo 1.21\n' > "$T/skills/quant-engine/go.mod"
+printf 'package stub\n' > "$T/skills/quant-engine/stub.go"
 # and a passing hook test: the gate runs hooks/*/*.test.mjs and fails when there is none.
 mkdir -p "$T/hooks/stub"
 printf 'import test from "node:test"\ntest("stub", () => {})\n' > "$T/hooks/stub/stub.test.mjs"

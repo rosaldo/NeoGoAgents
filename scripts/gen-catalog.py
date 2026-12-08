@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DIVISIONS = json.loads((ROOT / 'agents' / 'divisions.json').read_text(encoding='utf-8'))['divisions']
 OUT = ROOT / 'CATALOG.md'
 
-EXCLUDE = {'adapters', 'skills', 'scripts', 'quant-engine', 'dist', 'strategy', 'examples', '.claude'}
+EXCLUDE = {'adapters', 'skills', 'scripts', 'dist', 'strategy', 'examples', '.claude'}
 
 
 def frontmatter(path):

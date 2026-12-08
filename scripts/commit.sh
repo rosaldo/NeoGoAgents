@@ -149,10 +149,12 @@ gate() {
   # The engine is checked when the commit touches it, and always on --gate (the
   # push path), where nothing is staged. Its preconditions are checked before any
   # job starts, and it starts first: it is the longest job.
-  local engine=quant-engine
+  local engine=skills/quant-engine
   gate_setup
-  if [[ "$GATE_ONLY" == 1 && -d "$REPO_DIR/$engine" ]] \
-    || git -C "$REPO_DIR" diff --cached --name-only | grep -q "^$engine/"; then
+  if [[ "$GATE_ONLY" == 1 ]] || git -C "$REPO_DIR" diff --cached --name-only | grep -q "^$engine/"; then
+    # A moved or deleted engine must fail --gate, never drop the Go tests in silence.
+    [[ -f "$REPO_DIR/$engine/go.mod" ]] \
+      || fail "the Go engine is not at $engine/ (no go.mod) — restore it, or update engine= in scripts/commit.sh"
     command -v go > /dev/null || fail "$engine must be tested but go is not installed — install Go to run its tests"
     [[ "$(go env CGO_ENABLED)" == 1 ]] && command -v "$(go env CC)" > /dev/null \
       || fail "go test -race needs cgo and a C compiler (CGO_ENABLED=$(go env CGO_ENABLED), CC=$(go env CC)) — install gcc"

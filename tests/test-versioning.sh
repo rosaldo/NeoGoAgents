@@ -163,10 +163,10 @@ git -C "$T" rm -q --cached g-missing; rm "$T/g-missing"
 if command -v go > /dev/null; then
   # A committed engine with a data race: --gate stages nothing, so this only
   # fails if --gate tests the engine anyway and with -race.
-  E="$T/quant-engine"; mkdir -p "$E"
+  E="$T/skills/quant-engine"; mkdir -p "$E"
   printf 'module racy\n\ngo 1.21\n' > "$E/go.mod"
   printf 'package racy\n\nimport "testing"\n\nfunc TestRace(t *testing.T) {\n\tx, done := 0, make(chan bool)\n\tgo func() { x++; done <- true }()\n\tx++\n\t<-done\n\t_ = x\n}\n' > "$E/racy_test.go"
-  git -C "$T" add quant-engine; git -C "$T" commit -qm "chore: racy engine"
+  git -C "$T" add skills/quant-engine; git -C "$T" commit -qm "chore: racy engine"
   "$T/scripts/commit.sh" --gate > "$WORK/out" 2>&1
   check "--gate tests the engine with -race even with nothing staged" '[[ $? -ne 0 ]] && grep -q "DATA RACE" "$WORK/out"'
 else

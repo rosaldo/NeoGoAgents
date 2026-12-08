@@ -51,7 +51,7 @@ CASES = [
      "To train, execute python train.py\n", True),
     ("json-command", "adapters/x/tool.json",
      '{"command": "python", "args": ["-m", "venv"]}\n', True),
-    ("dockerfile-cmd", "quant-engine/Dockerfile",
+    ("dockerfile-cmd", "skills/quant-engine/Dockerfile",
      'CMD ["python", "app.py"]\n', True),
     ("pr-template-area", ".github/PULL_REQUEST_TEMPLATE.md",
      "python -m venv .venv\n", True),
