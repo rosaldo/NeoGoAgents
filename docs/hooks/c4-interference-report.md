@@ -1,72 +1,74 @@
-# C.4 — Teste de interferência nos três harnesses (relatório)
+# C.4 — Interference test on the three harnesses (report)
 
-**Data:** 2026-11-28/29 · **Owner:** Test Automation Engineer · **Task:** `project-tasks/neogoagents-maestro-discovery-tasklist.md:97-102` — checkbox marcado `[x]` no QA.
-**Referências lidas:** spec §5 item 6, FR-7 e FR-12 (`project-specs/neogoagents-maestro-discovery-setup.md`); arquitetura §6/§7 (`project-docs/neogoagents-maestro-discovery-architecture.md`); `hooks/opencode/`, `hooks/claude/`, `hooks/codex/`.
+**Date:** 2026-11-28/29 · **Owner:** Test Automation Engineer · **Task:** `project-tasks/neogoagents-maestro-discovery-tasklist.md:97-102` — checkbox marked `[x]` at QA.
+**References read:** spec §5 item 6, FR-7 and FR-12 (`project-specs/neogoagents-maestro-discovery-setup.md`); architecture §6/§7 (`project-docs/neogoagents-maestro-discovery-architecture.md`); `hooks/opencode/`, `hooks/claude/`, `hooks/codex/`.
 
-**Limites respeitados:** nenhum harness real executado; nenhum plugin instalado; `~/.claude`, `~/.config/opencode` e `~/.codex` intocados; sem navegador/perfis, sem rede, sem instalador de pacotes Python, sem `&`, sem servidor, sem git de escrita. Python apenas via `uvx python`; Node para os cenários e suítes Node. Nenhum adapter, instalador, gate, regra, índice, persona, spec, tasklist ou global foi alterado. Único arquivo criado no repo: este relatório.
+**Limits kept:** no real harness run; no plugin installed; `~/.claude`, `~/.config/opencode` and `~/.codex` untouched; no browser/profiles, no network, no Python package installer, no `&`, no server, no git writes. Python only through `uvx python`; Node for the scenarios and the Node suites. No adapter, installer, gate, rule, index, persona, spec, tasklist or global was changed. The only file created in the repository: this report.
 
-## Método e fixture comum
+## Method and shared fixture
 
-Saída real do CLI de A.2, obtida uma vez, fora da instrumentação:
+Real output of the A.2 CLI, taken once, outside the instrumentation:
 
 ```
 cd NeoGoAgents && UV_OFFLINE=1 uvx python scripts/agent-lookup.py --query "content creator" \
   > /tmp/opencode/maestro-hook-dev/c4-cli-positive.out \
   2>/tmp/opencode/maestro-hook-dev/c4-cli-positive.err
 # exit 0; matches=5; stderr 0 bytes
-sha256 (bruto) = e91dd90c23d34c6b423cead0e4e9fbf96ffbe77c23a66a213aac80c7f632a23f
-sha256 (sem \n final) = 7f5651259bf28a606f45858e0d3ba997c8ecdb2bf776286d6b4eca0cab9682a8
+sha256 (raw) = e91dd90c23d34c6b423cead0e4e9fbf96ffbe77c23a66a213aac80c7f632a23f
+sha256 (without trailing \n) = 7f5651259bf28a606f45858e0d3ba997c8ecdb2bf776286d6b4eca0cab9682a8
 ```
 
-Instrumentação: shim `uvx` em `/tmp/opencode/maestro-hook-dev/c4-shim/uvx` registra cada invocação com timestamp/argv e repassa ao `/usr/bin/uvx` real (ou encerra com código 3 quando `C4_FORCE_FAIL=1`). Assim "lookup disparado" é **contado**, não deduzido do texto. Nos cenários, "delegação" = o harness simulado seguir com o prompt/decisão após o hook resolver; "delegação sem lookup" = seguir com contagem de lookup igual a zero.
+Instrumentation: a `uvx` shim at `/tmp/opencode/maestro-hook-dev/c4-shim/uvx` logs every invocation with timestamp/argv and passes it on to the real `/usr/bin/uvx` (or exits with code 3 when `C4_FORCE_FAIL=1`). So "lookup fired" is **counted**, not inferred from text. In the scenarios, "delegation" = the simulated harness going on with the prompt/decision after the hook resolves; "delegation without lookup" = going on with a lookup count of zero.
 
 ---
 
-## 1. OpenCode V2 — ctx simulado, `tool.execute.before` no tool `subagent`
+## 1. OpenCode V2 — simulated ctx, `tool.execute.before` on the `subagent` tool
 
-**Comando exato:** `PATH=/tmp/opencode/maestro-hook-dev/c4-shim:$PATH C4_LOOKUP_LOG=/tmp/opencode/maestro-hook-dev/c4-lookups-opencode.log node /tmp/opencode/maestro-hook-dev/c4-opencode.mjs`
-**Exit:** `0` (`c4-opencode.exit`); saída em `c4-opencode.out`.
+**Exact command:** `PATH=/tmp/opencode/maestro-hook-dev/c4-shim:$PATH C4_LOOKUP_LOG=/tmp/opencode/maestro-hook-dev/c4-lookups-opencode.log node /tmp/opencode/maestro-hook-dev/c4-opencode.mjs`
+**Exit:** `0` (`c4-opencode.exit`); output in `c4-opencode.out`.
 
-- O plugin real `hooks/opencode/index.mjs` registrou `context` e `execute.before` no ctx simulado; `runLookup` real (`uvx python`, `UV_OFFLINE=1`) foi usado.
-- `context`: 1 parte de texto, sha256 `92779ce8cf54880a6aaab38446935bcba9e57199e02fe8f112268a442013c2e7`, 314 bytes — idêntica a `adapters/maestro-agent-lookup.rule.md`; nenhum slug/descrição/ferramenta.
-- Positivo: evento `{tool:"subagent", input:{prompt:"Qual agente devo usar? lookup: content creator"}}` → `{"changed":true,"query":"content creator","matches":5}`. Contagem de lookup: **0 antes do handler, 1 depois**; despacho simulado somente após essa contagem. Prompt reescrito contém o cabeçalho `[neogo-agent-lookup] ...` e o stdout do CLI. sha256 do trecho observado = `7f565125...` (igual ao CLI). `diff -u c4-cli-positive-trim.txt c4-opencode-observed.txt` → **exit 0, 0 bytes**.
-- Negativo A (`matches: []`): prompt `... lookup: zzzzqqqqxxxx impossivel` dispara lookup, o handler lança `lookup sem correspondencias no indice; delegacao bloqueada (sem fallback)`, prompt inalterado, **0 delegações**.
-- Negativo B (`C4_MODE=failuvx C4_FORCE_FAIL=1`, shim encerra 3): `lookup falhou (...)`, prompt inalterado, **0 delegações** (`c4-opencode-fail.out`, exit `0`).
-- Contagem: `DELEGATIONS=1`, `LOOKUPS_BEFORE_DISPATCH=1`, **`DELEGATIONS_WITHOUT_LOOKUP=0`**.
+- The real plugin `hooks/opencode/index.mjs` registered `context` and `execute.before` in the simulated ctx; the real `runLookup` (`uvx python`, `UV_OFFLINE=1`) was used.
+- `context`: 1 text part, sha256 `92779ce8cf54880a6aaab38446935bcba9e57199e02fe8f112268a442013c2e7`, 314 bytes — identical to `adapters/maestro-agent-lookup.rule.md`; no slug/description/tool.
+- Positive: event `{tool:"subagent", input:{prompt:"Qual agente devo usar? lookup: content creator"}}` → `{"changed":true,"query":"content creator","matches":5}`. Lookup count: **0 before the handler, 1 after**; simulated dispatch only after that count. The rewritten prompt holds the `[neogo-agent-lookup] ...` header and the CLI stdout. sha256 of the observed excerpt = `7f565125...` (same as the CLI). `diff -u c4-cli-positive-trim.txt c4-opencode-observed.txt` → **exit 0, 0 bytes**.
+- Negative A (`matches: []`): prompt `... lookup: zzzzqqqqxxxx impossivel` fires the lookup, the handler throws `lookup sem correspondencias no indice; delegacao bloqueada (sem fallback)`, prompt unchanged, **0 delegations**.
+- Negative B (`C4_MODE=failuvx C4_FORCE_FAIL=1`, shim exits 3): `lookup falhou (...)`, prompt unchanged, **0 delegations** (`c4-opencode-fail.out`, exit `0`).
+- Count: `DELEGATIONS=1`, `LOOKUPS_BEFORE_DISPATCH=1`, **`DELEGATIONS_WITHOUT_LOOKUP=0`**.
 - Cross-check: `node --test hooks/opencode/decide.test.mjs hooks/opencode/registration.test.mjs` → **exit 0, 15/15** (`c4-node-opencode.log`).
 
-## 2. Claude Code — stdin/stdout de `PreToolUse`
+## 2. Claude Code — `PreToolUse` stdin/stdout
 
-**Comando exato:** driver `node /tmp/opencode/maestro-hook-dev/c4-claude.mjs`, que executa
+**Exact command:** driver `node /tmp/opencode/maestro-hook-dev/c4-claude.mjs`, which runs
 `printf '%s' '{"session_id":"c4-fake-session","hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"prompt":"lookup: content creator"}}' | PATH=/tmp/opencode/maestro-hook-dev/c4-shim:$PATH C4_LOOKUP_LOG=/tmp/opencode/maestro-hook-dev/c4-lookups-claude.log node hooks/claude/hook.mjs`
-**Exit:** `0` (`c4-claude.exit`); saída em `c4-claude.out`.
+**Exit:** `0` (`c4-claude.exit`); output in `c4-claude.out`.
 
-- stdout: exatamente 1 linha JSON; `hookEventName=PreToolUse`, `permissionDecision=allow`, `additionalContext` = stdout bruto do CLI. sha256 `e91dd90c...` = CLI; `diff -u c4-cli-positive.out c4-claude-additional-context.txt` → **exit 0, 0 bytes**.
-- Lookup: **1 chamada antes da decisão**; `DELEGATIONS=1`, **`DELEGATIONS_WITHOUT_LOOKUP=0`**.
-- Negativo A (sem hits): `deny`, sem `additionalContext`, lookup=1, **0 delegações**. Negativo B (stdin não-JSON): `deny`, lookup=0. Negativo C (`C4_FORCE_FAIL=1`): `deny`, lookup=1. Exit `0` do entrypoint em todos (decisão estruturada); o bloqueio é o campo `permissionDecision`, não o código.
+- stdout: exactly 1 JSON line; `hookEventName=PreToolUse`, `permissionDecision=allow`, `additionalContext` = the raw CLI stdout. sha256 `e91dd90c...` = CLI; `diff -u c4-cli-positive.out c4-claude-additional-context.txt` → **exit 0, 0 bytes**.
+- Lookup: **1 call before the decision**; `DELEGATIONS=1`, **`DELEGATIONS_WITHOUT_LOOKUP=0`**.
+- Negative A (no hits): `deny`, no `additionalContext`, lookup=1, **0 delegations**. Negative B (non-JSON stdin): `deny`, lookup=0. Negative C (`C4_FORCE_FAIL=1`): `deny`, lookup=1. Entrypoint exit `0` in all of them (structured decision); the block is the `permissionDecision` field, not the code.
 - Cross-check: `node --test hooks/claude/decide.test.mjs hooks/claude/registration.test.mjs` → **exit 0, 12/12** (`c4-node-claude.log`).
-- Matchers `Agent|Task` permanecem **declarados** (spec), não observados em sessão real; a enforceability depende do harness honrar `deny` e do registro estar ativo.
+- The `Agent|Task` matchers remain **declared** (spec), not observed in a real session; enforceability depends on the harness honouring `deny` and on the registration being active.
 
-## 3. Codex — `SessionStart` (limitação declarada)
+## 3. Codex — `SessionStart` (declared limitation)
 
-**Comando exato:** `uvx python /tmp/opencode/maestro-hook-dev/c4_codex.py`
-**Exit:** `0` (`c4-codex.exit`); saída em `c4-codex.out`.
+**Exact command:** `uvx python /tmp/opencode/maestro-hook-dev/c4_codex.py`
+**Exit:** `0` (`c4-codex.exit`); output in `c4-codex.out`.
 
-- `config.example.toml` parseado com `tomllib`: TOML válido, **1** `[[hooks.SessionStart]]`, nenhum `PreToolUse`.
-- Prompt injetado: sha256 `7e064a370fcdbda94e7c747a4bb4b1b3247cc3cf068391bc6dcb64f9300a8b37`, 408 bytes. Os 4 bullets da regra aparecem literalmente; `diff -u c4-codex-rule-template.txt c4-codex-rule-in-prompt.txt` → **exit 0, 0 bytes** (ambos sha `627826405a2f1ea9c62d45d391e9f00294950b2cee660b842afb9f112217f329`). Ponteiro do CLI `uvx python scripts/agent-lookup.py --query <consulta>` presente no prompt; ponteiro do índice apenas no comentário de `registration.block`; **0/283 slugs vazados**, nenhum conteúdo do índice copiado.
-- Negativo / honestidade: **não há hook por decisão**. `fail-closed` é condição documentada da regra, não interceptação provada. `DELEGATIONS_BLOCKED_BY_HOOK=nao comprovado`. Não se afirma que este SessionStart intercepta delegações.
+- `config.example.toml` parsed with `tomllib`: valid TOML, **1** `[[hooks.SessionStart]]`, no `PreToolUse`.
+- Injected prompt: sha256 `7e064a370fcdbda94e7c747a4bb4b1b3247cc3cf068391bc6dcb64f9300a8b37`, 408 bytes. The rule's 4 bullets appear verbatim; `diff -u c4-codex-rule-template.txt c4-codex-rule-in-prompt.txt` → **exit 0, 0 bytes** (both sha `627826405a2f1ea9c62d45d391e9f00294950b2cee660b842afb9f112217f329`). The CLI pointer `uvx python scripts/agent-lookup.py --query <query>` is in the prompt; the index pointer only in the comment of `registration.block`; **0/283 slugs leaked**, no index content copied.
+- Negative / honesty: **there is no decision hook**. `fail-closed` is a documented condition of the rule, not proven interception. `DELEGATIONS_BLOCKED_BY_HOOK=not proven`. This SessionStart is not claimed to intercept delegations.
 
-## Conclusão explícita sobre paridade
+(Codex later moved to `PreToolUse` on `spawn_agent`; see [codex.md](codex.md).)
 
-**Paridade de fonte/núcleo: sim** — os três adapters apontam para o mesmo CLI, índice e regra; nenhum duplica capacidades. **Paridade de enforcement por decisão: não comprovada.** Nos cenários locais, OpenCode e Claude bloquearam toda delegação sem lookup (**total `DELEGATIONS_WITHOUT_LOOKUP=0`**), mas são simulações de ctx/stdin, não execução dos harnesses reais; o Codex injeta regra + ponteiro na inicialização e não possui superfície de decisão observada. O resultado vale para as fixtures, não para produção. Sem exagero de paridade (FR-7/FR-12).
+## Explicit conclusion on parity
 
-## Artefatos (todos em `/tmp/opencode/maestro-hook-dev/`)
+**Source/core parity: yes** — the three adapters point to the same CLI, index and rule; none duplicates capabilities. **Decision-enforcement parity: not proven.** In the local scenarios, OpenCode and Claude blocked every delegation without a lookup (**total `DELEGATIONS_WITHOUT_LOOKUP=0`**), but these are ctx/stdin simulations, not runs of the real harnesses; Codex injects rule + pointer at startup and has no observed decision surface. The result holds for the fixtures, not for production. No overstated parity (FR-7/FR-12).
+
+## Artifacts (all in `/tmp/opencode/maestro-hook-dev/`)
 
 `c4-cli-positive.out|err`, `c4-cli-empty.out|err`, `c4-cli-unknown.err`, `c4-opencode.mjs`, `c4-opencode.out|err|exit`, `c4-opencode-fail.out|err|exit`, `c4-opencode-observed.txt`, `c4-opencode.diff|.exit`, `c4-lookups-opencode.log`, `c4-claude.mjs`, `c4-claude.out|err|exit`, `c4-claude-additional-context.txt`, `c4-claude.diff|.exit`, `c4-lookups-claude.log`, `c4_codex.py`, `c4-codex.out|err|exit`, `c4-codex-rule-{template,in-prompt}.txt`, `c4-codex-rule.diff|.exit`, `c4-node-{opencode,claude}.log|.exit`, `c4-shim/uvx`, `c4-hashes.txt`.
 
 ## Open
 
-- Matchers reais do Claude e o honramento de `permissionDecision: deny` não foram observados em sessão real; `Agent|Task` segue como declaração de spec.
-- Codex: ausência de hook pre-tool é lacuna a manter em D.2; nenhuma paridade deve ser reivindicada.
-- Nenhum ambiente de usuário foi sincronizado nesta etapa; o registro passou a ser feito pelo `install.sh` com `--scope user|project`, limitado à tool selecionada.
-- Checkbox C.4 marcado `[x]` no QA; veredito consolidado no ledger.
+- Claude's real matchers and the honouring of `permissionDecision: deny` were not observed in a real session; `Agent|Task` stays a spec declaration.
+- Codex: the missing pre-tool hook is a gap to keep in D.2; no parity may be claimed.
+- No user environment was synced at this stage; registration is now done by `install.sh` with `--scope user|project`, limited to the selected tool.
+- Checkbox C.4 marked `[x]` at QA; consolidated verdict in the ledger.

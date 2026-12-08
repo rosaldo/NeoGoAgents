@@ -1,18 +1,14 @@
 # GitHub Copilot Integration
 
-The Agency works with GitHub Copilot out of the box. No conversion needed —
-agents use the existing `.md` + YAML frontmatter format.
+The agent sources work with GitHub Copilot as they are: no conversion is
+needed for the `.md` + YAML frontmatter format.
 
 ## Install
 
 ```bash
-# Copy all agents to your GitHub Copilot agents directories (default user scope)
+# Install all agents into the GitHub Copilot agents directories (default user scope)
 ./scripts/install.sh --tool copilot --scope user
 # Project copy: ./scripts/install.sh --tool copilot --scope project
-
-# Or manually copy a category
-cp agents/engineering/*.md ~/.github/agents/
-cp agents/engineering/*.md ~/.copilot/agents/
 ```
 
 ## Activate an Agent
@@ -29,5 +25,5 @@ Use the Reality Checker agent to verify this feature is production-ready.
 
 ## Agent Directory
 
-Agents are organized into divisions. See the [main README](../../README.md) for
-the full current roster.
+Agents are organized into divisions. See [docs/CATALOG.md](../CATALOG.md) for
+the full roster.

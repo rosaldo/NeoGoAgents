@@ -1,11 +1,11 @@
-# Adapter Osaurus — lookup do Maestro
+# Adapter Osaurus — Maestro lookup
 
-- **Modo:** `instruction-driven` (classe (b), convenção). Alvo: `~/.osaurus/skills/agency-maestro-lookup/SKILL.md` (escopo `user`; somente declarado).
-- **Superfície:** skill de usuário. Nenhum hook, registro de runtime ou interceptação pre-tool evidenciado para o Osaurus; **nenhum enforcement determinístico de runtime é reivindicado** e **nenhuma paridade de enforcement é afirmada**.
-- **Fail-closed:** ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo, sem sugestão inventada.
-- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico grava no alvo, começando e terminando com o par de marcadores `neogo-osaurus-maestro-lookup`. Dentro dele há um único bloco `neogo-agent-lookup-rule`, byte idêntico a `adapters/maestro-agent-lookup.rule.md`; sem slugs, descrições, ferramentas, índice ou segunda cópia da regra.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`~/.osaurus/neogo-maestro-lookup`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia.
-- **Contrato com instalador/gate:** `target` (uma linha, com `~/`) e `registration.block` (marcadores na primeira e na última linha). Registro descoberto em `adapters/osaurus/`; nenhum staging em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
-- **Estado:** somente modelo local. O alvo real em `$HOME` não foi escrito; nenhuma sincronização de globais foi executada no repositório real.
+- **Mode:** `instruction-driven` (class (b), convention). Target: `~/.osaurus/skills/agency-maestro-lookup/SKILL.md` (scope `user`; declared only).
+- **Surface:** user skill. No hook, runtime registration or pre-tool interception found for Osaurus; **no deterministic runtime enforcement is claimed** and **no enforcement parity is claimed**.
+- **Fail-closed:** a missing or failed lookup blocks the delegation **by RULE, not by hook**; no fallback to the model's memory, no invented suggestion.
+- **Target model:** `registration.block` is the whole document the generic installer writes to the target, starting and ending with the `neogo-osaurus-maestro-lookup` marker pair. Inside it there is a single `neogo-agent-lookup-rule` block, byte-identical to `adapters/maestro-agent-lookup.rule.md`; no slugs, descriptions, tools, index or second copy of the rule.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`~/.osaurus/neogo-maestro-lookup`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy.
+- **Installer/gate contract:** `target` (one line, with `~/`) and `registration.block` (markers on the first and last line). Registration discovered in `adapters/osaurus/`; no staging in `hooks/`. No fixed ID, path or matcher in this adapter.
+- **Status:** local model only. The real target under `$HOME` was not written; no global sync ran in the real repository.
 
-Validação local somente leitura: `uvx python adapters/osaurus/verify.py` (sem argumentos). Compara os bytes do bloco com o template, confere alvo/modo/tabela, duplicação interna e externa de marcadores e ponteiros; exit 3 com correção explícita em caso de drift, nenhuma escrita.
+Read-only local validation: `uvx python adapters/osaurus/verify.py` (no arguments). It compares the block bytes with the template, checks target/mode/table, internal and external marker duplication and pointers; exit 3 with an explicit fix on drift, no writes.

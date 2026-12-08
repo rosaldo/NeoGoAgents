@@ -1,11 +1,11 @@
-# Adapter Copilot — lookup do Maestro
+# Adapter Copilot — Maestro lookup
 
-- **Modo:** `instruction-driven`. Alvo: `repo:.github/agents/maestro-lookup.md` (escopo `repo`).
-- **Superfície:** convenção de arquivo de agente. Nenhum hook/registro de runtime evidenciado para o Copilot; **nenhuma paridade de enforcement é afirmada**.
-- **Fail-closed:** ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo, sem sugestão inventada.
-- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico grava no alvo. O bloco marcado da regra é byte idêntico a `adapters/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas nem cópia do índice.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`repo:.neogo-maestro-lookup/copilot`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia.
-- **Contrato com instalador/gate:** `target` (uma linha, com prefixo `repo:`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Nenhum ID, caminho ou matcher fixo neste adapter.
-- **Estado:** somente modelo local. O caminho real `.github/` não foi escrito e a sincronização de globais não foi executada.
+- **Mode:** `instruction-driven`. Target: `repo:.github/agents/maestro-lookup.md` (scope `repo`).
+- **Surface:** agent file convention. No runtime hook or registration found for Copilot; **no enforcement parity is claimed**.
+- **Fail-closed:** a missing or failed lookup blocks the delegation **by RULE, not by hook**; no fallback to the model's memory, no invented suggestion.
+- **Target model:** `registration.block` is the whole document the generic installer writes to the target. The marked rule block is byte-identical to `adapters/maestro-agent-lookup.rule.md`; the file holds no slugs, descriptions, tools or copy of the index.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`repo:.neogo-maestro-lookup/copilot`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy.
+- **Installer/gate contract:** `target` (one line, with the `repo:` prefix) and `registration.block` (opening and closing markers on the first and last line). No fixed ID, path or matcher in this adapter.
+- **Status:** local model only. The real `.github/` path was not written and no global sync ran.
 
-Validação local somente leitura: executar o verificador deste diretório via `uvx python`, sem argumentos. A verificação compara os bytes do bloco com o template, confere o alvo e o modo na tabela declarativa e falha com correção explícita em caso de drift.
+Read-only local validation: run this directory's verifier with `uvx python`, no arguments. It compares the block bytes with the template, checks the target and mode in the declarative table, and fails with an explicit fix on drift.

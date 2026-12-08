@@ -1,11 +1,11 @@
-# Adapter Antigravity — lookup do Maestro
+# Adapter Antigravity — Maestro lookup
 
-- **Modo:** `hook-capable` **por registro evidenciado** da skill `agency-maestro-lookup`. Alvo: `~/.gemini/config/skills/agency-maestro-lookup/SKILL.md` (escopo `user`; somente declarado).
-- **Superfície:** registro de skill evidenciado, com ponto de interceptação declarado no carregamento da skill. **Não há hook pre-tool comprovado**; **não se afirma paridade** com `PreToolUse` nem com `tool.execute.before`. Nenhum enforcement determinístico de runtime é reivindicado.
-- **Fail-closed:** falha ou ausência do lookup = sem delegação, como REGRA no ponto de interceptação declarado; sem fallback para memória do modelo e sem sugestão inventada.
-- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico grava no alvo. O bloco marcado da regra é byte idêntico a `adapters/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas nem cópia do índice.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`~/.gemini/neogo-maestro-lookup/antigravity`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia.
-- **Contrato com instalador/gate:** `target` (uma linha, com `~/`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Registro descoberto em `adapters/antigravity/`; nenhum staging em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
-- **Estado:** somente modelo local. O alvo real em `$HOME` não foi escrito; nenhuma sincronização de globais foi executada no repositório real.
+- **Mode:** `hook-capable` **by evidenced registration** of the `agency-maestro-lookup` skill. Target: `~/.gemini/config/skills/agency-maestro-lookup/SKILL.md` (scope `user`; declared only).
+- **Surface:** evidenced skill registration, with the interception point declared at skill load. **There is no proven pre-tool hook**; **no parity is claimed** with `PreToolUse` or `tool.execute.before`. No deterministic runtime enforcement is claimed.
+- **Fail-closed:** a failed or missing lookup = no delegation, as a RULE at the declared interception point; no fallback to the model's memory and no invented suggestion.
+- **Target model:** `registration.block` is the whole document the generic installer writes to the target. The marked rule block is byte-identical to `adapters/maestro-agent-lookup.rule.md`; the file holds no slugs, descriptions, tools or copy of the index.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`~/.gemini/neogo-maestro-lookup/antigravity`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy.
+- **Installer/gate contract:** `target` (one line, with `~/`) and `registration.block` (opening and closing markers on the first and last line). Registration discovered in `adapters/antigravity/`; no staging in `hooks/`. No fixed ID, path or matcher in this adapter.
+- **Status:** local model only. The real target under `$HOME` was not written; no global sync ran in the real repository.
 
-Validação local somente leitura: executar o verificador deste diretório via `uvx python adapters/antigravity/verify.py`, sem argumentos. A verificação compara os bytes do bloco com o template, confere o alvo e o modo na tabela declarativa, checa honestidade da superfície e ponteiros, e falha com exit 3 e correção explícita em caso de drift; nenhuma escrita é realizada.
+Read-only local validation: run this directory's verifier with `uvx python adapters/antigravity/verify.py`, no arguments. It compares the block bytes with the template, checks the target and mode in the declarative table, checks that the surface is described honestly and the pointers, and fails with exit 3 and an explicit fix on drift; it writes nothing.

@@ -4,14 +4,14 @@
 >
 > ```bash
 > # WRONG — will fail with schema validation errors
-> cp agency-agents/engineering/*.md .opencode/agents/
+> cp NeoGoAgents/agents/engineering/*.md .opencode/agents/
 > ```
 >
 > **✅ Do this instead:**
 >
 > ```bash
 > # Project scope (or use --scope user for ~/.config/opencode/agents/)
-> /path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+> /path/to/NeoGoAgents/scripts/install.sh --tool opencode --scope project
 > ```
 >
 > The source files use named colors and a `tools` field that OpenCode rejects.
@@ -32,10 +32,10 @@ explicitly with `--scope`; the default is `user`.
 ```bash
 # Project scope: run from your project root
 cd /your/project
-/path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+/path/to/NeoGoAgents/scripts/install.sh --tool opencode --scope project
 
 # User scope: ~/.config/opencode/agents/
-/path/to/agency-agents/scripts/install.sh --tool opencode --scope user
+/path/to/NeoGoAgents/scripts/install.sh --tool opencode --scope user
 ```
 
 With `--scope project` this creates `.opencode/agents/<slug>.md` files in your

@@ -163,9 +163,9 @@ if not errors:
           and all(item in readme for item in EVIDENCE),
           "README com modo, alvo, CLI e evidencias",
           "documente modo, alvo, CLI e as duas evidencias no README do adapter")
-    check("NÃO há pre-tool comprovado" in readme
-          and "NÃO se afirma paridade" in readme
-          and "por REGRA, não por hook" in readme,
+    check("There is NO proven pre-tool hook" in readme
+          and "NO parity is claimed" in readme
+          and "by RULE, not by hook" in readme,
           "README com limites do registro e fail-closed por regra",
           "documente ausencia de pre-tool, ausencia de paridade e bloqueio por REGRA")
     check(WRONG_CLI not in readme and not bad_pointers(readme),

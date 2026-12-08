@@ -131,7 +131,7 @@ if not errors:
     readme = (README).read_text(encoding="utf-8")
     check("hook-capable" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
-    check("pre-tool comprovado" in readme.lower() and "paridade" in readme.lower(),
+    check("proven pre-tool hook" in readme.lower() and "parity" in readme.lower(),
           "README com limites do hook explicitos",
           "documente ausencia de pre-tool comprovado e sem paridade no README")
     check(not bad_pointers(readme),

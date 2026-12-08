@@ -1,17 +1,14 @@
 # Claude Code Integration
 
-The Agency was built for Claude Code. No conversion needed — agents work
-natively with the existing `.md` + YAML frontmatter format.
+The agent sources use the Claude Code format (`.md` + YAML frontmatter), so no
+conversion is needed.
 
 ## Install
 
 ```bash
-# Copy all agents to your Claude Code agents directory (default user scope)
+# Install all agents, skills and the lookup adapter (default user scope)
 ./scripts/install.sh --tool claude-code --scope user
 # Project copy: ./scripts/install.sh --tool claude-code --scope project
-
-# Or manually copy a category
-cp engineering/*.md ~/.claude/agents/
 ```
 
 ## Status Line
@@ -51,5 +48,5 @@ Use the Reality Checker agent to verify this feature is production-ready.
 
 ## Agent Directory
 
-Agents are organized into divisions. See the [main README](../../README.md) for
-the full Agency roster.
+Agents are organized into divisions. See [docs/CATALOG.md](../CATALOG.md) for
+the full roster.

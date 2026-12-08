@@ -1,15 +1,15 @@
-# Adapter ZCode — lookup do Maestro
+# Adapter ZCode — Maestro lookup
 
-- **Modo:** `hook-capable` **por registro evidenciado** do SubAgent em `.zcode/agents/{slug}.md` (`docs/adapters/index.md:49`; instalador principal, linha 1546). Alvo: `repo:.zcode/agents/maestro.md` (escopo `repo`; somente declarado).
-- **Superfície:** registro de agente evidenciado no projeto. **Não há hook de escolha comprovado** (nem hook pre-tool comprovado) para o ZCode; **não se afirma paridade** com `PreToolUse` nem com `tool.execute.before`. Nenhum enforcement determinístico de runtime é reivindicado. Registro não é interceptação de escolha: classificação (a) do risco E.13.
-- **Fail-closed:** falha ou ausência do lookup = sem delegação, **por REGRA**, no ponto de interceptação declarado (carregamento do arquivo de agente no projeto); sem fallback para memória do modelo e sem sugestão inventada. Nenhum enforcement determinístico é afirmado nesse ponto.
-- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico emenda no alvo. O bloco marcado da regra é byte idêntico a `adapters/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas, índice nem segunda cópia da regra.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`repo:.neogo-maestro-lookup/zcode`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia.
-- **Contrato com instalador/gate:** `target` (uma linha, com prefixo `repo:`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Registro descoberto em `adapters/zcode/`; nenhum staging em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
-- **Preservação:** o instalador genérico emenda somente o bloco; todo conteúdo pré-existente de `.zcode/agents/maestro.md` fora do bloco permanece byte a byte. Re-sync é byte-idêntico.
-- **Estado:** somente modelo local. O caminho real `.zcode/` não foi escrito; a sincronização de globais não foi executada no repositório real.
+- **Mode:** `hook-capable` **by evidenced registration** of the SubAgent at `.zcode/agents/{slug}.md` (the ZCode row of the destination table in `docs/adapters/index.md`; main installer). Target: `repo:.zcode/agents/maestro.md` (scope `repo`; declared only).
+- **Surface:** evidenced agent registration in the project. **There is no proven agent-choice hook** (nor a proven pre-tool hook) for ZCode; **no parity is claimed** with `PreToolUse` or `tool.execute.before`. No deterministic runtime enforcement is claimed. A registration is not agent-choice interception: classification (a) of risk E.13.
+- **Fail-closed:** a failed or missing lookup = no delegation, **by RULE**, at the declared interception point (loading of the agent file in the project); no fallback to the model's memory and no invented suggestion. No deterministic enforcement is claimed at that point.
+- **Target model:** `registration.block` is the whole document the generic installer splices into the target. The marked rule block is byte-identical to `adapters/maestro-agent-lookup.rule.md`; the file holds no slugs, descriptions, tools, index or second copy of the rule.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`repo:.neogo-maestro-lookup/zcode`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy.
+- **Installer/gate contract:** `target` (one line, with the `repo:` prefix) and `registration.block` (opening and closing markers on the first and last line). Registration discovered in `adapters/zcode/`; no staging in `hooks/`. No fixed ID, path or matcher in this adapter.
+- **Preservation:** the generic installer splices only the block; every pre-existing line of `.zcode/agents/maestro.md` outside the block stays byte for byte. Re-sync is byte-identical.
+- **Status:** local model only. The real `.zcode/` path was not written; no global sync ran in the real repository.
 
-Validação local somente leitura: `uvx python adapters/zcode/verify.py` (sem argumentos). Compara os bytes do bloco com o template, confere alvo, modo e tabela declarativa, checa duplicação interna/externa, ponteiros e segunda cópia da regra; falha com exit 3 e correção explícita em caso de drift; nenhuma escrita.
+Read-only local validation: `uvx python adapters/zcode/verify.py` (no arguments). It compares the block bytes with the template, checks target, mode and the declarative table, internal/external duplication, pointers and a second copy of the rule; it fails with exit 3 and an explicit fix on drift; it writes nothing.
 
 ## Artifact lifecycle (`artifacts.mjs`)
 

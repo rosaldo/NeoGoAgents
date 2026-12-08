@@ -1,16 +1,16 @@
-# Adapter Vibe — lookup do Maestro
+# Adapter Vibe — Maestro lookup
 
-- **Modo:** `instruction-driven`. Alvo: `repo:.vibe/prompts/maestro.md` (escopo `repo`).
-- **Superfície:** convenção de prompt de projeto em `.vibe/prompts/maestro.md`. Nenhum hook/registro de runtime evidenciado para o Vibe; **nenhuma paridade de enforcement é afirmada** e nenhum enforcement determinístico de runtime é reivindicado.
-- **Fail-closed:** ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo, sem sugestão inventada.
-- **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico emenda no alvo. O bloco marcado da regra é byte idêntico a `adapters/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas, índice nem segunda cópia da regra.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`repo:.neogo-maestro-lookup/vibe`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia.
-- **Contrato com instalador/gate:** `target` (uma linha, com prefixo `repo:`) e `registration.block` (marcadores de abertura e fechamento na primeira e na última linha). Registro descoberto em `adapters/vibe/`; nenhum staging em `hooks/`. Nenhum ID, caminho ou matcher fixo neste adapter.
-- **Preservação (risco específico E.12):** o instalador genérico usa emenda por marcadores, não reescrita integral. Todo conteúdo pré-existente de `.vibe/prompts/maestro.md` fora do bloco permanece preservado byte a byte; o sync insere o bloco quando ausente e substitui somente o bloco quando presente. Re-sync é byte-idêntico.
-- **Limitação:** regra fail-closed por convenção, sem intercepção determinística de runtime; drift de conteúdo do prompt é detectado pelo gate local, não por hook.
-- **Estado:** somente modelo local. O `.vibe/` real não foi escrito e a sincronização de globais não foi executada no repositório real.
+- **Mode:** `instruction-driven`. Target: `repo:.vibe/prompts/maestro.md` (scope `repo`).
+- **Surface:** project prompt convention in `.vibe/prompts/maestro.md`. No runtime hook or registration found for Vibe; **no enforcement parity is claimed** and no deterministic runtime enforcement is claimed.
+- **Fail-closed:** a missing or failed lookup blocks the delegation **by RULE, not by hook**; no fallback to the model's memory, no invented suggestion.
+- **Target model:** `registration.block` is the whole document the generic installer splices into the target. The marked rule block is byte-identical to `adapters/maestro-agent-lookup.rule.md`; the file holds no slugs, descriptions, tools, index or second copy of the rule.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`repo:.neogo-maestro-lookup/vibe`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy.
+- **Installer/gate contract:** `target` (one line, with the `repo:` prefix) and `registration.block` (opening and closing markers on the first and last line). Registration discovered in `adapters/vibe/`; no staging in `hooks/`. No fixed ID, path or matcher in this adapter.
+- **Preservation (specific risk E.12):** the generic installer splices by markers, never rewrites the whole file. Every pre-existing line of `.vibe/prompts/maestro.md` outside the block stays preserved byte for byte; the sync inserts the block when missing and replaces only the block when present. Re-sync is byte-identical.
+- **Limitation:** fail-closed rule by convention, with no deterministic runtime interception; drift of the prompt content is caught by the local gate, not by a hook.
+- **Status:** local model only. The real `.vibe/` was not written and no global sync ran in the real repository.
 
-Validação local somente leitura do modelo: `uvx python adapters/vibe/verify.py` (sem argumentos). Compara os bytes do bloco com o template, confere alvo, modo e tabela declarativa, checa duplicação interna/externa, ponteiros e segunda cópia da regra; falha com exit 3 e correção explícita em caso de drift; nenhuma escrita.
+Read-only local validation of the model: `uvx python adapters/vibe/verify.py` (no arguments). It compares the block bytes with the template, checks target, mode and the declarative table, internal/external duplication, pointers and a second copy of the rule; it fails with exit 3 and an explicit fix on drift; it writes nothing.
 
 ## Artifact lifecycle (`artifacts.mjs`)
 

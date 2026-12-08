@@ -1,7 +1,9 @@
-# 🔌 Integrations
+# Adapters
 
-This directory contains The Agency integrations and converted formats for
-supported agentic coding tools.
+How NeoGoAgents installs into each supported agentic coding tool: formats,
+destinations, the Maestro lookup registration and per-tool notes. Adapter sources
+live in `adapters/<id>/` and `hooks/<id>/`; this page and `docs/adapters/<id>.md`
+document them.
 
 ## Supported Tools
 
@@ -112,8 +114,8 @@ cd /your/project
 ./scripts/install.sh --scope project
 
 # One tool at a time, with an explicit scope
-./path/to/agency-agents/scripts/install.sh --tool claude-code --scope user
-./path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+./scripts/install.sh --tool claude-code --scope user
+./scripts/install.sh --tool opencode --scope project
 ./scripts/install.sh --tool cursor --scope project
 
 # Converted tools generate their integration files on demand during install
@@ -227,24 +229,22 @@ guarantee of runtime interception.
 
 ## Claude Code
 
-The Agency was originally designed for Claude Code. Agents work natively
-without conversion. This tool supports both scopes (`user+project`).
+The agent sources use the Claude Code format, so they install without
+conversion. This tool supports both scopes (`user+project`).
 
 ```bash
 ./scripts/install.sh --tool claude-code --scope user
 # Project copy: ./scripts/install.sh --tool claude-code --scope project
 ```
 
-Optional manual copy (not required): `cp -r <category>/*.md ~/.claude/agents/`.
-
-See [claude-code/README.md](claude-code.md) for details.
+See [claude-code.md](claude-code.md) for details.
 
 ---
 
 ## GitHub Copilot
 
-The Agency also works natively with GitHub Copilot. Agents can be copied
-directly into `~/.github/agents/` and `~/.copilot/agents/` without conversion.
+Agents also install into GitHub Copilot without conversion, to
+`~/.github/agents/` and `~/.copilot/agents/`.
 This tool supports both scopes (`user+project`).
 
 ```bash
@@ -252,7 +252,7 @@ This tool supports both scopes (`user+project`).
 # Project copy: ./scripts/install.sh --tool copilot --scope project
 ```
 
-See [github-copilot/README.md](github-copilot.md) for details.
+See [github-copilot.md](github-copilot.md) for details.
 
 ---
 
@@ -267,7 +267,7 @@ conflicts. This tool supports both scopes (`user+project`).
 # Project copy: ./scripts/install.sh --tool antigravity --scope project
 ```
 
-See [antigravity/README.md](antigravity.md) for details.
+See [antigravity.md](antigravity.md) for details.
 
 ---
 
@@ -283,7 +283,7 @@ separate conversion step.
 # Project copy: ./scripts/install.sh --tool gemini-cli --scope project
 ```
 
-See [gemini-cli/README.md](gemini-cli.md) for details.
+See [gemini-cli.md](gemini-cli.md) for details.
 
 ---
 
@@ -295,10 +295,10 @@ the current project. This tool supports both scopes (`user+project`).
 
 ```bash
 ./scripts/install.sh --tool opencode --scope user
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool opencode --scope project
+cd /your/project && /path/to/NeoGoAgents/scripts/install.sh --tool opencode --scope project
 ```
 
-See [opencode/README.md](opencode.md) for details.
+See [opencode.md](opencode.md) for details.
 
 ---
 
@@ -315,7 +315,7 @@ The installer generates the OpenClaw workspaces on demand:
 
 OpenClaw is `user-only`; `--scope project` warns and skips it.
 
-See [openclaw/README.md](openclaw.md) for details.
+See [openclaw.md](openclaw.md) for details.
 
 ---
 
@@ -325,12 +325,12 @@ Each agent becomes a `.mdc` rule file. Rules are project-scoped — run the
 installer from your project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool cursor --scope project
+cd /your/project && /path/to/NeoGoAgents/scripts/install.sh --tool cursor --scope project
 ```
 
 Cursor is `project-only`; it is skipped by the default `user` scope.
 
-See [cursor/README.md](cursor.md) for details.
+See [cursor.md](cursor.md) for details.
 
 ---
 
@@ -340,12 +340,12 @@ All agents are consolidated into a single `CONVENTIONS.md` file that Aider
 reads automatically when present in your project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool aider --scope project
+cd /your/project && /path/to/NeoGoAgents/scripts/install.sh --tool aider --scope project
 ```
 
 Aider is `project-only`; it is skipped by the default `user` scope.
 
-See [aider/README.md](aider.md) for details.
+See [aider.md](aider.md) for details.
 
 ---
 
@@ -355,12 +355,12 @@ All agents are consolidated into a single `.windsurfrules` file for your
 project root.
 
 ```bash
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool windsurf --scope project
+cd /your/project && /path/to/NeoGoAgents/scripts/install.sh --tool windsurf --scope project
 ```
 
 Windsurf is `project-only`; it is skipped by the default `user` scope.
 
-See [windsurf/README.md](windsurf.md) for details.
+See [windsurf.md](windsurf.md) for details.
 
 ---
 
@@ -393,7 +393,7 @@ kimi --agent-file ~/.config/kimi/agents/frontend-developer/agent.yaml \
      --work-dir /your/project
 ```
 
-See [kimi/README.md](kimi.md) for details.
+See [kimi.md](kimi.md) for details.
 
 ---
 
@@ -407,10 +407,10 @@ The installer generates the Qwen files on demand; install them in the chosen sco
 
 ```bash
 ./scripts/install.sh --tool qwen --scope user
-cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scope project
+cd /your/project && /path/to/NeoGoAgents/scripts/install.sh --tool qwen --scope project
 ```
 
-See [qwen/README.md](qwen.md) for details.
+See [qwen.md](qwen.md) for details.
 
 ---
 
@@ -427,4 +427,4 @@ installer generates them on demand:
 # Project copy: ./scripts/install.sh --tool codex --scope project
 ```
 
-See [codex/README.md](codex.md) for details.
+See [codex.md](codex.md) for details.

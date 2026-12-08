@@ -1,60 +1,60 @@
-# Adapter Codex — lookup do Maestro
+# Adapter Codex — Maestro lookup
 
-## Superfície
+## Surface
 
-`[[hooks.PreToolUse]]` com `matcher = "^spawn_agent$"` em `~/.codex/config.toml`,
-handler `type = "command"` que roda `node "<install-dir>/hook.mjs"`. O Codex fala o
-mesmo protocolo `PreToolUse` do Claude Code, então o núcleo é o mesmo
-(`hooks/claude/hook.mjs`, `intercept.mjs`, `decide.mjs`); os fatos do Codex vêm
-de `harness.json` deste adapter:
+`[[hooks.PreToolUse]]` with `matcher = "^spawn_agent$"` in `~/.codex/config.toml`,
+a `type = "command"` handler that runs `node "<install-dir>/hook.mjs"`. Codex speaks
+the same `PreToolUse` protocol as Claude Code, so the core is the same
+(`hooks/claude/hook.mjs`, `intercept.mjs`, `decide.mjs`); the Codex facts come
+from this adapter's `harness.json`:
 
-- agente pedido = `tool_input.agent_type` (ausente ou vazio = `default`);
-- built-ins liberados sem consulta ao índice: `default`, `explorer`, `worker`;
-- agente do índice (slug ou `name:` exato) = segue com `additionalContext` (stdout
-  verbatim do CLI); fora do índice = `permissionDecision: "deny"`.
+- requested agent = `tool_input.agent_type` (missing or empty = `default`);
+- built-ins allowed without an index lookup: `default`, `explorer`, `worker`;
+- an index agent (exact slug or `name:`) = goes on with `additionalContext` (the
+  CLI's verbatim stdout); outside the index = `permissionDecision: "deny"`.
 
-Fontes (openai/codex `rust-v0.170.0`, Codex CLI instalado 0.170.0):
-`codex-rs/core/src/agent/role.rs` (papéis embutidos `default`, `explorer`,
-`worker`; `awaiter` comentado), `codex-rs/core/src/tools/handlers/multi_agents/spawn.rs`
-(`agent_type`, aparado; vazio = nenhum), `codex-rs/core/src/tools/hook_names.rs`
-(nome `spawn_agent` no hook, alias `Agent`) e https://learn.chatgpt.com/docs/hooks
-(`allow` só com `updatedInput`, por isso o allow do Codex emite só o contexto;
-`deny` via `permissionDecision`; handlers `prompt` são "parsed but skipped").
+Sources (openai/codex `rust-v0.170.0`, installed Codex CLI 0.170.0):
+`codex-rs/core/src/agent/role.rs` (built-in roles `default`, `explorer`,
+`worker`; `awaiter` commented out), `codex-rs/core/src/tools/handlers/multi_agents/spawn.rs`
+(`agent_type`, trimmed; empty = none), `codex-rs/core/src/tools/hook_names.rs`
+(name `spawn_agent` in the hook, alias `Agent`) and https://learn.chatgpt.com/docs/hooks
+(`allow` only with `updatedInput`, so the Codex allow emits only the context;
+`deny` via `permissionDecision`; `prompt` handlers are "parsed but skipped").
 
-O registro anterior (`[[hooks.SessionStart]]` com `prompt = ...`) nunca rodou:
-pela doc oficial, handlers `prompt` são ignorados.
+The earlier registration (`[[hooks.SessionStart]]` with `prompt = ...`) never ran:
+per the official docs, `prompt` handlers are ignored.
 
 ## Fail-closed
 
-A doc oficial (https://learn.chatgpt.com/docs/hooks) diz: "You can also use exit
-code `2` and write the blocking reason to `stderr`", e o exemplo de `command` usa
-sintaxe de shell. O comando registrado é
-`out=$(node "<install-dir>/hook.mjs") && [ -n "$out" ] && res=$(printf "%s" "$out" | node -e '<valida>') && [ "$res" = "$out" ] && printf "%s\n" "$out" || { echo ... >&2; exit 2; }`.
-Um segundo `node`, que não é o hook, faz o parse da saída e só a repassa se ela for
-uma das decisões que o hook emite no Codex: `{}` (built-in), ou `hookSpecificOutput`
-de `PreToolUse` com `permissionDecision = "deny"` ou só com `additionalContext`
-(texto). Se o `node` não iniciar, quebrar, sair vazio, com algo que não é JSON
-(ex.: `{lixo}`) ou com outro JSON, o Codex recebe exit 2 e bloqueia. O hook só emite campos
-documentados (a doc avisa que campo não suportado marca a execução como falha e
-deixa a chamada seguir).
+The official docs (https://learn.chatgpt.com/docs/hooks) say: "You can also use exit
+code `2` and write the blocking reason to `stderr`", and the `command` example uses
+shell syntax. The registered command is
+`out=$(node "<install-dir>/hook.mjs") && [ -n "$out" ] && res=$(printf "%s" "$out" | node -e '<validate>') && [ "$res" = "$out" ] && printf "%s\n" "$out" || { echo ... >&2; exit 2; }`.
+A second `node`, which is not the hook, parses the output and passes it on only when
+it is one of the decisions the hook emits in Codex: `{}` (built-in), or a `PreToolUse`
+`hookSpecificOutput` with `permissionDecision = "deny"` or with `additionalContext`
+(text) only. If `node` does not start, crashes, prints nothing, prints something that
+is not JSON (e.g. `{junk}`) or another JSON, Codex gets exit 2 and blocks. The hook
+emits only documented fields (the docs warn that an unsupported field marks the run
+as failed and lets the call through).
 
-## Instalação
+## Installation
 
-`./scripts/install.sh --tool codex` copia `resource` para `install-dir`
-(`~/.codex/neogo-maestro-lookup/`, com `VERSION`) e registra o bloco com o
-caminho da cópia. Nenhuma referência ao repositório é instalada.
-`--uninstall-lookup` remove o bloco e a cópia.
+`./scripts/install.sh --tool codex` copies `resource` to `install-dir`
+(`~/.codex/neogo-maestro-lookup/`, with `VERSION`) and registers the block with the
+path of the copy. No reference to the repository is installed.
+`--uninstall-lookup` removes the block and the copy.
 
-## Arquivos
+## Files
 
-| Arquivo | Papel |
+| File | Role |
 |---|---|
 | `target` | `.codex/config.toml` |
-| `registration.block` | Bloco TOML marcado; `@NEOGO_INSTALL_DIR@` vira o diretório instalado |
-| `harness.json` | Dado do Codex: campo do agente, padrão, built-ins, fontes |
-| `install-dir` | Diretório da cópia instalada, relativo a `$HOME` |
-| `resource` | O que a cópia leva (origem no repo → nome instalado) |
-| `config.example.toml` | Exemplo do arquivo resultante; documento, não instalação |
+| `registration.block` | Marked TOML block; `@NEOGO_INSTALL_DIR@` becomes the installed directory |
+| `harness.json` | Codex data: agent field, default, built-ins, sources |
+| `install-dir` | Directory of the installed copy, relative to `$HOME` |
+| `resource` | What the copy carries (repository source → installed name) |
+| `config.example.toml` | Example of the resulting file; documentation, not installation |
 
 ## Artifact lifecycle (`artifacts.mjs`)
 

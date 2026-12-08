@@ -1,14 +1,14 @@
-# Adapter OpenClaw — lookup do Maestro
+# Adapter OpenClaw — Maestro lookup
 
-- **Modo:** `hook-capable` **por REGISTRO EVIDENCIADO** do workspace de agente em `~/.openclaw/neogoagents/maestro/AGENTS.md` (escopo `user`; alvo somente declarado). Evidência: `docs/adapters/index.md:45` e `install[.]sh:1541` (grafia com `[.]` para o gate não ler a referência como ponteiro de CLI).
-- **Superfície:** registro de workspace (`AGENTS.md`/`SOUL.md`/`IDENTITY.md`). O **ALVO É instruction-driven**: a regra vive no `AGENTS.md` e depende de o agente segui-la. **NÃO há pre-tool comprovado**; **NÃO se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Registro evidenciado não é hook de escolha; nenhum enforcement determinístico de runtime é reivindicado.
-- **Fail-closed:** ausência ou falha do lookup = sem delegação **por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada.
-- **Modelo do alvo:** `registration.block` é o documento que o instalador genérico mescla no alvo, com par externo `neogo-openclaw-maestro-lookup` na primeira e na última linha e um único bloco `neogo-agent-lookup-rule` byte idêntico a `adapters/maestro-agent-lookup.rule.md`. Sem slugs, descrições, ferramentas, lista de agentes ou índice duplicados. Conteúdo pré-existente fora do bloco é preservado byte a byte na sincronização; re-sync é byte-idêntico.
-- **CLI único:** `uvx python "<install-dir>/agent-lookup.py" --name "<nome exato do agente>"`: a cópia instalada do CLI e do índice (sem `source_path`) vive em `install-dir` (`~/.openclaw/neogo-maestro-lookup`), com `VERSION`; o bloco instalado não cita o repositório. `--uninstall-lookup` remove bloco e cópia. Nenhum outro script é ponteiro de lookup neste adapter.
-- **Contrato com instalador/gate:** `target` (uma linha, com `~/`) e `registration.block` (marcadores na primeira/última linha), ambos em `adapters/openclaw/`. Nenhum staging em `hooks/`; nenhum ID, caminho de CLI ou matcher fixo neste adapter.
-- **Estado:** somente modelo local. O alvo real em `$HOME` não foi escrito; nenhuma sincronização de globais foi executada no repositório real.
+- **Mode:** `hook-capable` **by EVIDENCED REGISTRATION** of the agent workspace at `~/.openclaw/neogoagents/maestro/AGENTS.md` (scope `user`; target declared only). Evidence: the OpenClaw row of the destination table in `docs/adapters/index.md` and the OpenClaw install step in `install[.]sh` (spelled with `[.]` so the gate does not read the reference as a CLI pointer).
+- **Surface:** workspace registration (`AGENTS.md`/`SOUL.md`/`IDENTITY.md`). The **TARGET IS instruction-driven**: the rule lives in `AGENTS.md` and depends on the agent following it. **There is NO proven pre-tool hook**; **NO parity is claimed** with `PreToolUse` (Claude Code) or `tool.execute.before` (OpenCode). An evidenced registration is not an agent-choice hook; no deterministic runtime enforcement is claimed.
+- **Fail-closed:** a missing or failed lookup = no delegation **by RULE, not by hook nor by deterministic enforcement**; no fallback to the model's memory and no invented suggestion.
+- **Target model:** `registration.block` is the document the generic installer merges into the target, with the outer `neogo-openclaw-maestro-lookup` pair on the first and last line and a single `neogo-agent-lookup-rule` block byte-identical to `adapters/maestro-agent-lookup.rule.md`. No duplicated slugs, descriptions, tools, agent list or index. Pre-existing content outside the block is preserved byte for byte on sync; re-sync is byte-identical.
+- **Single CLI:** `uvx python "<install-dir>/agent-lookup.py" --name "<exact agent name>"`: the installed copy of the CLI and the index (without `source_path`) lives in `install-dir` (`~/.openclaw/neogo-maestro-lookup`), with `VERSION`; the installed block does not reference the repository. `--uninstall-lookup` removes the block and the copy. No other script is a lookup pointer in this adapter.
+- **Installer/gate contract:** `target` (one line, with `~/`) and `registration.block` (markers on the first/last line), both in `adapters/openclaw/`. No staging in `hooks/`; no fixed ID, CLI path or matcher in this adapter.
+- **Status:** local model only. The real target under `$HOME` was not written; no global sync ran in the real repository.
 
-Verificação local somente leitura: `ulimit -v 2097152; uvx python adapters/openclaw/verify.py` (sem argumentos). Falha com exit 3 e correção explícita em caso de drift; nenhuma escrita.
+Read-only local check: `ulimit -v 2097152; uvx python adapters/openclaw/verify.py` (no arguments). Fails with exit 3 and an explicit fix on drift; no writes.
 
 ## Artifact lifecycle (`artifacts.mjs`)
 

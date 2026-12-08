@@ -179,10 +179,10 @@ if not errors:
           and all(item in readme for item in EVIDENCE),
           "README com modo, alvo, CLI e evidencias",
           "documente modo, alvo, CLI e as duas evidencias no README do adapter")
-    check("roteador lazy não é pre-tool" in readme
-          and "NÃO há paridade comprovada" in readme
+    check("lazy router is not a pre-tool hook" in readme
+          and "There is NO proven parity" in readme
           and "PreToolUse" in readme and "tool.execute.before" in readme
-          and "por REGRA, não por hook" in readme,
+          and "by RULE, not by hook" in readme,
           "README com limites do registro e fail-closed por regra",
           "documente que o roteador lazy nao e pre-tool, sem paridade e bloqueio por REGRA")
     check("adapter hermes via adapters/hermes" in readme

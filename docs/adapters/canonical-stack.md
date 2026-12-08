@@ -28,4 +28,4 @@ See [`setup.sh`](../../adapters/canonical-stack/setup.sh) for a read-only prefli
 
 ## Provenance
 
-Registry entries follow the canonical fork inventory (`20261123-231543`): these seven are the P3 stack marked for real installation. No upstream source, model or binary is vendored in `agency-agents`.
+Registry entries follow the canonical fork inventory (`20261123-231543`): these seven are the P3 stack marked for real installation. No upstream source, model or binary is vendored in NeoGoAgents.

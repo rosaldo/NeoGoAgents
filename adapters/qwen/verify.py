@@ -156,8 +156,8 @@ if not errors:
     check("hook-capable" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
     check(any(phrase in readme.lower() for phrase in (
-              "sem hook de escolha comprovado", "não há hook de escolha comprovado"))
-          and "paridade" in readme.lower() and "por REGRA" in readme,
+              "no proven agent-choice hook", "there is no proven agent-choice hook"))
+          and "parity" in readme.lower() and "by RULE" in readme,
           "README com limites do hook e fail-closed explicitos",
           "documente ausencia de hook de escolha comprovado, sem paridade e bloqueio por regra")
     check(not bad_pointers(readme),

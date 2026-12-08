@@ -151,7 +151,7 @@ if not errors:
           "README rotulado como adapter Osaurus", "use o titulo do adapter na primeira linha")
     check("instruction-driven" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
-    check("por REGRA, não por hook" in readme and "paridade" in readme.lower(),
+    check("by RULE, not by hook" in readme and "parity" in readme.lower(),
           "README com fail-closed por regra e sem paridade",
           "documente bloqueio por REGRA, nao por hook, e ausencia de paridade")
     check(WRONG_CLI not in readme and not bad_pointers(readme),

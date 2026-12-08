@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.16** (2026-12-08) · `docs` — the adapter and hook docs are in English and drop the old project naming; the adapter verifiers check the English wording
 - **v3.0.15** (2026-12-08) · `docs` — the artifact management reference moves from the README to docs/artifacts.md, and the README keeps a summary
 - **v3.0.14** (2026-12-08) · `docs` — rewrite the README for the v3.0.0 layout (NeoGoAgents scope, verified install flags, supported tools, lookup, skills, repo layout) and drop the upstream links from CONTRIBUTING
 - **v3.0.13** (2026-12-08) · `fix` — install.sh exits 2 on an unknown option and prints the usage to stderr (it printed the help and exited 0; --help still exits 0), and --parallel passes --path and --agents-file to its workers as real arguments, so a path with a space or a glob no longer splits into an unknown option
