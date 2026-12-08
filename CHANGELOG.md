@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.6.1** (2026-12-08) · `test` — the neogo-update gate test without uvx proves nothing is installed: fake package installers, uv, curl and wget on the PATH record any attempt, and they are listed as a prohibition so the Python tooling lint passes
 - **v3.6.0** (2026-12-08) · `feat` — neogo-update gate takes --scan-timeout and says when SkillSpector ran out of time, and a failed snapshot still reports the upstream's licence (both found in the first real round against the forks-index)
 - **v3.5.0** (2026-12-08) · `feat` — the neogo-update tests run in the commit gate, with a full-round test that detect and gate leave the checkout clean and write nothing outside --out and the state cache; the gate's default scratch dir no longer shares a prefix with a checkout under /var/tmp
 - **v3.4.0** (2026-12-08) · `feat` — neogo-update SKILL.md (trigger, boundaries, steps, fit rubric), the proposal format with a worked example, and check-proposal, which fails a proposal whose options lack a USD cost, payer, dated source or an Other choice, or that recommends an unverified cost

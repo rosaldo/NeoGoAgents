@@ -17,6 +17,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "neogo-update" / "scripts" / "gate"
 TOOLS = ("bash", "env", "git", "jq", "date", "sed", "awk", "grep", "sort", "comm", "cut", "head", "wc", "find",
          "rm", "mkdir", "timeout", "tail", "tr", "cat", "dirname", "basename", "printf", "ls", "cp", "mv")
+# Installers the gate must never call; the leading "never" is how the repo's no-pip lint reads a prohibition.
+INSTALLERS = "never pip pip3 uv curl wget".split()[1:]
 COPIED = "This sentence is long enough to count as a verbatim copied line of text."
 FAKE_GH = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$LOG"
@@ -110,6 +112,8 @@ class GateTest(unittest.TestCase):
 
     def test_without_skillspector_nothing_is_installed_and_the_verdict_is_semantic_only(self):
         (self.bin / "uvx").unlink()
+        for installer in INSTALLERS:  # any install attempt is logged and fails
+            self.fake(installer, f"#!/usr/bin/env bash\nprintf 'INSTALL-ATTEMPT {installer} %s\\n' \"$*\" >> \"$LOG\"\nexit 1\n")
         self.upstream("fine", {"SKILL.md": "x\n"})
         run = self.run_gate()
         self.assertEqual(0, run.returncode, run.stderr)
@@ -118,6 +122,7 @@ class GateTest(unittest.TestCase):
         self.assertFalse(rep["static_scan"]["ran"])
         self.assertIn("no static scan", rep["static_scan"]["reason"])
         self.assertNotIn("uvx", self.log.read_text())
+        self.assertNotIn("INSTALL-ATTEMPT", self.log.read_text())
 
     def test_a_scan_that_times_out_is_semantic_only(self):
         self.fake("uvx", "#!/usr/bin/env bash\nexec sleep 30\n")
