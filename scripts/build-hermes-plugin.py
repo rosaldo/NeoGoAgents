@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uvx python
-"""Build the Hermes lazy-router plugin for The Agency agents.
+"""Build the Hermes lazy-router plugin for the NeoGoAgents agents.
 
 The generated plugin exposes a small fixed tool surface to Hermes and keeps the
 large agent roster in an on-disk JSON data file. That avoids using
@@ -104,7 +104,7 @@ def plugin_yaml() -> str:
         f"""
         name: {PLUGIN_NAME}
         version: 1.0.0
-        description: Lazy search/load/delegate router for The Agency agent roster.
+        description: Lazy search/load/delegate router for the NeoGoAgents agent roster.
         provides_tools:
           - agency_agents_search
           - agency_agents_inspect
@@ -115,7 +115,7 @@ def plugin_yaml() -> str:
 
 
 def init_py() -> str:
-    return r'''"""Hermes plugin: lazy router for The Agency agents."""
+    return r'''"""Hermes plugin: lazy router for the NeoGoAgents agents."""
 from __future__ import annotations
 
 import json
@@ -240,7 +240,7 @@ def _json(payload: dict[str, Any]) -> str:
 
 
 SEARCH_DESCRIPTION = (
-    "Search The Agency's on-disk specialist agent roster without loading all "
+    "Search the NeoGoAgents on-disk specialist agent roster without loading all "
     "agents into the prompt. Use this when the user asks for an Agency/Data "
     "Swami specialist, role, discipline, or wants help choosing the right agent."
 )

@@ -329,6 +329,9 @@ then pending adapter (Qwen Code), and v2.58.1 as installed (Hermes). Results:
 | Cursor, GitHub Copilot, Antigravity, Kimi, OpenClaw, Mistral Vibe, ZCode, Osaurus | **not tested** | not installed on the test machine. |
 | Aider | **not tested** | wrapper only (no adapter); not run in a session. |
 
+Artifact management has not been proven in a real Codex or Gemini CLI session. The maintainer
+does not use these tools, so they stay untested until someone who uses them runs a session.
+
 Known behaviour found in those sessions:
 - **Subagent processes are stopped at session end, not at subagent end.** In Claude
   Code, Qwen Code and Hermes a subagent's shell carries the session tag, not `<session>/<agent>`,
