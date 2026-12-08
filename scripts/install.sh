@@ -4043,7 +4043,9 @@ main() {
         err "--link was removed: an installation is a self-contained copy and never points back into the repository."
         err "Run the same command without --link; re-run the installer after you edit the agents."
         exit 2 ;;
-      --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2 ;;
+      --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2
+                         # A leading '-' would be read as an option by mkdir/cp/rm and by the workers.
+                         [[ "$OVERRIDE_PATH" == -* ]] && OVERRIDE_PATH="./$OVERRIDE_PATH" ;;
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
       --uninstall-lookup) UNINSTALL_LOOKUP=true; interactive_mode="no"; shift ;;
@@ -4290,6 +4292,8 @@ main() {
     done
     rm -rf "$install_out_dir"
     installed=$n_selected
+    # A failed worker ends the run here: no $HOME/bin wrappers and no "Done!" for a broken install.
+    [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed — see its output above"; exit 1; }
   else
     for t in "${SELECTED_TOOLS[@]}"; do
       (( i++ )) || true
@@ -4323,7 +4327,6 @@ main() {
   printf "\n"
   dim "  Integration files are rendered per install in a scratch directory; --convert-only writes them to adapters/."
   printf "\n"
-  [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed — see its output above"; exit 1; }
   report_skill_refusals
   [[ "$parallel_refused" == 0 ]] || { err "a parallel install worker refused a skill or a \$HOME/bin file — see the [ERR] lines above"; exit 3; }
 }

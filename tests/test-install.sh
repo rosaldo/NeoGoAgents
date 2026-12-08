@@ -537,6 +537,21 @@ assert_eq 1 "$(count_md "$dest")" \
 assert_eq 1 "$(find "$dest" -maxdepth 1 -name '*.toml' -type f 2>/dev/null | wc -l | tr -d ' ')" \
   "--parallel: codex's output survives alongside claude-code's"
 
+# A --path that starts with '-' is a path, not an option to mkdir/cp/rm: the workers
+# used to fail on `mkdir -p -dash` while the parent still said "Done!".
+home="$(sandbox dash-path)"; mkdir -p "$home/proj"
+run_install_at "$home" "$home/proj" --tool claude-code,codex --parallel --jobs 1 --agent "$FIRST_ENG_SLUG" --path -dash
+assert_eq "0 1 1" \
+  "$RUN_STATUS $(count_md "$home/proj/-dash") $(find "$home/proj/-dash" -maxdepth 1 -name '*.toml' -type f 2>/dev/null | wc -l | tr -d ' ')" \
+  "--parallel with a --path starting with '-' installs both tools into it"
+
+# A failed parallel worker ends the run before the \$HOME/bin wrappers and the "Done!" box.
+home="$(sandbox parallel-fail)"; printf 'x\n' > "$home/not-a-dir"
+run_install "$home" --tool claude-code,codex --parallel --jobs 1 --agent "$FIRST_ENG_SLUG" --path "$home/not-a-dir"
+assert_eq "1 0 0" \
+  "$RUN_STATUS $([[ "$RUN_OUT" == *'Done!'* ]] && echo 1 || echo 0) $([[ -e "$home/bin/claude" ]] && echo 1 || echo 0)" \
+  "a failed --parallel worker exits 1, prints no Done! and writes no \$HOME/bin wrapper"
+
 # ---------------------------------------------------------------------------
 # 5. Selection filters
 # ---------------------------------------------------------------------------

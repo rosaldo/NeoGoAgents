@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.6.9** (2026-12-08) · `fix` — install.sh treats a --path starting with '-' as a path, and a failed --parallel worker stops the run before the $HOME/bin wrappers and the Done! box
 - **v3.6.8** (2026-12-08) · `chore` — generated aider, windsurf and hermes files say NeoGoAgents instead of The Agency (aider keeps the credit to msitarzewski/agency-agents); docs/artifacts.md says artifact management is unproven in Codex and Gemini CLI
 - **v3.6.7** (2026-12-08) · `fix` — security-skill-inspector pins SkillSpector to the official NVIDIA/SkillSpector at the same commit the neogo-update gate uses (02894ec5), instead of the fork; the convert-outputs manifest follows the agent's new bytes
 - **v3.6.6** (2026-12-08) · `test` — the neogo-update tests create their temporary directory outside /tmp (TMPDIR, else /var/tmp)
