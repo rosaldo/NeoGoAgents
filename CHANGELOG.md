@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.6.7** (2026-12-08) · `fix` — security-skill-inspector pins SkillSpector to the official NVIDIA/SkillSpector at the same commit the neogo-update gate uses (02894ec5), instead of the fork; the convert-outputs manifest follows the agent's new bytes
 - **v3.6.6** (2026-12-08) · `test` — the neogo-update tests create their temporary directory outside /tmp (TMPDIR, else /var/tmp)
 - **v3.6.5** (2026-12-08) · `fix` — neogo-update gate pins SkillSpector to the official upstream NVIDIA/SkillSpector at the same commit, instead of the fork
 - **v3.6.4** (2026-12-08) · `fix` — neogo-update gate counts as verbatim only prose lines (over 50 characters and 6+ words), not frames, imports or code boilerplate
