@@ -14,9 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "integrations" / "zcode"
-RULE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
-TABLE = ROOT / "templates" / "maestro-adapters.json"
-TOOLS = ROOT / "tools.json"
+RULE = ROOT / "integrations" / "maestro-agent-lookup.rule.md"
+TABLE = ROOT / "integrations" / "maestro-adapters.json"
+TOOLS = ROOT / "integrations" / "tools.json"
 INSTALL = ROOT / "scripts" / ("install" + chr(46) + "sh")
 
 # Montado aos pedaços: o verificador não conterá marcadores literais do gate.
@@ -111,7 +111,7 @@ if not errors:
     rule_content = block_bytes(reg_bytes, RULE_BEGIN, RULE_END)
     check(rule_content == RULE.read_bytes(),
           "bloco da regra byte identico ao template B.2",
-          "copie templates/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
+          "copie integrations/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
           "CLI A.2 unico e com caminho relativo",
           "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")

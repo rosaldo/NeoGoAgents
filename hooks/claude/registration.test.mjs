@@ -87,7 +87,7 @@ test("nenhum fato de agente ou regra portatil e duplicado no adapter", () => {
     readFileSync(new URL("../../agents/agents.index.json", import.meta.url), "utf8"),
   )
   const rule = readFileSync(
-    fileURLToPath(new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url)),
+    fileURLToPath(new URL("../../integrations/maestro-agent-lookup.rule.md", import.meta.url)),
     "utf8",
   )
   const bullets = rule.split("\n").filter((line) => line.startsWith("- "))

@@ -13,7 +13,7 @@ Registra dois hooks V2 no OpenCode:
   obrigatório) e `services/site/src/docs/content/agents.mdx` (built-ins: `build`
   e `plan` são `primary`; `general` e `explore` são `subagent`).
 - `ctx.session.hook("context", ...)`: injeta **somente** os bytes de
-  `templates/maestro-agent-lookup.rule.md`. Nunca injeta índice, slugs, nomes,
+  `integrations/maestro-agent-lookup.rule.md`. Nunca injeta índice, slugs, nomes,
   descrições ou ferramentas.
 
 ## Fail closed

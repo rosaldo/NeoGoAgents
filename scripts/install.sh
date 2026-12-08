@@ -180,7 +180,7 @@ CONVERT_TOOLS=(antigravity gemini-cli opencode cursor aider windsurf openclaw qw
 # parses the JSON once, into parallel bash arrays (bash 3.2 has no associative
 # arrays).
 # ---------------------------------------------------------------------------
-CATALOG="$REPO_ROOT/tools.json"
+CATALOG="$INTEGRATIONS/tools.json"
 CATALOG_KEYS=()
 CATALOG_USER=()
 CATALOG_PROJECT=()
@@ -271,7 +271,7 @@ for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
 PY
   then
     rm -f "$tmp"
-    err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool tools.json"
+    err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool integrations/tools.json"
     exit 1
   fi
   while IFS=$'\x1f' read -r k u p du dp lb db dd de; do
@@ -685,7 +685,7 @@ integration_ready() {
 # (this script + lib.sh + the Hermes builder).
 convert_inputs_newer_than() {
   local stamp="$1" dir f
-  for f in "$REPO_ROOT/tools.json" "$AGENTS_ROOT/divisions.json" \
+  for f in "$INTEGRATIONS/tools.json" "$AGENTS_ROOT/divisions.json" \
            "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/lib.sh" \
            "$SCRIPT_DIR/build-hermes-plugin.py"; do
     [[ -f "$f" ]] || continue
@@ -2840,7 +2840,7 @@ PY
 # maestro_sync <tool> <scope> <0=plan|1=apply|2=remove|3=plan-remove> [all|lookup|artifacts]
 # — rule/adapter/companion sync for exactly one (tool, scope) pair; the 4th argument picks
 # which registrations (resources) of the adapter take part (default: all). The Python helper reads tools.json and
-# templates/maestro-adapters.json (single sources of truth), validates EVERY
+# integrations/maestro-adapters.json (single sources of truth), validates EVERY
 # target in memory before writing, and is the only installation path.
 maestro_sync() {
   local tool="$1" scope="$2" apply="$3" resource="${4:-all}" project out kind label target action
@@ -2876,11 +2876,11 @@ EXIT_USAGE = 2
 EXIT_FAIL_CLOSED = 3
 EXIT_IO = 4
 
-RULE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
+RULE = ROOT / "integrations" / "maestro-agent-lookup.rule.md"
 CLI = ROOT / "scripts" / "agent-lookup.py"
 INDEX = ROOT / "agents" / "agents.index.json"
-TOOLS = ROOT / "tools.json"
-ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
+TOOLS = ROOT / "integrations" / "tools.json"
+ADAPTERS_TABLE = ROOT / "integrations" / "maestro-adapters.json"
 ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")
 
 RULE_BEGIN = "<!-- BEGIN neogo-agent-lookup-rule -->"
@@ -3357,10 +3357,10 @@ def load_adapters():
                                   str(ADAPTERS_TABLE)))
     except json.JSONDecodeError as exc:
         error(EXIT_USAGE, "invalid ADAPTERS table (line %d column %d)"
-              % (exc.lineno, exc.colno), "fix templates/maestro-adapters.json")
+              % (exc.lineno, exc.colno), "fix integrations/maestro-adapters.json")
     if not isinstance(table, list) or not table:
         error(EXIT_USAGE, "the ADAPTERS table is not a list of entries",
-              "use templates/maestro-adapters.json with one object per adapter")
+              "use integrations/maestro-adapters.json with one object per adapter")
     canonical = canonical_ids()
     ids, targets = set(), set()
     for position, entry in enumerate(table, 1):
@@ -3374,7 +3374,7 @@ def load_adapters():
             error(EXIT_USAGE, "%s: invalid id: %r" % (label, ident), "use a kebab-case id")
         if ident in ids:
             error(EXIT_USAGE, "duplicated id in the ADAPTERS table: %s" % ident,
-                  "remove the repeated entry in templates/maestro-adapters.json")
+                  "remove the repeated entry in integrations/maestro-adapters.json")
         ids.add(ident)
         if mode not in ADAPTER_MODES:
             error(EXIT_USAGE, "adapter %s: invalid modo: %r" % (ident, mode),
@@ -3398,7 +3398,7 @@ def load_adapters():
     if sorted(ids) != canonical:
         error(EXIT_USAGE, "ADAPTERS table differs from tools.json (missing=%s extra=%s)"
               % (sorted(set(canonical) - ids), sorted(ids - set(canonical))),
-              "restore the missing entries in templates/maestro-adapters.json")
+              "restore the missing entries in integrations/maestro-adapters.json")
     return table
 
 

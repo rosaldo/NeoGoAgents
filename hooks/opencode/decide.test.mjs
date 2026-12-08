@@ -106,7 +106,7 @@ test("CLI real: slug do indice segue; nome desconhecido e negado", async () => {
 
 test("context injeta somente a regra portatil, nunca o indice", () => {
   const rule = readFileSync(
-    fileURLToPath(new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url)),
+    fileURLToPath(new URL("../../integrations/maestro-agent-lookup.rule.md", import.meta.url)),
     "utf8",
   )
   const index = JSON.parse(

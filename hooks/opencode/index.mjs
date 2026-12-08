@@ -18,7 +18,7 @@ import { makeBeforeHandler } from "./intercept.mjs"
 import { buildLookupArgv, injectRule, parseHarnessProfile } from "./decide.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
-const RULE = fileURLToPath(new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url))
+const RULE = fileURLToPath(new URL("../../integrations/maestro-agent-lookup.rule.md", import.meta.url))
 const PROFILE = fileURLToPath(new URL("./harness.json", import.meta.url))
 const TIMEOUT_MS = 10_000
 

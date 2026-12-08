@@ -10,7 +10,7 @@
 #   - o índice é REGENERADO em área temporária (cópia das entradas) e comparado
 #     byte a byte com agents/agents.index.json; divergência imprime diff e FAIL;
 #   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
-#     com templates/maestro-agent-lookup.rule.md;
+#     com integrations/maestro-agent-lookup.rule.md;
 #   - com o sync fundido em `install_tool()` (T4, único caminho de instalação),
 #     a instalação é por par (tool, escopo), não global: uma convenção/adapter
 #     só é exigido quando há evidência local daquele par (artefatos declarados
@@ -20,7 +20,7 @@
 #     é FAIL. Descoberta continua genérica em hooks/<id>/ e integrations/<id>/;
 #   - os companions declarados em <adapter>/resource são validados: fonte
 #     repo-relativa existente, nome instalado sem caminho e sem segundo path;
-#   - a tabela templates/maestro-adapters.json (E.0) é iterada; os ids canonicos
+#   - a tabela integrations/maestro-adapters.json (E.0) é iterada; os ids canonicos
 #     vem de tools.json. Entrada removida, hardcode parcial de ids, alvo/escopo
 #     não resolvido ou adapter divergente da tabela = FAIL com diff;
 #   - blocos parciais/duplicados em qualquer arquivo auditado = FAIL imediato;
@@ -113,7 +113,7 @@ PAIRS = ((NAMES_BEGIN, NAMES_END), (RULE_BEGIN, RULE_END))
 
 INDEX = ROOT / "agents" / "agents.index.json"
 DIVISIONS = ROOT / "agents" / "divisions.json"
-TEMPLATE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
+TEMPLATE = ROOT / "integrations" / "maestro-agent-lookup.rule.md"
 CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
 REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
 SKILL = ROOT / "skills" / "maestro" / "SKILL.md"
@@ -128,8 +128,8 @@ CHECKER = ROOT / "scripts" / "check-agent-lookup.sh"
 INSTALL_TEXT = (LIVE_INSTALLER.read_text(encoding="utf-8", errors="replace")
                 if LIVE_INSTALLER.is_file() else "")
 CHECK_TEXT = CHECKER.read_text(encoding="utf-8", errors="replace") if CHECKER.is_file() else ""
-ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
-TOOLS = ROOT / "tools.json"
+ADAPTERS_TABLE = ROOT / "integrations" / "maestro-adapters.json"
+TOOLS = ROOT / "integrations" / "tools.json"
 ADAPTER_FIELDS = {"id", "mode", "target", "scope", "verification"}
 ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 ADAPTER_SCOPES = {"user", "repo"}
@@ -337,7 +337,7 @@ def load_adapters() -> list[dict]:
             fail(f"tabela ADAPTERS divergente de tools.json "
                  f"(tabela={len(ids)}, canonicos={len(canonical)}, "
                  f"faltam={missing}, extras={extra})")
-            show_diff("templates/maestro-adapters.json ids",
+            show_diff("integrations/maestro-adapters.json ids",
                       dump_json(canonical), dump_json(sorted(ids)))
     return table
 
@@ -412,7 +412,7 @@ def check_static_hardcode() -> None:
             hits = sorted(set(token for token in quoted if token in canonical))
             if 2 <= len(hits) < len(canonical):
                 fail(f"{where} linha {lineno}: hardcode parcial de ids {hits}; "
-                     "iterar templates/maestro-adapters.json")
+                     "iterar integrations/maestro-adapters.json")
                 show_diff(f"{where}: hardcode de ids", b"tabela ADAPTERS (sem ids fixos)\n",
                           (line + "\n").encode("utf-8", "replace"))
         for match in assignment.finditer(text):

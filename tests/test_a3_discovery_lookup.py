@@ -69,7 +69,8 @@ def copy_inputs(tmp: Path) -> Path:
     (tmp_ng / "agents").mkdir(parents=True)
     shutil.copy2(NG / "agents" / "divisions.json", tmp_ng / "agents" / "divisions.json")
     # tools.json not read by build-agent-index.py, but copy for fidelity/isolation.
-    shutil.copy2(NG / "tools.json", tmp_ng / "tools.json")
+    (tmp_ng / "integrations").mkdir(parents=True)
+    shutil.copy2(NG / "integrations" / "tools.json", tmp_ng / "integrations" / "tools.json")
     shutil.copy2(BUILD, tmp_ng / "scripts" / "build-agent-index.py")
     shutil.copy2(LOOKUP, tmp_ng / "scripts" / "agent-lookup.py")
     divisions = json.loads((NG / "agents" / "divisions.json").read_text(encoding="utf-8"))["divisions"]

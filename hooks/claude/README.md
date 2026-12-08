@@ -34,7 +34,7 @@ shell. O agente vem **só** de `tool_input.subagent_type`; o prompt nunca escolh
 agente. Nome fora do índice (CLI com exit 2) = deny. Nenhum slug, nome,
 descrição ou ferramenta de agente do índice é duplicado aqui: tudo vem do CLI e
 do índice `agents/agents.index.json`. A regra portátil em
-`templates/maestro-agent-lookup.rule.md` continua sendo a única fonte de
+`integrations/maestro-agent-lookup.rule.md` continua sendo a única fonte de
 comportamento; ela é sincronizada pelo instalador do repo, não reescrita neste adapter.
 
 ## Fail closed

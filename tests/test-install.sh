@@ -1111,10 +1111,10 @@ run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
 # Lookup operations only: rule/import lines plus every op whose destination is a user-scope lookup
-# target of templates/maestro-adapters.json. A label cannot tell: an artifacts registration that
+# target of integrations/maestro-adapters.json. A label cannot tell: an artifacts registration that
 # shares the lookup's file (settings.json, config.toml) is written in that same op, labelled artifacts,
 # while one in a file of its own is no lookup op.
-lk_alvos="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/templates/maestro-adapters.json")"
+lk_alvos="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/integrations/maestro-adapters.json")"
 assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |import |adapter )' | H="$home" A="$lk_alvos" awk '
   BEGIN { n = split(ENVIRON["A"], t, "\n"); for (i = 1; i <= n; i++) lk[ENVIRON["H"] "/" t[i]] = 1 }
   / \((rule|import) / || ($2 in lk) { c++ } END { print c + 0 }')" \
