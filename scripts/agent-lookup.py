@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-INDEX = (Path(__file__).resolve().parent / "../catalog/agents.index.json").resolve()
+INDEX = (Path(__file__).resolve().parent / "../agents/agents.index.json").resolve()
 AGENT_FIELDS = (
     "slug",
     "name",

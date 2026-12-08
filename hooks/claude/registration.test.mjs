@@ -84,7 +84,7 @@ test("target e um unico caminho seguro relativo a HOME", () => {
 
 test("nenhum fato de agente ou regra portatil e duplicado no adapter", () => {
   const index = JSON.parse(
-    readFileSync(new URL("../../catalog/agents.index.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../agents/agents.index.json", import.meta.url), "utf8"),
   )
   const rule = readFileSync(
     fileURLToPath(new URL("../../templates/maestro-agent-lookup.rule.md", import.meta.url)),

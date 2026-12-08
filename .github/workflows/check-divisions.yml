@@ -1,7 +1,7 @@
 name: Check Divisions Consistency
 
 # Runs on every PR (no path filter on purpose): a new division directory must
-# trip this check even when nobody touched divisions.json or the lint config.
+# trip this check even when nobody touched agents/divisions.json or the lint config.
 on:
   pull_request:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   check-divisions:
-    name: divisions.json is the single source of truth
+    name: agents/divisions.json is the single source of truth
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

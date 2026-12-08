@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uvx python
-"""Generate the always-on Maestro roster from catalog/agents.index.json (FR-4).
+"""Generate the always-on Maestro roster from agents/agents.index.json (FR-4).
 
 Run: uvx python scripts/build-maestro-roster.py
 
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INDEX = ROOT / "catalog" / "agents.index.json"
+INDEX = ROOT / "agents" / "agents.index.json"
 CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
 REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
 

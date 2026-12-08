@@ -47,11 +47,11 @@ REPO_ROOT = os.environ["REPO_ROOT"]
 FAIL = float(os.environ["ORIGINALITY_FAIL"])
 WARN = float(os.environ["ORIGINALITY_WARN"])
 
-# Division set — divisions.json (repo root) is the single source of truth, and
+# Division set — agents/divisions.json is the single source of truth, and
 # scripts/check-divisions.sh (CI) enforces it against the directories on disk.
 # Read it directly rather than hardcoding the list here so this check can never
 # drift out of sync with the catalog the way a copied literal silently would.
-with open(os.path.join(REPO_ROOT, "divisions.json")) as _fh:
+with open(os.path.join(REPO_ROOT, "agents", "divisions.json")) as _fh:
     AGENT_DIRS = sorted(json.load(_fh)["divisions"].keys())
 
 # Proper nouns we neutralize so a find-replace re-skin (swap the country/platform

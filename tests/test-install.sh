@@ -161,7 +161,7 @@ count_md() {
 # (divisions.json -> directories -> files with frontmatter), never hardcoded.
 # ---------------------------------------------------------------------------
 divisions_from_json() {
-  awk '/"divisions"[[:space:]]*:[[:space:]]*\{/{f=1; next} f' "$REPO_ROOT/divisions.json" \
+  awk '/"divisions"[[:space:]]*:[[:space:]]*\{/{f=1; next} f' "$REPO_ROOT/agents/divisions.json" \
     | grep -oE '^[[:space:]]*"[a-z0-9-]+"[[:space:]]*:' \
     | sed -E 's/[[:space:]]*"([a-z0-9-]+)"[[:space:]]*:/\1/'
 }
@@ -1761,7 +1761,7 @@ for all_scope in user project; do
     "$all_repo/scripts/install.sh" --no-interactive --scope "$all_scope" 2>&1)"; RUN_STATUS=$?
   assert_eq 0 "$RUN_STATUS" "global lookup: --scope $all_scope install of every tool exits 0"
 done
-REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/agent-lookup.py" "catalog/agents.index.json")
+REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/agent-lookup.py" "catalog/agents.index.json" "agents/agents.index.json")
 all_refs="$(repo_refs "$home" "$project")"
 # Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
 # zero referencias numa instalacao parcial nao prova nada.

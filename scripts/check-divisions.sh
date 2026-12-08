@@ -2,7 +2,7 @@
 #
 # check-divisions.sh — enforce a single source of truth for the division set.
 #
-# divisions.json (repo root) is canonical. This script fails if any of the
+# agents/divisions.json is canonical. This script fails if any of the
 # following disagree with it:
 #   1. The agent directories on disk (agents/<division>/)
 #   2. install.sh derives its division list from divisions.json (no hardcoded copy)
@@ -20,7 +20,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-JSON="divisions.json"
+JSON="agents/divisions.json"
 
 errors=0
 fail() { echo "ERROR $*"; errors=$((errors + 1)); }
@@ -68,7 +68,7 @@ compare() {
 
 # --- checks ----------------------------------------------------------------
 
-[[ -f "$JSON" ]] || { echo "ERROR $JSON not found at repo root"; exit 1; }
+[[ -f "$JSON" ]] || { echo "ERROR $JSON not found"; exit 1; }
 
 compare "the agent directories on disk (agents/)" "$(actual_dirs)"
 grep -q 'divisions_from_json' scripts/install.sh \

@@ -19,12 +19,12 @@ PLUGIN_NAME = "neogoagents-router"
 
 
 def division_dirs(repo_root: Path) -> list[str]:
-    # divisions.json (repo root) is the single source of truth for the division
+    # agents/divisions.json is the single source of truth for the division
     # set. Read it rather than hardcoding a copy here: a hardcoded list silently
     # drops new divisions from the Hermes roster (e.g. healthcare) the moment the
     # catalog grows. check-divisions.sh guards divisions.json against the tracked
     # dirs, so deriving from it keeps this plugin in sync by construction.
-    data = json.loads((repo_root / "divisions.json").read_text(encoding="utf-8"))
+    data = json.loads((repo_root / "agents" / "divisions.json").read_text(encoding="utf-8"))
     return sorted(data["divisions"].keys())
 
 

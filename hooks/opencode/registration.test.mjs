@@ -39,7 +39,7 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
   assert.match(text, /Correcao: reinstale o adapter opencode \(install.sh --tool opencode\)/)
   // Instalacao autocontida (dono, 2026-12-01): nenhum caminho do repo no bloco.
   assert.equal(text.includes("scripts/agent-lookup.py"), false)
-  assert.equal(text.includes("catalog/agents.index.json"), false)
+  assert.equal(text.includes("agents/agents.index.json"), false)
 
   const tempRoot = tmpdir() // the caller's TMPDIR, never a fixed /tmp path
   const dir = mkdtempSync(join(tempRoot, "t3-registration-"))
@@ -107,7 +107,7 @@ test("plugin entrypoint loads without OpenCode and exports V2 id/setup", async (
 
 test("no agent roster duplicated in adapter source", () => {
   const index = JSON.parse(
-    readFileSync(new URL("../../catalog/agents.index.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../../agents/agents.index.json", import.meta.url), "utf8"),
   )
   const sources = ["decide.mjs", "intercept.mjs", "index.mjs"]
   for (const name of sources) {

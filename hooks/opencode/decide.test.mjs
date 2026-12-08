@@ -110,7 +110,7 @@ test("context injeta somente a regra portatil, nunca o indice", () => {
     "utf8",
   )
   const index = JSON.parse(
-    readFileSync(fileURLToPath(new URL("../../catalog/agents.index.json", import.meta.url)), "utf8"),
+    readFileSync(fileURLToPath(new URL("../../agents/agents.index.json", import.meta.url)), "utf8"),
   )
   const system = []
   injectRule(system, rule)

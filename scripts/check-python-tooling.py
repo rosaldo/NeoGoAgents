@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIVISIONS = json.loads((ROOT / "divisions.json").read_text(encoding="utf-8"))["divisions"]
+DIVISIONS = json.loads((ROOT / "agents" / "divisions.json").read_text(encoding="utf-8"))["divisions"]
 
 PY = r"python(?:2|3)?(?:\.\d+)*(?![-\w])"
 OLD_CONVENTION = "All Python you write, run or recommend goes through `uv`"

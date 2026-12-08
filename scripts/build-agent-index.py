@@ -1,9 +1,9 @@
 #!/usr/bin/env -S uvx python
-"""Build catalog/agents.index.json — the single deterministic agent index.
+"""Build agents/agents.index.json — the single deterministic agent index.
 
 Run: uvx python scripts/build-agent-index.py (stdlib only, offline).
 
-Facts come only from divisions.json (canonical division keys and order) and the
+Facts come only from agents/divisions.json (canonical division keys and order) and the
 YAML frontmatter of the source agent files. Frontmatter scalars are read with
 the semantics of scripts/lib.sh:get_field (outer quotes removed, indented
 continuation lines folded), so slugs and descriptions agree with install.sh and
@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DIVISIONS_FILE = ROOT / "divisions.json"
-OUT = ROOT / "catalog" / "agents.index.json"
+DIVISIONS_FILE = ROOT / "agents" / "divisions.json"
+OUT = ROOT / "agents" / "agents.index.json"
 ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 

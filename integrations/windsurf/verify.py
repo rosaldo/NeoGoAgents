@@ -72,8 +72,8 @@ def bad_pointers(text: str) -> list[str]:
                        or low == SELF_NAME or low == HARNESS_PATH)
         elif low.endswith((".json", ".jsonl")) and (
                 "agent" in low or "index" in low or "catalog" in low):
-            allowed = (low == "catalog/" + INDEX_TOKEN
-                       or low.endswith("/catalog/" + INDEX_TOKEN))
+            allowed = (low == "agents/" + INDEX_TOKEN
+                       or low.endswith("/agents/" + INDEX_TOKEN))
         else:
             continue
         if not allowed:

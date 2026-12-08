@@ -81,7 +81,8 @@ CASES = [
 def run_case(name: str, rel: str, text: str, expected: bool) -> str | None:
     with tempfile.TemporaryDirectory(prefix="tooling-fixture-") as tmp:
         root = Path(tmp)
-        (root / "divisions.json").write_text(
+        (root / "agents").mkdir(exist_ok=True)
+        (root / "agents" / "divisions.json").write_text(
             json.dumps({"divisions": ["div"]}), encoding="utf-8")
         (root / "agents" / "div").mkdir(parents=True, exist_ok=True)
         target = root / rel

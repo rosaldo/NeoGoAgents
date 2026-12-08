@@ -10,7 +10,7 @@ Run (from the repo root or anywhere; the clone may have any name):
 
 Stdlib only. No pip install, no background processes, no servers, no network.
 The test runs the generator/CLI in an isolated temp copy of required inputs.
-It only READS the real catalog/agents.index.json, to prove the run left it
+It only READS the real agents/agents.index.json, to prove the run left it
 byte-identical; it never writes or restores it.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import tempfile
 from pathlib import Path
 
 NG = Path(__file__).resolve().parents[1]  # repo root: tests/<this>
-REAL_INDEX = NG / "catalog" / "agents.index.json"
+REAL_INDEX = NG / "agents" / "agents.index.json"
 BUILD = NG / "scripts" / "build-agent-index.py"
 LOOKUP = NG / "scripts" / "agent-lookup.py"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -66,13 +66,13 @@ def copy_inputs(tmp: Path) -> Path:
     """Create isolated NeoGoAgents-like tree with only inputs needed by A.1/A.2."""
     tmp_ng = tmp / "NeoGoAgents"
     (tmp_ng / "scripts").mkdir(parents=True)
-    (tmp_ng / "catalog").mkdir(parents=True)
-    shutil.copy2(NG / "divisions.json", tmp_ng / "divisions.json")
+    (tmp_ng / "agents").mkdir(parents=True)
+    shutil.copy2(NG / "agents" / "divisions.json", tmp_ng / "agents" / "divisions.json")
     # tools.json not read by build-agent-index.py, but copy for fidelity/isolation.
     shutil.copy2(NG / "tools.json", tmp_ng / "tools.json")
     shutil.copy2(BUILD, tmp_ng / "scripts" / "build-agent-index.py")
     shutil.copy2(LOOKUP, tmp_ng / "scripts" / "agent-lookup.py")
-    divisions = json.loads((NG / "divisions.json").read_text(encoding="utf-8"))["divisions"]
+    divisions = json.loads((NG / "agents" / "divisions.json").read_text(encoding="utf-8"))["divisions"]
     for div in divisions:
         src = NG / "agents" / div
         dst = tmp_ng / "agents" / div
@@ -120,7 +120,7 @@ def test_determinism_and_counts(tmp_ng: Path) -> None:
     r1 = run(cmd, tmp_ng)
     if r1.returncode != 0:
         fail(f"first build failed: rc={r1.returncode}\nstdout={r1.stdout}\nstderr={r1.stderr}")
-    out = tmp_ng / "catalog" / "agents.index.json"
+    out = tmp_ng / "agents" / "agents.index.json"
     if not out.exists():
         fail("index not created")
     b1 = out.read_bytes()
@@ -131,8 +131,8 @@ def test_determinism_and_counts(tmp_ng: Path) -> None:
     if b1 != b2:
         fail("index bytes differ across two runs")
     # cmp-equivalent check via filecmp after writing copies
-    p1 = tmp_ng / "catalog" / "a1.json"
-    p2 = tmp_ng / "catalog" / "a2.json"
+    p1 = tmp_ng / "agents" / "a1.json"
+    p2 = tmp_ng / "agents" / "a2.json"
     p1.write_bytes(b1)
     p2.write_bytes(b2)
     if not filecmp.cmp(p1, p2, shallow=False):
@@ -218,7 +218,7 @@ def main() -> int:
 
         # The run works on a temp copy: the real index must be byte-identical.
         if snapshot_real_index() != snapshot:
-            fail("real catalog/agents.index.json changed during the test — "
+            fail("real agents/agents.index.json changed during the test — "
                  "a step wrote outside its temp copy; restore it with git checkout")
         results.append("PASS real_index_unchanged")
 

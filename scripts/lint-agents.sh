@@ -14,7 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$SCRIPT_DIR/lib.sh"
 
-# Validated against divisions.json by scripts/check-divisions.sh
+# Validated against agents/divisions.json by scripts/check-divisions.sh
 AGENT_DIRS=(
   academic
   design

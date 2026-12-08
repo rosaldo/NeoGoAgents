@@ -5,5 +5,5 @@ hooks/claude/intercept.mjs intercept.mjs
 hooks/claude/decide.mjs decide.mjs
 hooks/claude/harness.json harness.json
 scripts/agent-lookup.py agent-lookup.py
-catalog/agents.index.json agents.index.json
+agents/agents.index.json agents.index.json
 VERSION VERSION

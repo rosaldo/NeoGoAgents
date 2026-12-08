@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 strict=0
 [[ "${1:-}" == "--strict-core" ]] && strict=1
 
-JSON="divisions.json"
+JSON="agents/divisions.json"
 CATALOG="CATALOG.md"
 
 errors=0
@@ -28,7 +28,7 @@ desc_total=0
 fail() { echo "ERROR $*"; errors=$((errors + 1)); }
 warn() { echo "WARN $*"; warnings=$((warnings + 1)); }
 
-[[ -f "$JSON" ]] || { echo "ERROR $JSON not found at repo root"; exit 1; }
+[[ -f "$JSON" ]] || { echo "ERROR $JSON not found"; exit 1; }
 [[ -f "$CATALOG" ]] || { echo "ERROR $CATALOG not found at repo root"; exit 1; }
 
 divisions="$(awk '/"divisions"[[:space:]]*:[[:space:]]*\{/{f=1; next} f' "$JSON" \

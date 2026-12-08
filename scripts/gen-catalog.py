@@ -8,7 +8,7 @@ from pathlib import Path
 import json, re
 
 ROOT = Path(__file__).resolve().parent.parent
-DIVISIONS = json.loads((ROOT / 'divisions.json').read_text(encoding='utf-8'))['divisions']
+DIVISIONS = json.loads((ROOT / 'agents' / 'divisions.json').read_text(encoding='utf-8'))['divisions']
 OUT = ROOT / 'CATALOG.md'
 
 EXCLUDE = {'integrations', 'skills', 'scripts', 'quant-engine', 'dist', 'strategy', 'examples', '.claude'}

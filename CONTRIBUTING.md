@@ -36,10 +36,9 @@ Have an idea for a specialized agent? Great! Here's how to add one:
 2. **Choose the appropriate division** — or propose a new one. Divisions are the
    directories under `agents/` (e.g. `agents/engineering/`, `agents/security/`, `agents/gis/`,
    `agents/marketing/`, `agents/finance/`…); browse them to find where your agent fits. The authoritative list —
-   with labels, icons, and colors — is [`divisions.json`](divisions.json) at the repo
-   root, so it's always current.
+   with labels, icons, and colors — is [`agents/divisions.json`](agents/divisions.json), so it's always current.
 
-   > **Divisions are defined by `divisions.json`** (repo root) — the single source of
+   > **Divisions are defined by `agents/divisions.json`** — the single source of
    > truth for the division set, validated in CI by `scripts/check-divisions.sh`.
    > **Proposing a new division** means: create `agents/<division>/`, add an entry to
    > `divisions.json` (label/icon/color), and add it to `AGENT_DIRS` in

@@ -431,7 +431,7 @@ tool_plan_operations() {
 # dropped healthcare (#655/#668) and can't be seen by check-divisions.sh. Same
 # no-jq awk/grep/sed parse as scripts/check-divisions.sh (macOS + Linux).
 divisions_from_json() {
-  local json="$REPO_ROOT/divisions.json"
+  local json="$AGENTS_ROOT/divisions.json"
   [[ -f "$json" ]] || { err "divisions.json not found at $json"; exit 1; }
   awk '/"divisions"[[:space:]]*:[[:space:]]*\{/{f=1; next} f' "$json" \
     | grep -oE '"[a-z0-9-]+"[[:space:]]*:[[:space:]]*\{' \
@@ -685,7 +685,7 @@ integration_ready() {
 # (this script + lib.sh + the Hermes builder).
 convert_inputs_newer_than() {
   local stamp="$1" dir f
-  for f in "$REPO_ROOT/tools.json" "$REPO_ROOT/divisions.json" \
+  for f in "$REPO_ROOT/tools.json" "$AGENTS_ROOT/divisions.json" \
            "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR/lib.sh" \
            "$SCRIPT_DIR/build-hermes-plugin.py"; do
     [[ -f "$f" ]] || continue
@@ -2878,7 +2878,7 @@ EXIT_IO = 4
 
 RULE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
 CLI = ROOT / "scripts" / "agent-lookup.py"
-INDEX = ROOT / "catalog" / "agents.index.json"
+INDEX = ROOT / "agents" / "agents.index.json"
 TOOLS = ROOT / "tools.json"
 ADAPTERS_TABLE = ROOT / "templates" / "maestro-adapters.json"
 ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")

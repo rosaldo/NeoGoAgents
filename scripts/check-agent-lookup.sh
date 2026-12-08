@@ -8,7 +8,7 @@
 # Contrato (FR-8, spec §5.4-§5.5):
 #   - local, determinístico, sem rede, sem escrita em arquivo auditado;
 #   - o índice é REGENERADO em área temporária (cópia das entradas) e comparado
-#     byte a byte com catalog/agents.index.json; divergência imprime diff e FAIL;
+#     byte a byte com agents/agents.index.json; divergência imprime diff e FAIL;
 #   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
 #     com templates/maestro-agent-lookup.rule.md;
 #   - com o sync fundido em `install_tool()` (T4, único caminho de instalação),
@@ -111,8 +111,8 @@ RULE_BEGIN = "<!-- BEGIN neogo-agent-lookup-rule -->"
 RULE_END = "<!-- END neogo-agent-lookup-rule -->"
 PAIRS = ((NAMES_BEGIN, NAMES_END), (RULE_BEGIN, RULE_END))
 
-INDEX = ROOT / "catalog" / "agents.index.json"
-DIVISIONS = ROOT / "divisions.json"
+INDEX = ROOT / "agents" / "agents.index.json"
+DIVISIONS = ROOT / "agents" / "divisions.json"
 TEMPLATE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
 CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
 REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
@@ -742,7 +742,8 @@ if DIVISIONS.is_file() and GENERATOR.is_file() and payload is not None:
             raise ValueError("campo 'divisions' ausente ou invalido")
         mirror = WORK / "mirror"
         mirror.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(DIVISIONS, mirror / "divisions.json")
+        (mirror / "agents").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(DIVISIONS, mirror / "agents" / "divisions.json")
         copied = 0
         for division in divisions:
             source = ROOT / "agents" / str(division)
@@ -762,8 +763,8 @@ if DIVISIONS.is_file() and GENERATOR.is_file() and payload is not None:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.ROOT = mirror
-        module.DIVISIONS_FILE = mirror / "divisions.json"
-        module.OUT = mirror / "catalog" / "agents.index.json"
+        module.DIVISIONS_FILE = mirror / "agents" / "divisions.json"
+        module.OUT = mirror / "agents" / "agents.index.json"
         with contextlib.redirect_stdout(io.StringIO()):
             code = module.main()
         if code != 0:
@@ -773,8 +774,8 @@ if DIVISIONS.is_file() and GENERATOR.is_file() and payload is not None:
             if regenerated == index_bytes:
                 ok(f"indice: {len(divisions)} divisoes, {copied} arquivos .md copiados, bytes identicos")
             else:
-                fail("indice regenerado != catalog/agents.index.json (diff anexo)")
-                show_diff("catalog/agents.index.json", index_bytes, regenerated)
+                fail("indice regenerado != agents/agents.index.json (diff anexo)")
+                show_diff("agents/agents.index.json", index_bytes, regenerated)
     except Exception as exc:  # falha fechada: qualquer erro de regeneracao e drift
         fail(f"regeneracao do indice falhou: {type(exc).__name__}: {exc}")
 else:
@@ -785,20 +786,20 @@ slugs: list[str] = []
 agents: list[dict] = []
 if payload is not None:
     if payload.get("schema_version") != 1:
-        fail("catalog/agents.index.json: schema_version != 1")
+        fail("agents/agents.index.json: schema_version != 1")
     raw_agents = payload.get("agents")
     if not isinstance(raw_agents, list) or not all(isinstance(a, dict) for a in raw_agents):
-        fail("catalog/agents.index.json: campo 'agents' invalido")
+        fail("agents/agents.index.json: campo 'agents' invalido")
     else:
         agents = raw_agents
         slugs = [a.get("slug") for a in agents]
         if any(not isinstance(s, str) or not s for s in slugs):
-            fail("catalog/agents.index.json: slug vazio/invalido")
+            fail("agents/agents.index.json: slug vazio/invalido")
         else:
             if len(set(slugs)) != len(slugs):
-                fail("catalog/agents.index.json: slugs duplicados")
+                fail("agents/agents.index.json: slugs duplicados")
             if slugs != sorted(slugs):
-                fail("catalog/agents.index.json: slugs fora de ordem crescente")
+                fail("agents/agents.index.json: slugs fora de ordem crescente")
 
 
 # --- 2) regra sincronizada nas convencoes vs template -----------------------
@@ -1098,7 +1099,7 @@ def expected_companion(source_rel: str, sources: dict[str, str], dest_dir: Path)
         return quote + relative + quote
 
     rewritten = RELATIVE_SPECIFIER.sub(replace, text)
-    if source_rel == "catalog/agents.index.json":
+    if source_rel == "agents/agents.index.json":
         # Mesma transformacao do instalador: o indice instalado nao leva source_path.
         data = json.loads(rewritten)
         for agent in data["agents"]:
@@ -1202,8 +1203,8 @@ for entry in ADAPTERS:
                 allowed = (low.endswith("agent-lookup.py") or low.endswith("install.sh")
                            or low.endswith("scripts/artifacts.sh"))
             elif low.endswith(".index.json"):
-                allowed = (low == "catalog/agents.index.json"
-                           or low.endswith("/catalog/agents.index.json"))
+                allowed = (low == "agents/agents.index.json"
+                           or low.endswith("/agents/agents.index.json"))
             else:
                 continue
             if not allowed:
