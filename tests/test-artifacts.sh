@@ -89,9 +89,9 @@ done
 line="$("$A" begin --kind scratch --owner test-artifacts --purpose 'lifecycle case' --ttl 3600)"
 id="${line%%$'\t'*}"; path="${line#*$'\t'}"
 assert 'begin registers a directory inside the root' "$([[ -d "$path" && "$path" == "$ROOT_PATH/"* && "$path" == *"/scratch/"* ]] && echo 1 || echo 0)"
-assert 'begin appears as active in status' "$("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "active" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+assert 'begin appears as active in status' "$(grep -q 1 < <("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "active" { print 1 }') && echo 1 || echo 0)"
 "$A" end "$id" > /dev/null
-assert 'end marks the entry ended' "$("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "ended" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+assert 'end marks the entry ended' "$(grep -q 1 < <("$A" status | awk -F '\t' -v i="$id" '$1 == i && $9 == "ended" { print 1 }') && echo 1 || echo 0)"
 out="$("$A" reap --older-than 0 --id "$id" 2>&1)"
 assert 'reap removes an ended entry' "$([[ ! -e "$path" && "$out" == 'reaped 1' ]] && echo 1 || echo 0)"
 
@@ -122,7 +122,7 @@ ev_path="${pout#*$'\t'}"
 assert 'promote moves the entry to <tool>/<plan>/evidence/' "$([[ "$ev_path" == "${pr_path%/scratch/*}/evidence/$pr_id" && ! -e "$pr_path" ]] && echo 1 || echo 0)"
 assert 'logs-only keeps logs' "$([[ -f "$ev_path/run.log" && -f "$ev_path/logs/detail.log" ]] && echo 1 || echo 0)"
 assert 'logs-only drops other files' "$([[ ! -e "$ev_path/data.txt" ]] && echo 1 || echo 0)"
-assert 'promoted entry is protected evidence' "$("$A" status | awk -F '\t' -v i="$pr_id" '$1 == i && $2 == "evidence" && $8 == 1 && $9 == "promoted" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+assert 'promoted entry is protected evidence' "$(grep -q 1 < <("$A" status | awk -F '\t' -v i="$pr_id" '$1 == i && $2 == "evidence" && $8 == 1 && $9 == "promoted" { print 1 }') && echo 1 || echo 0)"
 out="$("$A" promote "$pr_id" --to evidence 2>&1)"; rc=$?
 assert 'promote refuses an entry that is already evidence' "$([[ $rc -ne 0 && "$out" == *'already evidence'* && -f "$ev_path/run.log" ]] && echo 1 || echo 0)"
 "$A" protect "$pr_id" --ttl 0 > /dev/null
@@ -211,8 +211,8 @@ else
   fail 'rm of agent A scratch does not reach agent B'
 fi
 a_id="${a_line%%$'\t'*}"
-assert 'agent row records session, agent and harness_pid columns' "$("$A" status | awk -F '\t' -v i="$a_id" '$1 == i && $11 == "s1" && $12 == "agA" { print 1 }' | grep -q 1 && echo 1 || echo 0)"
-assert 'session row records harness_pid' "$("$A" status | awk -F '\t' -v p="$$" '$11 == "s1" && $12 == "" && $13 == p { print 1 }' | grep -q 1 && echo 1 || echo 0)"
+assert 'agent row records session, agent and harness_pid columns' "$(grep -q 1 < <("$A" status | awk -F '\t' -v i="$a_id" '$1 == i && $11 == "s1" && $12 == "agA" { print 1 }') && echo 1 || echo 0)"
+assert 'session row records harness_pid' "$(grep -q 1 < <("$A" status | awk -F '\t' -v p="$$" '$11 == "s1" && $12 == "" && $13 == p { print 1 }') && echo 1 || echo 0)"
 again="$("$A" agent-begin --session s1 --agent agA 2>&1)"
 assert 'agent-begin is idempotent for a live agent' "$([[ $a_rc -eq 0 && "$again" == "$a_line" ]] && echo 1 || echo 0)"
 "$A" agent-end --session s1 --agent agA > /dev/null 2>&1
@@ -571,7 +571,7 @@ if command -v git > /dev/null 2>&1; then
   NEOGO_ARTIFACT_ROOT="$WR" "$A" end "$d_id" > /dev/null 2>&1
   out="$(NEOGO_ARTIFACT_ROOT="$WR" "$A" reap 2>&1)"; rc=$?
   assert 'reap removes a clean worktree (gone from disk and from git worktree list)' "$([[ $rc -eq 0 && -n "$c_path" && ! -e "$c_path" ]] \
-    && ! git -C "$WT/repo" worktree list --porcelain | grep -qF "$c_id" && echo 1 || echo 0)"
+    && ! grep -qF "$c_id" < <(git -C "$WT/repo" worktree list --porcelain) && echo 1 || echo 0)"
   assert 'reap keeps a dirty worktree, reports it and keeps its registry row' "$([[ -f "$d_path/untracked.txt" && "$out" == *"kept worktree $d_id"*'commit or discard'* ]] \
     && NEOGO_ARTIFACT_ROOT="$WR" "$A" status | awk -F '\t' -v i="$d_id" '$1 == i { f = 1 } END { exit !f }' && echo 1 || echo 0)"
   if command -v node > /dev/null 2>&1; then

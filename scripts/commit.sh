@@ -151,7 +151,7 @@ gate() {
   # job starts, and it starts first: it is the longest job.
   local engine=skills/quant-engine
   gate_setup
-  if [[ "$GATE_ONLY" == 1 ]] || git -C "$REPO_DIR" diff --cached --name-only | grep -q "^$engine/"; then
+  if [[ "$GATE_ONLY" == 1 ]] || grep -q "^$engine/" < <(git -C "$REPO_DIR" diff --cached --name-only); then
     # A moved or deleted engine must fail --gate, never drop the Go tests in silence.
     [[ -f "$REPO_DIR/$engine/go.mod" ]] \
       || fail "the Go engine is not at $engine/ (no go.mod) — restore it, or update engine= in scripts/commit.sh"

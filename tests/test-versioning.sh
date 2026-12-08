@@ -105,9 +105,9 @@ subject="$(git -C "$T" log -1 --format=%s)"
 check "feat bumps minor and puts the version in the subject" '[[ "$subject" == "feat(v1.2.0): add a widget" ]]'
 check "VERSION is 1.2.0 in the commit" '[[ "$(git -C "$T" show HEAD:VERSION 2>/dev/null)" == 1.2.0 ]]'
 check "annotated tag v1.2.0 on HEAD" '[[ "$(tag_at v1.2.0)" == "$(git -C "$T" rev-parse HEAD)" && "$(git -C "$T" cat-file -t v1.2.0)" == tag ]]'
-check "CHANGELOG in the same commit lists v1.2.0" 'git -C "$T" show HEAD:CHANGELOG.md 2>/dev/null | grep -q "^- \*\*v1.2.0\*\*.*add a widget"'
+check "CHANGELOG in the same commit lists v1.2.0" 'grep -q "^- \*\*v1.2.0\*\*.*add a widget" < <(git -C "$T" show HEAD:CHANGELOG.md 2>/dev/null)'
 check "one commit, not two" '[[ "$(git -C "$T" rev-parse HEAD~1)" == "$before" ]]'
-check "no AI trailer in the message" '! git -C "$T" log -1 --format=%B | grep -qiE "co-authored-by|generated with"'
+check "no AI trailer in the message" '! grep -qiE "co-authored-by|generated with" < <(git -C "$T" log -1 --format=%B)'
 
 bump() { echo "$1" > "$T/g-$1"; git -C "$T" add "g-$1"; "$T/scripts/commit.sh" "$1" "$1 change" > "$WORK/out" 2>&1; git -C "$T" log -1 --format=%s; }
 check "fix bumps patch" '[[ "$(bump fix)" == "fix(v1.2.1): fix change" ]]'

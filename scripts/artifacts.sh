@@ -388,7 +388,7 @@ _cmd_begin() {
     fi
   fi
   id="a$(date +%s)$$${RANDOM}"
-  while _row "$id" | grep -q .; do id="a$(date +%s)$$${RANDOM}"; done
+  while grep -q . < <(_row "$id"); do id="a$(date +%s)$$${RANDOM}"; done
   path="$_ART_BASE/$kind/$id"
   mkdir -p "$path" || _die "cannot create $path"
   created="$(date +%s)"; expiry=$(( created + ttl ))

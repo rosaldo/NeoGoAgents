@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.10** (2026-12-08) · `test` — the grep -q SIGPIPE guard scans every tracked shell script that sets pipefail for any producer piped into grep -q, not only echo and printf in scripts/ and tests/, and the remaining hits move to process substitution
 - **v3.0.9** (2026-12-08) · `fix` — check scripts no longer pipe a multi-line echo or printf into grep -q (a later write could hit the closed pipe and, under pipefail, read as no match: check-divisions.sh reported a division missing "label" under load); they use here-strings, and a gate test forbids the pattern
 - **v3.0.8** (2026-12-07) · `docs` — remove CONTRIBUTING_zh-CN.md (the Chinese contributing guide); nothing in the repository links to it
 - **v3.0.7** (2026-12-07) · `fix` — installed content no longer cites repository paths — five agent and skill texts are reworded without a path, the Hermes router data drops source_path and its prompt the Source: line, and the install leak test now also rejects the old and new layout paths

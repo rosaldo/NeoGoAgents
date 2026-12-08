@@ -107,7 +107,7 @@ check "binary carries the release version" '[[ "$(cat "$T/dist/demo/demo-linux-a
 check "binaries stay out of git" '[[ -z "$(git -C "$T" ls-files dist)" ]]'
 check "branch pushed at HEAD" '[[ "$(git -C "$O" rev-parse refs/heads/work 2>/dev/null)" == "$(git -C "$T" rev-parse HEAD)" ]]'
 check "tags pushed" 'origin_has refs/tags/v1.0.1 && origin_has refs/tags/v1.0.0'
-check "Release v1.0.1 created with the binary and SHA256SUMS" 'grep -E "^release create v1.0.1 .*demo-linux-amd64.*SHA256SUMS" "$GHLOG" | grep -q -- "--repo owner/demo"'
+check "Release v1.0.1 created with the binary and SHA256SUMS" 'grep -q -- "--repo owner/demo" < <(grep -E "^release create v1.0.1 .*demo-linux-amd64.*SHA256SUMS" "$GHLOG")'
 
 echo "push.sh re-run of the same version"
 head_before="$(git -C "$T" rev-parse HEAD)"
