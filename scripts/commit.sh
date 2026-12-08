@@ -201,6 +201,12 @@ gate() {
   run_check tests/test-versioning.sh
   run_check tests/test-push.sh
   run_check tests/skills/motion-studio/test_check_deps.py
+  run_check tests/skills/neogo-update/test_ledger.py
+  run_check tests/skills/neogo-update/test_detect.py
+  run_check tests/skills/neogo-update/test_gate.py
+  run_check tests/skills/neogo-update/test_check_proposal.py
+  run_check tests/skills/neogo-update/test_skill_md.py
+  run_check tests/skills/neogo-update/test_round.py
 
   gate_wait
   echo "gate ok"
