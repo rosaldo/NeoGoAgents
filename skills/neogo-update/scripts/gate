@@ -97,7 +97,8 @@ export HOME="$SCRATCH/home" XDG_CONFIG_HOME="$SCRATCH/home/.config" XDG_CACHE_HO
   XDG_DATA_HOME="$SCRATCH/home/.local/share" XDG_STATE_HOME="$SCRATCH/home/.local/state" \
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1 \
   UV_CACHE_DIR="$SCRATCH/uv-cache" UV_TOOL_DIR="$SCRATCH/uv-tools" UV_PYTHON_INSTALL_DIR="$SCRATCH/uv-python" \
-  GOPATH="$SCRATCH/go" GOMODCACHE="$SCRATCH/go/mod" GOCACHE="$SCRATCH/go/cache" GOTOOLCHAIN=local
+  GOPATH="$SCRATCH/go" GOMODCACHE="$SCRATCH/go/mod" GOCACHE="$SCRATCH/go/cache" GOTOOLCHAIN=local \
+  CGO_ENABLED=0  # go list must not process the upstream's cgo
 mkdir -p "$HOME"
 
 snapshot() {  # <upstream> <sha> <dir>

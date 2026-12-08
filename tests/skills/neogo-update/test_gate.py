@@ -38,7 +38,7 @@ fi
 echo '{"risk_assessment":{"score":0,"severity":"LOW","recommendation":"SAFE","max_issue_severity":"NONE"},"issues":[]}' > "$out"
 """
 FAKE_GO = r"""#!/usr/bin/env bash
-printf 'go %s\n' "$*" >> "$LOG"
+printf 'go %s CGO_ENABLED=%s\n' "$*" "${CGO_ENABLED-unset}" >> "$LOG"
 echo '{"config":{"scanner_name":"govulncheck"}}'
 echo '{"finding":{"osv":"GO-2099-0001","trace":[{"module":"m","function":"F"}]}}'
 """
@@ -189,6 +189,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(0, self.run_gate().returncode)
         self.assertEqual(["GO-2099-0001"], self.report("gomod")["govulncheck"]["osv"])
         self.assertRegex(self.log.read_text(), r"go run golang\.org/x/vuln/cmd/govulncheck@v\d+\.\d+\.\d+ ")
+        self.assertIn("CGO_ENABLED=0", self.log.read_text())  # no cgo of upstream code is processed
 
     def test_a_fork_is_never_scanned(self):
         self.upstream("x", {"a.txt": "x\n"}, owner="rosaldo")
