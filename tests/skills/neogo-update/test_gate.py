@@ -160,7 +160,7 @@ class GateTest(unittest.TestCase):
         self.run_gate()
         calls = [c for c in self.log.read_text().splitlines() if c.startswith("uvx")]
         self.assertEqual(1, len(calls))
-        self.assertRegex(calls[0], r"--from git\+https://\S+@[0-9a-f]{40} skillspector scan \S+ --no-llm ")
+        self.assertRegex(calls[0], r"--from git\+https://github\.com/NVIDIA/SkillSpector\.git@[0-9a-f]{40} skillspector scan \S+ --no-llm ")
 
     def test_an_unpinned_skillspector_is_refused(self):
         self.upstream("fine", {"SKILL.md": "x\n"})

@@ -20,8 +20,9 @@
 #             · 6 a candidate points at a fork instead of its upstream (nothing done)
 set -euo pipefail
 
-# Pinned to a full commit: a tag or branch can move under the gate.
-SKILLSPECTOR_SPEC="git+https://github.com/rosaldo/SkillSpector.git@02894ec5b8a0a70637df5a6b45763de92940cedd"
+# Pinned to a full commit of the official upstream (on its main; read 2026-12-07): a tag
+# or branch can move under the gate, and a fork can be rewritten by its owner.
+SKILLSPECTOR_SPEC="git+https://github.com/NVIDIA/SkillSpector.git@02894ec5b8a0a70637df5a6b45763de92940cedd"
 GOVULNCHECK="golang.org/x/vuln/cmd/govulncheck@v1.10.0"
 # NEOGO_UPDATE_GIT_BASE (tests only) replaces https://github.com as the clone base.
 PERMISSIVE=" MIT Apache-2.0 BSD-2-Clause BSD-3-Clause 0BSD ISC Unlicense Zlib CC0-1.0 "
