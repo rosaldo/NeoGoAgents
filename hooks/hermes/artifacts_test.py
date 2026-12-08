@@ -285,18 +285,18 @@ class StubCore(Case):
         self.no_stack()
 
     def test_slow_agent_end_and_session_end_run_detached_uncapped(self):
-        h = stub('sleep 4; printf "%s\\n" "$@" >> "$H/done"')
+        # One file per call, renamed into place: the detached calls run at once, and printf
+        # writes line by line, so a shared append file would interleave their argv.
+        h = stub('sleep 4; printf "%s\\n" "$@" > "$H/part.$$"; mv "$H/part.$$" "$H/done.$$"')
         os.environ["HOME"] = str(h)
         art._children["c9"] = "s9"
         _, ms1 = self.call("subagent_stop", parent_session_id="s9", child_session_id="c9")
         _, ms2 = self.call("on_session_finalize", session_id="s9", platform="cli")
         self.assertLess(max(ms1, ms2), 0.2)
-        done = h / "done"
-        self.assertTrue(wait_for(lambda: done.exists() and done.read_text().count("\n") >= 10, 12))
-        text = done.read_text()
-        self.assertIn("agent-end\n--session\ns9\n--agent\nc9\n", text)
-        self.assertIn("session-end\n--session\ns9\n", text)
-        self.assertIn("reap\n--json\n", text)
+        self.assertTrue(wait_for(lambda: len(list(h.glob("done.*"))) >= 3, 12))
+        calls = sorted(f.read_text() for f in h.glob("done.*"))
+        self.assertEqual(calls, ["agent-end\n--session\ns9\n--agent\nc9\n", "reap\n--json\n",
+                                 "session-end\n--session\ns9\n"])
 
 
 if __name__ == "__main__":
