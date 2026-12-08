@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.1.0** (2026-12-08) · `feat` — docs/provenance/forks.json is the provenance ledger of the forks-index: the 184 rows of the 2026-11 consolidation matrix migrated once (English keys, ports, licence, baseline upstream SHA, delivered_in, targets in the agents/<division>/ layout), with a test that the classification counts match the matrix
 - **v3.0.18** (2026-12-08) · `docs` — the README states which tools enforce the agent lookup with a pre-tool hook and which only by the installed rule, and that out-of-scope tools still get their artifacts registration
 - **v3.0.17** (2026-12-08) · `chore` — the installer's help, wizard and progress headers say NeoGoAgents instead of The Agency
 - **v3.0.16** (2026-12-08) · `docs` — the adapter and hook docs are in English and drop the old project naming; the adapter verifiers check the English wording

@@ -1,0 +1,3605 @@
+{
+  "schema": 1,
+  "baseline_date": "2026-12-05",
+  "ports": {
+    "CTX": {
+      "name": "context-engine",
+      "type": "core"
+    },
+    "RAG": {
+      "name": "rag-memory",
+      "type": "core"
+    },
+    "GW": {
+      "name": "llm-gateway",
+      "type": "core"
+    },
+    "CODE": {
+      "name": "code-graph",
+      "type": "core"
+    },
+    "FORGE": {
+      "name": "tool-forge",
+      "type": "core"
+    },
+    "ORCH": {
+      "name": "orchestration-os",
+      "type": "core"
+    },
+    "MOTION": {
+      "name": "motion-studio",
+      "type": "core"
+    },
+    "MEDIA": {
+      "name": "media-forge",
+      "type": "core"
+    },
+    "DOC": {
+      "name": "doc-pipeline",
+      "type": "core"
+    },
+    "WEB": {
+      "name": "web-recon",
+      "type": "core"
+    },
+    "FAB": {
+      "name": "fabrication-studio",
+      "type": "new"
+    },
+    "SEC": {
+      "name": "security-guard",
+      "type": "core"
+    },
+    "GAME": {
+      "name": "game-forge",
+      "type": "domain"
+    },
+    "PLAT": {
+      "name": "platform-ops",
+      "type": "domain"
+    },
+    "COMMS": {
+      "name": "comms-hub",
+      "type": "domain"
+    },
+    "WEB3": {
+      "name": "web3-contracts",
+      "type": "domain"
+    },
+    "QUANT": {
+      "name": "quant-engine",
+      "type": "domain"
+    },
+    "BIZ": {
+      "name": "business-ops",
+      "type": "domain"
+    }
+  },
+  "items": {
+    "ACE-Step-1.5": {
+      "upstream": "ace-step/ACE-Step-1.5",
+      "fork": "rosaldo/ACE-Step-1.5",
+      "upstream_sha": "ca1e85fe9430179831e6bc6be790c332190a3866",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "LocalAI backend · skills/music-forge (new)",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Text/lyrics → track of 10 s to 10 min, 50+ languages, BPM/key control, stems and LoRA; Python backend through LocalAI, audio never enters the prompt.",
+      "rationale": "Local full-song generator under MIT; closes the only domain still PARTIAL in port MEDIA.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "agency-agents": {
+      "upstream": "msitarzewski/agency-agents",
+      "fork": "rosaldo/agency-agents",
+      "upstream_sha": "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "The target repository itself",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P0",
+      "effort": "low",
+      "technique": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
+      "rationale": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "agent-browser": {
+      "upstream": "vercel-labs/agent-browser",
+      "fork": "rosaldo/agent-browser",
+      "upstream_sha": "0d418bb0eb2a9b581670bd6ac69f1d0d5e237554",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/testing/testing-test-automation-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Rust CLI over CDP with low-token snapshots (@e1) and stubs that load the core on demand; accepts Obscura as --engine.",
+      "rationale": "Real-browser CLI: extends test automation and UI verification.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "agent-os": {
+      "upstream": "buildermethods/agent-os",
+      "fork": "rosaldo/agent-os",
+      "upstream_sha": "e892e61d322759165e7d9173e92c1010406c9f4d",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/project-management/project-manager-senior.md",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Spec workflows: strengthens architecture and project management.",
+      "rationale": "Spec workflows: strengthens architecture and project management.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "agno": {
+      "upstream": "agno-agi/agno",
+      "fork": "rosaldo/agno",
+      "upstream_sha": "ab3f8d69c91f442b3901b36494d23dcd36cddd5f",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Architectural reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Agent platform runtime; useful as a reference, not as a procedure.",
+      "rationale": "Agent platform runtime; useful as a reference, not as a procedure.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "ai-short-drama": {
+      "upstream": "EvoLinkAI/ai-short-drama",
+      "fork": "rosaldo/ai-short-drama",
+      "upstream_sha": "3991bbb170fe15ee4f8ea403807f7da1c877a3da",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/ai-short-drama (new)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Drama video pipeline; editorial skill with media orchestration.",
+      "rationale": "Drama video pipeline; editorial skill with media orchestration.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "ai-weekend-builds": {
+      "upstream": "kju4q/ai-weekend-builds",
+      "fork": "rosaldo/ai-weekend-builds",
+      "upstream_sha": "cc845163aa627e19a724e5dcaa01bf6e1b7521fc",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Examples catalog",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Collection of study projects; serves as a catalog, not as a capability.",
+      "rationale": "Collection of study projects; serves as a catalog, not as a capability.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "AIOS": {
+      "upstream": "agiresearch/AIOS",
+      "fork": "rosaldo/AIOS",
+      "upstream_sha": "292d98f78c835499df18cdb6de6325bba1895862",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Architectural reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "OS for agents; kernel/context/memory reference, not installable as a skill.",
+      "rationale": "OS for agents; kernel/context/memory reference, not installable as a skill.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "aiox-core": {
+      "upstream": "SynkraAI/aiox-core",
+      "fork": "rosaldo/aiox-core",
+      "upstream_sha": "4ef6530ff03b83aea953e4a426f95e012b8b70c5",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "FORGE",
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "CLI-first orchestration framework; complements the Maestro and the orchestrator.",
+      "rationale": "CLI-first orchestration framework; complements the Maestro and the orchestrator.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "artcraft": {
+      "upstream": "storytold/artcraft",
+      "fork": "rosaldo/artcraft",
+      "upstream_sha": "02f782f20aec5e375f199f0fc1030b95786d75a1",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/artcraft (new)",
+      "ports": [
+        "MEDIA",
+        "FAB"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Image/video IDE; deterministic visual composition skill.",
+      "rationale": "Image/video IDE; deterministic visual composition skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "artemis": {
+      "upstream": "google/artemis",
+      "fork": "rosaldo/artemis",
+      "upstream_sha": "351ca8422f7b5b54e80a9c1ce03a222e02415b6b",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/testing/testing-test-automation-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Android automation over MCP: extends testing on real devices and Logcat.",
+      "rationale": "Android automation over MCP: extends testing on real devices and Logcat.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "arweave-js": {
+      "upstream": "ArweaveTeam/arweave-js",
+      "fork": "rosaldo/arweave-js",
+      "upstream_sha": "0ebb2004d83c8253a86aea001899fc0ddc1812ab",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Web3 reference",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Permanent storage SDK; a library, not an agent capability.",
+      "rationale": "Permanent storage SDK; a library, not an agent capability.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "assistant-ui": {
+      "upstream": "assistant-ui/assistant-ui",
+      "fork": "rosaldo/assistant-ui",
+      "upstream_sha": "14a370f473e6765ca4beba99894ae9915ca6ed1f",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Chat UI library; speeds up agents that build AI interfaces.",
+      "rationale": "Chat UI library; speeds up agents that build AI interfaces.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "astryx": {
+      "upstream": "meta/astryx",
+      "fork": "rosaldo/astryx",
+      "upstream_sha": "3ad59a9599b786e31291af77add6f75332e9558f",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/design/design-ui-designer.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "React 19 design system with its guide recorded in AGENTS.md.",
+      "rationale": "React 19 design system with its guide recorded in AGENTS.md.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "awesome-gamedev-agent-skills": {
+      "upstream": "gamedev-skills/awesome-gamedev-agent-skills",
+      "fork": "rosaldo/awesome-gamedev-agent-skills",
+      "upstream_sha": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "game-development (selective import)",
+      "ports": [
+        "GAME"
+      ],
+      "priority": "P1",
+      "effort": "high",
+      "technique": "79 skills across 12 engines; the repo has a Game Development division.",
+      "rationale": "79 skills across 12 engines; the repo has a Game Development division.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.4.0 af8ebce",
+      "evaluated": "baseline"
+    },
+    "bang-motion": {
+      "upstream": "bangtutorial/bang-motion",
+      "fork": "rosaldo/bang-motion",
+      "upstream_sha": "c1aa65e921c970d858705fcb4a53a8294d1a4131",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Continuous-world/travelling-camera rules the agent checks in its own code before rendering.",
+      "rationale": "HTML motion skill; overlaps motion-studio — merge, do not duplicate.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "benjitaylor-skills": {
+      "upstream": "benjitaylor/skills",
+      "fork": "rosaldo/benjitaylor-skills",
+      "upstream_sha": "299140fafd08df55a9c234e610c3f64af3f45531",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio / design",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Stageshow builds a fictional React UI and films it; visual design complement.",
+      "rationale": "Stageshow builds a fictional React UI and films it; visual design complement.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "BIMCraft": {
+      "upstream": "IPedrax/BIMCraft",
+      "fork": "rosaldo/BIMCraft",
+      "upstream_sha": "f902289cc037272254b51b834d9f81f97192520b",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/gis/gis-bim-specialist.md",
+      "ports": [
+        "FAB"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Command-driven BIM in Rust; extends the existing BIM specialist.",
+      "rationale": "Command-driven BIM in Rust; extends the existing BIM specialist.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "bitchat-android": {
+      "upstream": "permissionlesstech/bitchat-android",
+      "fork": "rosaldo/bitchat-android",
+      "upstream_sha": "4126d2b51136573241c99d2d520d9b3cdafccd97",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "P2P messaging app; not an AI tool.",
+      "rationale": "P2P messaging app; not an AI tool.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "bitchat-ios": {
+      "upstream": "permissionlesstech/bitchat",
+      "fork": "rosaldo/bitchat-ios",
+      "upstream_sha": "6ef4a260573d58ceb34b1b05806d1d78231b241c",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "iOS version of bitchat; not an AI tool.",
+      "rationale": "iOS version of bitchat; not an AI tool.",
+      "licence": "Unlicense",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "BitNet": {
+      "upstream": "microsoft/BitNet",
+      "fork": "rosaldo/BitNet",
+      "upstream_sha": "0b341e582afbf9e1011f24744b554c96a3477eb5",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-ai-engineer.md",
+      "ports": [
+        "GW",
+        "MEDIA"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Official 1-bit CPU kernels, +1.15–2.1× — the extreme zero-cost option.",
+      "rationale": "1-bit inference on CPU; local inference capability for the AI agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "bla": {
+      "upstream": "qybaihe/bla",
+      "fork": "rosaldo/bla",
+      "upstream_sha": "28ca6fc03ff7e3cb3a135c0efcbb673cad0e1654",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/security/security-architect.md",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Hardens artifacts against reverse engineering by AI agents.",
+      "rationale": "Hardens artifacts against reverse engineering by AI agents.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "blender-skills": {
+      "upstream": "arjun988/blender-skills",
+      "fork": "rosaldo/blender-skills",
+      "upstream_sha": "904f095d8f36a6e72adaebb08d07f884a074743d",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "agents/game-development/blender (merge)",
+      "ports": [
+        "FAB",
+        "GAME",
+        "MOTION"
+      ],
+      "priority": "P1",
+      "effort": "high",
+      "technique": "94 Blender skills; the repo has Blender agents — import as skills plus a router.",
+      "rationale": "94 Blender skills; the repo has Blender agents — import as skills plus a router.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.4.0 af8ebce",
+      "evaluated": "baseline"
+    },
+    "Bonsai": {
+      "upstream": "PrismML-Eng/Bonsai-demo",
+      "fork": "rosaldo/Bonsai",
+      "upstream_sha": "1b0c5a2fb8c268945357e7968063ad02817f3451",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-ai-engineer.md",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "98.2% of FP16 at ~1/9 of the size, 262K context, `tool_calls` + MCP — local backend/model.",
+      "rationale": "Local models with tool calling and MCP; strengthens BYOK local inference.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "camofox-browser": {
+      "upstream": "jo-inc/camofox-browser",
+      "fork": "rosaldo/camofox-browser",
+      "upstream_sha": "31376c27db94204ffdc635ae71a7f61328e91a5e",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/testing/testing-test-automation-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Snapshots ~90% smaller than HTML and anti-detection in C++ — last-resort resource.",
+      "rationale": "Anti-detection browser for when scraping is blocked by bot detection.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "career-ops": {
+      "upstream": "career-ops-hq/career-ops",
+      "fork": "rosaldo/career-ops",
+      "upstream_sha": "dab4bd1316106e77b7d53ead51f09d8fa3cb28de",
+      "decision": "ADOTAR",
+      "destination": "AGENTE",
+      "target": "specialized/career-ops (new)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Job-search agent with scoring and cover letter — a real gap in the roster.",
+      "rationale": "Job-search agent with scoring and cover letter — a real gap in the roster.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.6.0 b5af975",
+      "evaluated": "baseline"
+    },
+    "casdoor": {
+      "upstream": "casdoor/casdoor",
+      "fork": "rosaldo/casdoor",
+      "upstream_sha": "4eef6f81d3291b278cb00fd93eb0902bc2ad9f5a",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Identity MCP",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Self-hosted IAM with MCP; authentication integration for agents.",
+      "rationale": "Self-hosted IAM with MCP; authentication integration for agents.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "ccxt": {
+      "upstream": "ccxt/ccxt",
+      "fork": "rosaldo/ccxt",
+      "upstream_sha": "c8ac0b4547f98559a626166f50b9fe24c0e18ad9",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "skills/quant-engine + agents/finance/finance-quant-trader.md",
+      "ports": [
+        "QUANT"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Unified exchange API; the quant-engine already uses CCXT as its venue layer.",
+      "rationale": "Unified exchange API; the quant-engine already uses CCXT as its venue layer.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v1.66.12 3d0c0ec (dependency predates the plan)",
+      "evaluated": "baseline"
+    },
+    "CL4R1T4S": {
+      "upstream": "elder-plinius/CL4R1T4S",
+      "fork": "rosaldo/CL4R1T4S",
+      "upstream_sha": "93a584765460c2fb0ad58380bba476f2149df138",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Study material",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Collected system prompts; plain text, nothing to install.",
+      "rationale": "Collected system prompts; plain text, nothing to install.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "claude-animation-skills": {
+      "upstream": "artemnovitckii/claude-animation-skills",
+      "fork": "rosaldo/claude-animation-skills",
+      "upstream_sha": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "11 reel templates with a JSON spec, using HyperFrames underneath — merge the templates, not the engine.",
+      "rationale": "Reel animations without filming; motion-studio complement.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "Claude-Code-Frontend-Design-Toolkit": {
+      "upstream": "wilwaldon/Claude-Code-Frontend-Design-Toolkit",
+      "fork": "rosaldo/Claude-Code-Frontend-Design-Toolkit",
+      "upstream_sha": "51d7dd5bb7b794afa29e639f2b3c82386c282afa",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "agents/design/design-ui-designer.md (ref)",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Curated list of 70+ tools; reference catalog.",
+      "rationale": "Curated list of 70+ tools; reference catalog.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Claude-Red": {
+      "upstream": "SnailSploit/Claude-Red",
+      "fork": "rosaldo/Claude-Red",
+      "upstream_sha": "6196ba7464662de34e8744d359f175d1a7bca530",
+      "decision": "NAO_INTEGRAR",
+      "destination": "SKILL",
+      "target": "skills/offensive-security (new)",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Offensive security skills; requires an authorized-use guardrail.",
+      "rationale": "Offensive security skills; requires an authorized-use guardrail.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "CLI-Anything": {
+      "upstream": "HKUDS/CLI-Anything",
+      "fork": "rosaldo/CLI-Anything",
+      "upstream_sha": "34f519533bc175d2fe287ab8316b0dd99bb9cc43",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-developer-tooling-engineer.md",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Generates CLIs that make any software operable by agents.",
+      "rationale": "Generates CLIs that make any software operable by agents.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "clodfarm": {
+      "upstream": "matank001/clodfarm",
+      "fork": "rosaldo/clodfarm",
+      "upstream_sha": "2c839ec97382ad5f5df5b6810b3f2334a940869e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Protocol reference for the Maestro",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Agent farm with quota pacing; a pacing reference for the Maestro, not an installable procedure.",
+      "rationale": "Agent farm with quota pacing; a pacing reference for the Maestro, not an installable procedure.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "codebase-memory-mcp": {
+      "upstream": "DeusData/codebase-memory-mcp",
+      "fork": "rosaldo/codebase-memory-mcp",
+      "upstream_sha": "5d5c6bf37c49b74c5eded3251ae65895e7451d0f",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Code intelligence MCP",
+      "ports": [
+        "CODE"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "10× fewer tokens across 31 repos (measured); 164 grammars, no LLM in the backend. High fixed cost: ~8.2k tokens in the 17 tool definitions alone — use --no-hooks and a low max_output_tokens.",
+      "rationale": "Persistent code graph via tree-sitter; direct integration for onboarding.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "ComfyUI": {
+      "upstream": "Comfy-Org/ComfyUI",
+      "fork": "rosaldo/ComfyUI",
+      "upstream_sha": "5df1b045e7283696b4e1072792fd84e5a5e2e16a",
+      "decision": "COMPLEMENTAR",
+      "destination": "INTEGRACAO",
+      "target": "Media generation backend",
+      "ports": [
+        "MEDIA",
+        "FAB"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Graph-based generation engine; API integration for media skills.",
+      "rationale": "Graph-based generation engine; API integration for media skills.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "context-mode": {
+      "upstream": "mksglu/context-mode",
+      "fork": "rosaldo/context-mode",
+      "upstream_sha": "d4da3c7d7b8349c3ccbf08e163e6e280278954f5",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "CTX"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "99.4% of output bytes saved + ctx_resume: survives compaction with pointers instead of a summary.",
+      "rationale": "Sandbox and SQLite index of outputs; context savings.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v1.66.10 b928af2",
+      "evaluated": "baseline"
+    },
+    "CopilotKit": {
+      "upstream": "CopilotKit/CopilotKit",
+      "fork": "rosaldo/CopilotKit",
+      "upstream_sha": "bd8b22b29fddae1132198838da577115eac9cfbc",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Generative UI and human-in-the-loop SDK for agent applications.",
+      "rationale": "Generative UI and human-in-the-loop SDK for agent applications.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "craft-anything": {
+      "upstream": "storytold/craft-anything",
+      "fork": "rosaldo/craft-anything",
+      "upstream_sha": "bb3209f684b1c46c7bb03a7786a9bef06c02738a",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/clone-app (new)",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Studies the target app with real tools before rebuilding it.",
+      "rationale": "Studies an app with real tools and has the agent rebuild and compare it.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "crm-ia-club": {
+      "upstream": "IACLUBCOMUNIDADE/crm-ia-club",
+      "fork": "rosaldo/crm-ia-club",
+      "upstream_sha": "9be48f499f0f1558e547aeb71ad7cc2f1fa0e4f8",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Agent CRM",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "CRM with WhatsApp and sales agents; revenue integration.",
+      "rationale": "CRM with WhatsApp and sales agents; revenue integration.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "crush": {
+      "upstream": "charmbracelet/crush",
+      "fork": "rosaldo/crush",
+      "upstream_sha": "53032942c48d498a3cfd108183b2b47ed3d20092",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Harness reference",
+      "ports": [
+        "CODE"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Coding CLI; harness reference (successor of OpenCode).",
+      "rationale": "Coding CLI; harness reference (successor of OpenCode).",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "databasus": {
+      "upstream": "databasus/databasus",
+      "fork": "rosaldo/databasus",
+      "upstream_sha": "b27a5d26024175f32334efb5c4a4646b7eab256e",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "PostgreSQL backup",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "PITR with restore verification; reliability integration.",
+      "rationale": "PITR with restore verification; reliability integration.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "day-trader-skill": {
+      "upstream": "Jakeschincariol/day-trader-skill",
+      "fork": "rosaldo/day-trader-skill",
+      "upstream_sha": "3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/finance/finance-quant-trader.md (risk contract)",
+      "ports": [
+        "QUANT"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Day trading: only the risk framework and the journal enter; signal/strategy rules stay in the private CeDeFi-Skills.",
+      "rationale": "Filter: only paper-first, stops and journal enter the public agent; signal rules stay in the private CeDeFi-Skills.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v1.66.11 7e834bf",
+      "evaluated": "baseline"
+    },
+    "delphitools-cli": {
+      "upstream": "1612elphi/delphitools-cli",
+      "fork": "rosaldo/delphitools-cli",
+      "upstream_sha": "3d77947a666df8576ee5a2a7ef0584066e5f8470",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/design/design-ui-designer.md",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Offline design toolkit with JSON output for agents.",
+      "rationale": "Offline design toolkit with JSON output for agents.",
+      "licence": "0BSD",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "docetl": {
+      "upstream": "ucbepic/docetl",
+      "fork": "rosaldo/docetl",
+      "upstream_sha": "97d5acb849f8c3c5777978bd143c7606f7b03b5c",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-data-engineer.md",
+      "ports": [
+        "DOC",
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "MOAR optimization: swaps the model, rewrites the prompt or replaces it with code before paying for an LLM.",
+      "rationale": "Document processing with natural-language operators.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Dodaios": {
+      "upstream": "Dodaios/Dodaios",
+      "fork": "rosaldo/Dodaios",
+      "upstream_sha": "9fb1f18a3215e9ae62d79b9f413a94839495fd3e",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Control center that delegates to Claude Code/Codex.",
+      "rationale": "Control center that delegates to Claude Code/Codex.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "dotenvx": {
+      "upstream": "dotenvx/dotenvx",
+      "fork": "rosaldo/dotenvx",
+      "upstream_sha": "904d9c38d80308259086fe395e8a777e95db3e4b",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/security/security-secrets-credential-engineer.md",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": ".env encryption with per-environment keys.",
+      "rationale": "Encrypted secrets in .env; credential hygiene.",
+      "licence": "BSD-3-Clause",
+      "gate": null,
+      "delivered_in": "v1.66.9 fb0f465",
+      "evaluated": "baseline"
+    },
+    "dotfiles": {
+      "upstream": "lamenezes/dotfiles",
+      "fork": "rosaldo/dotfiles",
+      "upstream_sha": "1a6ffcfd53eb733347d155e61758373c597340ef",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Personal Unix configuration; not an AI tool.",
+      "rationale": "Personal Unix configuration; not an AI tool.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "everything-claude-code": {
+      "upstream": "affaan-m/ECC",
+      "fork": "rosaldo/everything-claude-code",
+      "upstream_sha": "4adeee6732a12d1540f49a4d50a38ce8c97f9a53",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Protocol reference for the Maestro",
+      "ports": [
+        "FORGE",
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Skills, instincts and memory for a harness; partial overlap with the Maestro — use as reference, do not duplicate.",
+      "rationale": "Skills, instincts and memory for a harness; partial overlap with the Maestro — use as reference, do not duplicate.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "EvoLinkAI": {
+      "upstream": "EvoLinkAI/EvoLinkAI",
+      "fork": "rosaldo/EvoLinkAI",
+      "upstream_sha": "00d45b1711cc6e56c71a3f5c72d66a6a29ec9691",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Catalog entry",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "README without usage text; keep only as an informational entry.",
+      "rationale": "README without usage text; keep only as an informational entry.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "FFmpeg": {
+      "upstream": "FFmpeg/FFmpeg",
+      "fork": "rosaldo/FFmpeg",
+      "upstream_sha": "93b67ff937bc93154721071259c5d936e4d07e32",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Reference catalog",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Intact C/C++ runtime; encoding/transcoding reference, not an agent capability.",
+      "rationale": "Upstream mirror without AI usage text; stays as a codec and pipeline reference, without becoming a competing skill.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "flagr": {
+      "upstream": "openflagr/flagr",
+      "fork": "rosaldo/flagr",
+      "upstream_sha": "8a1986b661f6c9caea3bc638a95f9757f4d961b8",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Microservice",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Feature flags; a microservice, not a skill.",
+      "rationale": "Feature flags; a microservice, not a skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "founder-skill": {
+      "upstream": "Jakeschincariol/founder-skill",
+      "fork": "rosaldo/founder-skill",
+      "upstream_sha": "fd9385b0cfe1b96bebce3898fbd506d73eff5a9d",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/founder (new)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "11 business-validation skills: board, CFO and buyer panel.",
+      "rationale": "11 business-validation skills: board, CFO and buyer panel.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "foundry": {
+      "upstream": "foundry-rs/foundry",
+      "fork": "rosaldo/foundry",
+      "upstream_sha": "288a331648e7e5e330927cecdbdd4e22ed4eacb0",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Ethereum toolkit; the Solidity agent should already master Forge/Cast/Anvil.",
+      "rationale": "Ethereum toolkit; the Solidity agent should already master Forge/Cast/Anvil.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "freebuff": {
+      "upstream": "CodebuffAI/freebuff",
+      "fork": "rosaldo/freebuff",
+      "upstream_sha": "72795e2ae6d8d12a6dcb4377127351d7b3ffb97d",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Harness reference",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Free coding agent; competitor/harness reference.",
+      "rationale": "Free coding agent; competitor/harness reference.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "freellmapi": {
+      "upstream": "tashfeenahmed/freellmapi",
+      "fork": "rosaldo/freellmapi",
+      "upstream_sha": "ef73bec636ef971b02f386daa2fb18d20bd4025e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "INTEGRACAO",
+      "target": "LLM gateway",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Pool of free tiers with a signed (Ed25519) catalog — an experimentation gateway, not the primary.",
+      "rationale": "Aggregates free tiers behind an OpenAI endpoint; useful for BYOK and failover.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "ghidra": {
+      "upstream": "NationalSecurityAgency/ghidra",
+      "fork": "rosaldo/ghidra",
+      "upstream_sha": "2cd632d165458b778557647ad81bd0b3ac93b68e",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/specialized-codebase-archaeologist.md",
+      "ports": [
+        "SEC",
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Binary reverse engineering; combine with GhidraMCP.",
+      "rationale": "Binary reverse engineering; combine with GhidraMCP.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "GhidraMCP": {
+      "upstream": "LaurieWired/GhidraMCP",
+      "fork": "rosaldo/GhidraMCP",
+      "upstream_sha": "1e980252087b2479a21b9ca6d82d5829538651a7",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Reverse engineering MCP",
+      "ports": [
+        "SEC",
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "MCP for LLMs to reverse applications through Ghidra.",
+      "rationale": "MCP for LLMs to reverse applications through Ghidra.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "ghostty": {
+      "upstream": "ghostty-org/ghostty",
+      "fork": "rosaldo/ghostty",
+      "upstream_sha": "11fc1fbb488a6b2e463e9553ba1a6d81ba01f9e2",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Terminal emulator; not an AI tool.",
+      "rationale": "Terminal emulator; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "gitleaks": {
+      "upstream": "gitleaks/gitleaks",
+      "fork": "rosaldo/gitleaks",
+      "upstream_sha": "5f6ec56cfa6f8c67648d863582c7ae2f206d5c1c",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/security/security-secrets-credential-engineer.md",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Secret detection in the repository and its history.",
+      "rationale": "Secret scanner; strengthens the credentials agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v1.66.9 fb0f465",
+      "evaluated": "baseline"
+    },
+    "go-ethereum": {
+      "upstream": "ethereum/go-ethereum",
+      "fork": "rosaldo/go-ethereum",
+      "upstream_sha": "91bc0a9482cbab7c2f05696eb73dd4b9a0fea5b1",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Geth/abigen; own chain access for the Web3 agent.",
+      "rationale": "Geth/abigen; own chain access for the Web3 agent.",
+      "licence": "LGPL-3.0",
+      "gate": null,
+      "delivered_in": "pre-existing",
+      "evaluated": "baseline"
+    },
+    "go-imap": {
+      "upstream": "emersion/go-imap",
+      "fork": "rosaldo/go-imap",
+      "upstream_sha": "99eeae5b37d84f322b5f7b9b42bd95c92a0eaab1",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-email-intelligence-engineer.md",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "IMAP library for the email agent.",
+      "rationale": "IMAP library for the email agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "go-ipfs-api": {
+      "upstream": "ipfs/go-ipfs-api",
+      "fork": "rosaldo/go-ipfs-api",
+      "upstream_sha": "1bb86320acbf3b23bc0e6ff52259b5fe701b7fc0",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Discontinued",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Unmaintained client; do not consolidate.",
+      "rationale": "Unmaintained client; do not consolidate.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "go-message": {
+      "upstream": "emersion/go-message",
+      "fork": "rosaldo/go-message",
+      "upstream_sha": "b9039e0d248fca44779a1653069a855e309d6d18",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-email-intelligence-engineer.md",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "MIME parser for the email agent.",
+      "rationale": "MIME parser for the email agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "go-sasl": {
+      "upstream": "emersion/go-sasl",
+      "fork": "rosaldo/go-sasl",
+      "upstream_sha": "b788ff22d5a6b3970cde181998f52658a475bffc",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Low-level SASL library; not a skill.",
+      "rationale": "Low-level SASL library; not a skill.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "go-w3s-client": {
+      "upstream": "web3-storage/go-w3s-client",
+      "fork": "rosaldo/go-w3s-client",
+      "upstream_sha": "8bced9fb0351376288d48803a04dc7e2ab3285d1",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Discontinued",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Discontinued client; do not consolidate.",
+      "rationale": "Discontinued client; do not consolidate.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "google-maps-scraper-kit": {
+      "upstream": "Mahanaicoach/google-maps-scraper-kit",
+      "fork": "rosaldo/google-maps-scraper-kit",
+      "upstream_sha": "afd698eb24e510a1a07accaf6fd42fb9a9d78b6c",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/lead-gen-maps (new)",
+      "ports": [
+        "WEB",
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Google Maps scraper with a Claude skill; local prospecting.",
+      "rationale": "Google Maps scraper with a Claude skill; local prospecting.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "google-skills": {
+      "upstream": "google/skills",
+      "fork": "rosaldo/google-skills",
+      "upstream_sha": "751b947a5749b27eb3d2b8bcd1aa4bdb6fa0f426",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/google-cloud (new)",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Official Google Cloud skills: onboarding, auth and architecture.",
+      "rationale": "Official Google Cloud skills: onboarding, auth and architecture.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "gopass": {
+      "upstream": "gopasspw/gopass",
+      "fork": "rosaldo/gopass",
+      "upstream_sha": "fa432057809f45c81b00f8fd660b93e5aa0db3a0",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Secrets reference",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Password manager; credential hygiene reference.",
+      "rationale": "Password manager; credential hygiene reference.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "gpu-unlock": {
+      "upstream": "Zagitta/gpu-unlock",
+      "fork": "rosaldo/gpu-unlock",
+      "upstream_sha": "7eb51bccae0a0b7e599e084d971170e9a1e82d0c",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Out of scope",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "NVIDIA driver tweak; risky and outside the scope of agents.",
+      "rationale": "NVIDIA driver tweak; risky and outside the scope of agents.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Graft": {
+      "upstream": "trailhq/Trail-Code",
+      "fork": "rosaldo/Graft",
+      "upstream_sha": "d8a59c17cf58abdbbaa2ba310c103b2fb38ca802",
+      "decision": "FUNDIR",
+      "destination": "INTEGRACAO",
+      "target": "Code graph MCP",
+      "ports": [
+        "CODE",
+        "FORGE"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Learnings versioned in git: decisions reused across sessions with no tool call; pointers in the prompt, not code (42% less uncached input).",
+      "rationale": "Code graph plus a living skill; codebase-memory-mcp family.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "graphify": {
+      "upstream": "Graphify-Labs/graphify",
+      "fork": "rosaldo/graphify",
+      "upstream_sha": "0d369afe6710eb9dd22366fcca1ee28024083235",
+      "decision": "FUNDIR",
+      "destination": "INTEGRACAO",
+      "target": "Code graph skill/MCP",
+      "ports": [
+        "CODE"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Explicit token_budget of 2,000 per call + provenance of each edge (EXTRACTED/INFERRED/AMBIGUOUS) — the technique to import into the MCP.",
+      "rationale": "Maps a project into a graph; codebase-memory-mcp family.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "gumroad": {
+      "upstream": "antiwork/gumroad",
+      "fork": "rosaldo/gumroad",
+      "upstream_sha": "e951f66029f3dcf23c693ed188ca5dd508de0785",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "E-commerce code; not an AI tool.",
+      "rationale": "E-commerce code; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "harness2": {
+      "upstream": "google-research/harness2",
+      "fork": "rosaldo/harness2",
+      "upstream_sha": "6868817518876de8fd170c6a8354daca273b6191",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Recursive harness; improves prompt, tools, memory and orchestration.",
+      "rationale": "Recursive harness; improves prompt, tools, memory and orchestration.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "harvey": {
+      "upstream": "ethanplusai/sellbird",
+      "fork": "rosaldo/harvey",
+      "upstream_sha": "6b118c61ce5a855268708a26264b0288fe2ee258",
+      "decision": "ADOTAR",
+      "destination": "AGENTE",
+      "target": "sales/harvey-outbound (new)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Autonomous sales agent; outbound persona with its own loop.",
+      "rationale": "Autonomous sales agent; outbound persona with its own loop.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": "v2.6.0 b5af975",
+      "evaluated": "baseline"
+    },
+    "headroom": {
+      "upstream": "headroomlabs-ai/headroom",
+      "fork": "rosaldo/headroom",
+      "upstream_sha": "d72e56fbbc58373058f89fd8476604e6f1baaefa",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "CTX"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Measured input-token reduction (21–57%); the live zone freezes the prefix and preserves the provider's KV cache.",
+      "rationale": "Context compression; a direct dependency of the agents.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v1.66.10 b928af2",
+      "evaluated": "baseline"
+    },
+    "hermes-agent": {
+      "upstream": "NousResearch/hermes-agent",
+      "fork": "rosaldo/hermes-agent",
+      "upstream_sha": "8d682397213fdec272d84c36e85a5fe7ca6051e1",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "FORGE",
+        "CTX"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "A frozen ~1,300-token snapshot at session start preserves the prefix cache; FTS5 with no LLM summary.",
+      "rationale": "Self-improving agent with memory; inspires the Maestro.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "hucre": {
+      "upstream": "productdevbook/hucre",
+      "fork": "rosaldo/hucre",
+      "upstream_sha": "67f2965930706d2a6d7fd627fea6b69d7902e5b6",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/finance/finance-bookkeeper-controller.md",
+      "ports": [
+        "QUANT"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Spreadsheet engine; reads and writes XLSX/CSV.",
+      "rationale": "Spreadsheet engine; reads and writes XLSX/CSV.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "hyperframes": {
+      "upstream": "heygen-com/hyperframes",
+      "fork": "rosaldo/hyperframes",
+      "upstream_sha": "f5b57c46a5a8514ab4d3a26066c535a6865afd0e",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "HTML/CSS → deterministic MP4 and seekable animations; a documented engine, not a rival skill.",
+      "rationale": "HTML/CSS to deterministic MP4; direct overlap with motion-studio.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "i-have-adhd": {
+      "upstream": "ayghri/i-have-adhd",
+      "fork": "rosaldo/i-have-adhd",
+      "upstream_sha": "f53642f735fc59f0b869111816cdb9b2ee958820",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/comunicacao-direta (new)",
+      "ports": [
+        "CTX"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Style skill: action first, numbered steps, no padding.",
+      "rationale": "Style skill: action first, numbered steps, no padding.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "instagram-agent-skill": {
+      "upstream": "Jakeschincariol/instagram-agent-skill",
+      "fork": "rosaldo/instagram-agent-skill",
+      "upstream_sha": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/instagram (new)",
+      "ports": [
+        "MEDIA",
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "13 Instagram skills; the roster lacks an operational package.",
+      "rationale": "13 Instagram skills; the roster lacks an operational package.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "jitsi-meet": {
+      "upstream": "jitsi/jitsi-meet",
+      "fork": "rosaldo/jitsi-meet",
+      "upstream_sha": "f1fa2295bfaba55679250a98f4b537b7ada12b69",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Video conferencing; not an AI tool.",
+      "rationale": "Video conferencing; not an AI tool.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "kimi-k3-in-c": {
+      "upstream": "FareedKhan-dev/kimi-k3-in-c",
+      "fork": "rosaldo/kimi-k3-in-c",
+      "upstream_sha": "b26ee8231bfa4390545ef2aec3576fd834b92ba7",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Out of scope",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Extreme inference engine with a ~1.7 TB checkpoint; impractical.",
+      "rationale": "Extreme inference engine with a ~1.7 TB checkpoint; impractical.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "koon-mcp": {
+      "upstream": "scrape-hub/koon-mcp",
+      "fork": "rosaldo/koon-mcp",
+      "upstream_sha": "7c4926d3ef483f85eb770ad8ad711c96ae806c48",
+      "decision": "COMPLEMENTAR",
+      "destination": "INTEGRACAO",
+      "target": "Web fetch MCP",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "TLS/HTTP2/3 fingerprinting and returns citable Markdown/PDF, not a small-model summary — cheap fetch for research.",
+      "rationale": "Fetch with a browser TLS/HTTP2 fingerprint; gets past 403/CAPTCHA.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "learnharness": {
+      "upstream": "amosblomqvist/learnharness",
+      "fork": "rosaldo/learnharness",
+      "upstream_sha": "58553c6a980ac0f396524c7ae462cf497d0dbd29",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/ensino (new)",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Harness for teaching; fits the Academic division.",
+      "rationale": "Harness for teaching; fits the Academic division.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "lemo-opuscar": {
+      "upstream": "lemomo-ai/lemo-opuscar",
+      "fork": "rosaldo/lemo-opuscar",
+      "upstream_sha": "439b98af08b04400f8fd8a8dd19cd773c0c96532",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "99 styles in STYLE.md; high token cost (its own README asks for /effort high) — curate a few styles, do not load the library.",
+      "rationale": "99 film styles in code; a style library for motion-studio.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "litellm": {
+      "upstream": "BerriAI/litellm",
+      "fork": "rosaldo/litellm",
+      "upstream_sha": "97a864588369816ce4b9ad66cd62329fb1c7c2c0",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "LLM gateway",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "compress() with stubs recoverable on demand: −77.7% tokens and −72% cost per problem; no extra fee.",
+      "rationale": "Gateway for 100+ providers with cost, guardrails and load balancing; BYOK base.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "LitServe": {
+      "upstream": "Lightning-AI/LitServe",
+      "fork": "rosaldo/LitServe",
+      "upstream_sha": "68c4943be1eeabd18561ac6704b6043459d6fa40",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Infra",
+      "ports": [
+        "GW"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Inference server framework; infra, not an agent capability.",
+      "rationale": "Inference server framework; infra, not an agent capability.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "LocalAI": {
+      "upstream": "mudler/LocalAI",
+      "fork": "rosaldo/LocalAI",
+      "upstream_sha": "6636f8056edbfe82c1b9112fd3421219592ee34e",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Local inference backend",
+      "ports": [
+        "GW",
+        "MEDIA",
+        "RAG"
+      ],
+      "priority": "P1",
+      "effort": "high",
+      "technique": "OpenAI/Anthropic/ElevenLabs-compatible APIs running on your hardware; a single integration point.",
+      "rationale": "Local engine with compatible APIs; enables the branch's local-first profile.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "LongCat-Video": {
+      "upstream": "meituan-longcat/LongCat-Video",
+      "fork": "rosaldo/LongCat-Video",
+      "upstream_sha": "58eb336edc5c8c63389838727e40b8c18434e54e",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Text→video, image→video and continuation for minutes at 720p/30fps without color drift; stays a documented Python option, not installed.",
+      "rationale": "Long-video generative model as an optional motion-studio backend via LocalAI; the research repository does not enter.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "LongCat-Video-Avatar": {
+      "upstream": "MeiGen-AI/LongCat-Video-Avatar",
+      "fork": "rosaldo/LongCat-Video-Avatar",
+      "upstream_sha": "7cbb465960c154304d60b5e715250b740ef96a8d",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Research",
+      "ports": [
+        "MOTION",
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Animation model; research repository, not an operational skill.",
+      "rationale": "Animation model; research repository, not an operational skill.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "magika": {
+      "upstream": "google/magika",
+      "fork": "rosaldo/magika",
+      "upstream_sha": "f357320aa8e4fd59ea2959b6de62dc25d41f9f5f",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "security/security-senior-secops-engineer.md",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "File-type detection from bytes; security triage.",
+      "rationale": "File-type detection from bytes; security triage.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "manim": {
+      "upstream": "3b1b/manim",
+      "fork": "rosaldo/manim",
+      "upstream_sha": "fafa083a4fb274bba9cabde0b6e2f50ba6da0622",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Python/OpenGL math engine for 3Blue1Brown scenes; use per scene type.",
+      "rationale": "Math animations in code; motion-studio complement.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "marketingskills": {
+      "upstream": "coreyhaines31/marketingskills",
+      "fork": "rosaldo/marketingskills",
+      "upstream_sha": "7f27586ad939437a79600c5643278073cdbc089d",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/marketing (new)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "CRO, copywriting, SEO, paid ads, analytics, retention, sales and growth over a shared product-marketing context.",
+      "rationale": "Marketing skill pack with shared context; avoids spreading the same technique across 40+ marketing agents.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "mc": {
+      "upstream": "MidnightCommander/mc",
+      "fork": "rosaldo/mc",
+      "upstream_sha": "fc7e0bc5a5ed7a86fd770f48d790a9e9eb7086f5",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Terminal file manager; not an AI tool.",
+      "rationale": "Terminal file manager; not an AI tool.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "mcp-3D-printer-server": {
+      "upstream": "DMontgomery40/mcp-3D-printer-server",
+      "fork": "rosaldo/mcp-3D-printer-server",
+      "upstream_sha": "e3776cdaafb21658a242979b5d6e7f492aaab1c7",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "MCP integration · skills/fabrication-studio (new)",
+      "ports": [
+        "FAB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "MCP over OctoPrint/Klipper/Bambu/Prusa/Duet/Repetier/Creality; STL editing, slice_stl with Prusa/Orca/Cura/Bambu, G-code gate and printOutcome. No confirmation prompt: the human gate lives in the skill.",
+      "rationale": "The only tool in the index that slices, dispatches to seven printer backends and records printOutcome; closes the slice→GCODE→verify stretch of port FAB.",
+      "licence": "GPL-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "meetily": {
+      "upstream": "Zackriya-Solutions/meetily",
+      "fork": "rosaldo/meetily",
+      "upstream_sha": "2166bc6fe3ba585580f3f94b79cda7e7b91deb76",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-voice-ai-integration-engineer.md",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "On-device meeting transcription, no bot; UX/privacy reference, not a separate skill.",
+      "rationale": "On-device meeting transcription; strengthens privacy.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "memanto": {
+      "upstream": "moorcheh-ai/memanto",
+      "fork": "rosaldo/memanto",
+      "upstream_sha": "83f80afe0a5748ab4fbf0b766d0e7777ca1b6cb4",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Memory layer",
+      "ports": [
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "0 LLM tokens per write; recall with limit 5–10; conflict supersede and policy-based expiry.",
+      "rationale": "Agent memory manager; integration across the roster.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    },
+    "milvus": {
+      "upstream": "milvus-io/milvus",
+      "fork": "rosaldo/milvus",
+      "upstream_sha": "4c0f2dc7fddb4f1a3f2728a905698427d8706f4a",
+      "decision": "NAO_INTEGRAR",
+      "destination": "INTEGRACAO",
+      "target": "Vector store",
+      "ports": [
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Separate storage/compute and hot/cold — only when the corpus leaves the local machine.",
+      "rationale": "Vector DB for RAG and agent memory at scale.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "modern-web-guidance": {
+      "upstream": "GoogleChrome/modern-web-guidance",
+      "fork": "rosaldo/modern-web-guidance",
+      "upstream_sha": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Curated modern-web rules as a review criterion for the frontend agent; technique, not a skill.",
+      "rationale": "GoogleChrome's curated guidance for coding agents; merge into the frontend developer instead of creating a documentation skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.6.1 335302d",
+      "evaluated": "baseline"
+    },
+    "moonshine": {
+      "upstream": "moonshine-ai/moonshine",
+      "fork": "rosaldo/moonshine",
+      "upstream_sha": "d8d8fa29d05ca67441a7719e70099f9f48917a93",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/voice (new)",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "On-device streaming STT, models from 1 MB, skill installable with `npx skills add`.",
+      "rationale": "On-device voice toolkit with a skill installable via npx.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "morphic": {
+      "upstream": "miurla/morphic",
+      "fork": "rosaldo/morphic",
+      "upstream_sha": "1500c6960a9b42c68e175124613921a5c18ffd26",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "App",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Search with generative UI; an application, not an agent capability.",
+      "rationale": "Search with generative UI; an application, not an agent capability.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "motionmaxxing": {
+      "upstream": "Tejashmakwana/motionmaxxing",
+      "fork": "rosaldo/motionmaxxing",
+      "upstream_sha": "8c8ec0f2a6f6c9a0da15cd24f7b1298ab298368c",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Gates G0–G5 ('mog check') with 12 measured eases and scripted render inspection — the best QA mechanism.",
+      "rationale": "Launch films with scripted checks; direct overlap.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "next-forge": {
+      "upstream": "vercel/next-forge",
+      "fork": "rosaldo/next-forge",
+      "upstream_sha": "f189de79ceef7c1ef69f61f12e272f99b4cdb699",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Next.js template; not an AI tool.",
+      "rationale": "Next.js template; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Next-js-Boilerplate": {
+      "upstream": "ixartz/Next-js-Boilerplate",
+      "fork": "rosaldo/Next-js-Boilerplate",
+      "upstream_sha": "c950a478bef73b5cab00adaaee7549d8538ee677",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Next.js starter; not an AI tool.",
+      "rationale": "Next.js starter; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "obscura": {
+      "upstream": "h4ckf0r0day/obscura",
+      "fork": "rosaldo/obscura",
+      "upstream_sha": "72084051573a52f43b325ef6cbe2800447e97ab8",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/testing/testing-test-automation-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Rust+V8, 30 MB vs Chrome's 200+ MB — a light engine, reachable through agent-browser itself.",
+      "rationale": "Headless browser built for agents and scraping.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "omarchy": {
+      "upstream": "omacom/omarchy",
+      "fork": "rosaldo/omarchy",
+      "upstream_sha": "0bf2df860eea9c5f87a257795ee09c64c62fa1b7",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Linux distribution; not an AI tool.",
+      "rationale": "Linux distribution; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "omniget": {
+      "upstream": "tonhowtf/omniget",
+      "fork": "rosaldo/omniget",
+      "upstream_sha": "627641374f36df74d25897ef96490f1ef7271a02",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Media MCP",
+      "ports": [
+        "DOC",
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Download and transcription with MCP and a Claude plugin.",
+      "rationale": "Download and transcription with MCP and a Claude plugin.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "OmniRoute": {
+      "upstream": "cheaper-inference/OmniRoute",
+      "fork": "rosaldo/OmniRoute",
+      "upstream_sha": "309cdb21f4c595e84d58f2884a0a48ab63c27ccc",
+      "decision": "COMPLEMENTAR",
+      "destination": "INTEGRACAO",
+      "target": "LLM gateway",
+      "ports": [
+        "GW",
+        "CTX"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "15–95% compression; its memory injects ~2k tokens into EVERY request — keep it OFF (x-omniroute-no-memory).",
+      "rationale": "Gateway with quota fallback and token compression.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "openclaw": {
+      "upstream": "openclaw/openclaw",
+      "fork": "rosaldo/openclaw",
+      "upstream_sha": "522485147eb179ad8c5ea4c68cbf242c0322a419",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Multichannel personal assistant with swappable harnesses.",
+      "rationale": "Multichannel personal assistant with swappable harnesses.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "opencode": {
+      "upstream": "opencode-ai/opencode",
+      "fork": "rosaldo/opencode",
+      "upstream_sha": "73ee493265acf15fcd8caab2bc8cd3bd375b63cb",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Archived",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Go fork of opencode-ai/opencode, archived; development continues in Crush. Historical reference.",
+      "rationale": "Archived by its authors; historical reference only.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "opencode-ts": {
+      "upstream": "anomalyco/opencode",
+      "fork": "rosaldo/opencode-ts",
+      "upstream_sha": "b1134be8f3631b2070a35c49bc7fea60767d55e8",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Harness reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Active OpenCode (anomalyco/opencode, TS); not to be confused with the archived Go fork; harness reference.",
+      "rationale": "OpenCode coding agent; harness reference.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "opendataloader-pdf": {
+      "upstream": "opendataloader-project/opendataloader-pdf",
+      "fork": "rosaldo/opendataloader-pdf",
+      "upstream_sha": "87bb1a5ef333916726085716af9234dd142c33fb",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-pdf-engine-architect.md",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "#1 in accuracy (0.907; tables 0.928), bboxes and a prompt-injection filter — use when layout/security matter.",
+      "rationale": "PDF to Markdown/JSON with a prompt-injection filter.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "OpenJarvis": {
+      "upstream": "open-jarvis/OpenJarvis",
+      "fork": "rosaldo/OpenJarvis",
+      "upstream_sha": "bffb8bbc1cfc7496887df7485c36c2f089e22411",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Architectural reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Local-first framework; architectural reference.",
+      "rationale": "Local-first framework; architectural reference.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "OpenManus": {
+      "upstream": "FoundationAgents/OpenManus",
+      "fork": "rosaldo/OpenManus",
+      "upstream_sha": "3309bf4e416fb1c74b008f3e86494439a31bad53",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Open-source general agent; reference.",
+      "rationale": "Open-source general agent; reference.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "OpenMausBot": {
+      "upstream": "milind-soni/OpenMausBot",
+      "fork": "rosaldo/OpenMausBot",
+      "upstream_sha": "9c201caf8e6b982aa4274ec08bd3cfc362130a98",
+      "decision": "COMPLEMENTAR",
+      "destination": "INTEGRACAO",
+      "target": "Chat adapter — OpenMausBot",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Local-first chat with a SKILL.md identical to the Anthropic standard; today it requires the claude/codex/grok CLI, so it does not cover opencode.",
+      "rationale": "Local-first chat with a SKILL.md identical to the Anthropic standard; today it requires the claude/codex/grok CLI, so it does not cover opencode.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.3 fb13c6e",
+      "evaluated": "baseline"
+    },
+    "OpenMontage": {
+      "upstream": "OpenMontageInc/OpenMontage",
+      "fork": "rosaldo/OpenMontage",
+      "upstream_sha": "ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/video-studio (new)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "12 pipelines and 700+ skill files; evaluate selective import.",
+      "rationale": "12 pipelines and 700+ skill files; evaluate selective import.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "openzeppelin-contracts": {
+      "upstream": "OpenZeppelin/openzeppelin-contracts",
+      "fork": "rosaldo/openzeppelin-contracts",
+      "upstream_sha": "b93ba9f5f01cb21cd7cf1951d1ba946b98b7be21",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Audited Solidity building blocks; essential knowledge for the agent.",
+      "rationale": "Audited Solidity building blocks; essential knowledge for the agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "OpnForm": {
+      "upstream": "OpnForm/OpnForm",
+      "fork": "rosaldo/OpnForm",
+      "upstream_sha": "2fccb8ac3d932e4dcff54bc9bd85ff599311e946",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Forms MCP",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Remote MCP to create forms; light integration.",
+      "rationale": "Remote MCP to create forms; light integration.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "orca": {
+      "upstream": "stablyai/orca",
+      "fork": "rosaldo/orca",
+      "upstream_sha": "956d07053278af77248f306457656b0ed46bf617",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Fleet of agents in worktrees; parallel orchestration.",
+      "rationale": "Fleet of agents in worktrees; parallel orchestration.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "orca-plugins": {
+      "upstream": "stablyai/orca-plugins",
+      "fork": "rosaldo/orca-plugins",
+      "upstream_sha": "1329848789e35eb24ccf1dc946cc360da0dac465",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Catalog",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Plugin catalog; reference.",
+      "rationale": "Plugin catalog; reference.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "orca-portuguese": {
+      "upstream": "stablyai/orca-portuguese",
+      "fork": "rosaldo/orca-portuguese",
+      "upstream_sha": "6a41ee8952d858ebfafbc4f07ab8f1ec921a523b",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Localization",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "pt-BR language pack; reference.",
+      "rationale": "pt-BR language pack; reference.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "orjson": {
+      "upstream": "ijl/orjson",
+      "fork": "rosaldo/orjson",
+      "upstream_sha": "bd00937c5c46ab20eb5d7fe1cfc034b906c4578f",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Python JSON library; not an AI tool.",
+      "rationale": "Python JSON library; not an AI tool.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Orpheon": {
+      "upstream": "kota-zo/Orpheon",
+      "fork": "rosaldo/Orpheon",
+      "upstream_sha": "773dcc7be06f254ac7e6291f643f1e5a51946f0e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Music player; not an AI tool.",
+      "rationale": "Music player; not an AI tool.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "paca": {
+      "upstream": "Paca-AI/paca",
+      "fork": "rosaldo/paca",
+      "upstream_sha": "bc2e513b25b6fc6679440ba067e0f25f67c1a918",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Project management MCP",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Scrum with agents and humans via MCP and skills.",
+      "rationale": "Scrum with agents and humans via MCP and skills.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "paperclip": {
+      "upstream": "paperclipai/paperclip",
+      "fork": "rosaldo/paperclip",
+      "upstream_sha": "58d4f0d6fd8da0aa44a37d4ab32e1016ba36151a",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Base app — Paperclip (self-hosted)",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P1",
+      "effort": "high",
+      "technique": "Budgets with hard stop, sessions that persist across reboots and an auditable activity log.",
+      "rationale": "Orchestrates Claude/Codex/Cursor/OpenCode/Gemini with goals, budgets and governance; the best base interface for opencode.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.2 ee3398f",
+      "evaluated": "baseline"
+    },
+    "pdf_oxide": {
+      "upstream": "yfedoseev/pdf_oxide",
+      "fork": "rosaldo/pdf_oxide",
+      "upstream_sha": "4d4f3a8041ac17a7787af3063dff425441679f54",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-pdf-engine-architect.md",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "0.8 ms per document, 5× PyMuPDF, 100% on 3,830 PDFs (measured) — default parser.",
+      "rationale": "Fast PDF in Rust with bindings; extraction for RAG.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "pdfme": {
+      "upstream": "pdfme/pdfme",
+      "fork": "rosaldo/pdfme",
+      "upstream_sha": "d72cbeea92ce31ad6bdf61bdddb7b376139dfa0d",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-pdf-engine-architect.md",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Template-based PDF generation; filled in by the agent.",
+      "rationale": "Template-based PDF generation; filled in by the agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "photoguard": {
+      "upstream": "MadryLab/photoguard",
+      "fork": "rosaldo/photoguard",
+      "upstream_sha": "686bea75c786cb46c88fc396a0cd0ee3d7d28c2e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Research",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Research code; not an AI tool.",
+      "rationale": "Research code; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "picoclaw": {
+      "upstream": "sipeed/picoclaw",
+      "fork": "rosaldo/picoclaw",
+      "upstream_sha": "bbf6893ca7afad27f1d00a0f5a45982a549c6ed6",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Reference",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Ultra-light assistant; reference.",
+      "rationale": "Ultra-light assistant; reference.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "ponder": {
+      "upstream": "ponder-sh/ponder",
+      "fork": "rosaldo/ponder",
+      "upstream_sha": "ed361ec6e65fa8fda419724984cd4459cc0e9818",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "EVM data indexing; a queryable view of the chain.",
+      "rationale": "EVM data indexing; a queryable view of the chain.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "ponytail": {
+      "upstream": "DietrichGebert/ponytail",
+      "fork": "rosaldo/ponytail",
+      "upstream_sha": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/mudanca-minima (new)",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Smallest-complete-change skill; fits minimal-change-engineer.",
+      "rationale": "Smallest-complete-change skill; fits minimal-change-engineer.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "project-nomad": {
+      "upstream": "Crosstalk-Solutions/project-nomad",
+      "fork": "rosaldo/project-nomad",
+      "upstream_sha": "8dcb8ea2f05e7edda7292b15d565b77f6b9b14ad",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Infra",
+      "ports": [
+        "RAG"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Offline knowledge server; infra, not a skill.",
+      "rationale": "Offline knowledge server; infra, not a skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "public-apis": {
+      "upstream": "public-apis/public-apis",
+      "fork": "rosaldo/public-apis",
+      "upstream_sha": "6c553827338b609c462dc8142cd689631c66eb92",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Data source catalog",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "List of public APIs; catalog of data sources.",
+      "rationale": "List of public APIs; catalog of data sources.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "puck": {
+      "upstream": "puckeditor/puck",
+      "fork": "rosaldo/puck",
+      "upstream_sha": "2d509ec97a608f635ef74bc110a1dbf98f6365b3",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Visual editor for React; pages saved as data.",
+      "rationale": "Visual editor for React; pages saved as data.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "quivr": {
+      "upstream": "The-Vibe-Company/quivr",
+      "fork": "rosaldo/quivr",
+      "upstream_sha": "9e1bcaaf75174ac39ece550bae18539adf9a9b84",
+      "decision": "NAO_INTEGRAR",
+      "destination": "INTEGRACAO",
+      "target": "RAG engine",
+      "ports": [
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Declarative RAG pipeline in YAML with rerank before the LLM — useful as a service, not as memory.",
+      "rationale": "Continuous content with search and alerts over HTTP.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "raea": {
+      "upstream": "shinyobjectz/raea",
+      "fork": "rosaldo/raea",
+      "upstream_sha": "02617df030da70c68010d5846d1a76b3e09bf9b7",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio (merge)",
+      "ports": [
+        "MOTION",
+        "FAB",
+        "GAME"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Rust/Bevy engine with `raea check` and an editable timeline — 90 frames in ~1 s on M-series (measured).",
+      "rationale": "Render engine in Rust/Bevy; extends media generation.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "rainbowkit": {
+      "upstream": "rainbow-me/rainbowkit",
+      "fork": "rosaldo/rainbowkit",
+      "upstream_sha": "03360ee924cfa6af13ff1d623b356bf5a170348e",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Wallet connection for dApps; ready-made component.",
+      "rationale": "Wallet connection for dApps; ready-made component.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "rankme.fast": {
+      "upstream": "SelmiAbderrahim/rankme.fast",
+      "fork": "rosaldo/rankme.fast",
+      "upstream_sha": "abc7013d4906a68ba31c67b11fe784f66b5d5659",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/marketing/marketing-seo-specialist.md",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "SEO and AI visibility; extends the SEO/AEO agents.",
+      "rationale": "SEO and AI visibility; extends the SEO/AEO agents.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "rea": {
+      "upstream": "morluto/rea",
+      "fork": "rosaldo/rea",
+      "upstream_sha": "c0c857f454a8454a6aa3bc3e23fb470729558046",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/reverse-engineering (new)",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Reverse engineering for agents; investigative skill.",
+      "rationale": "Reverse engineering for agents; investigative skill.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "rea-video": {
+      "upstream": "JuneYaooo/rea-video",
+      "fork": "rosaldo/rea-video",
+      "upstream_sha": "93fd51cbeeeb21d4f1a6f0f77256fe816369a0cc",
+      "decision": "COMPLEMENTAR",
+      "destination": "SKILL",
+      "target": "skills/video-analysis (new)",
+      "ports": [
+        "MOTION",
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Breaks a video down scene by scene into VIDEO.md; analysis skill.",
+      "rationale": "Breaks a video down scene by scene into VIDEO.md; analysis skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "replica-skill": {
+      "upstream": "Jakeschincariol/replica-skill",
+      "fork": "rosaldo/replica-skill",
+      "upstream_sha": "77c9436fb3d18c3d58169efb8caf4fe906b0dc51",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/clone-app (new)",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Reverse + test + automatic fix until the clone passes.",
+      "rationale": "Clones apps with reversing, testing and fixing; mind the licences.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "reverse-api-engineer": {
+      "upstream": "kalil0321/reverse-api-engineer",
+      "fork": "rosaldo/reverse-api-engineer",
+      "upstream_sha": "5868caea31f0f50442a716a6a1a993f049a525a6",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/reverse-api (new)",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "HAR to a typed client; integration skill.",
+      "rationale": "HAR to a typed client; integration skill.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "roast-room": {
+      "upstream": "nateherkai/roast-room",
+      "fork": "rosaldo/roast-room",
+      "upstream_sha": "e40f40652d5690c4d9f928c4794c673a99f2cd0e",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/strategy-council (new)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Council of 12 advisors; close to strategy-duel-agent.",
+      "rationale": "Council of 12 advisors; close to strategy-duel-agent.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "rtk": {
+      "upstream": "rtk-ai/rtk",
+      "fork": "rosaldo/rtk",
+      "upstream_sha": "96c09ae6a5a7aa634de1b239321b738d58c45112",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "CTX"
+      ],
+      "priority": "P1",
+      "effort": "low",
+      "technique": "Up to 90% less command output and `rtk gain`, which measures the savings; fail-open contract as a fallback.",
+      "rationale": "Compresses command output before the agent reads it.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v1.66.10 b928af2",
+      "evaluated": "baseline"
+    },
+    "ruflo": {
+      "upstream": "ruvnet/ruflo",
+      "fork": "rosaldo/ruflo",
+      "upstream_sha": "c2949a38abfbcd697aceec44a28e2aab90bdbe99",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Protocol reference for the Maestro",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Meta-harness with memory, teams, loops and cost; protocol inspiration, not an installable capability.",
+      "rationale": "Meta-harness with memory, teams, loops and cost; protocol inspiration, not an installable capability.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "rune": {
+      "upstream": "anomalyco/rune",
+      "fork": "rosaldo/rune",
+      "upstream_sha": "b07a38725d17af9ca1fb7851429f1864c97af91d",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Headless Rust framework; useful for agents that render UI.",
+      "rationale": "Headless Rust framework; useful for agents that render UI.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "scalar": {
+      "upstream": "scalar/scalar",
+      "fork": "rosaldo/scalar",
+      "upstream_sha": "d03d759260c804ec290729d2c72b75db0481b96c",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "API platform; not an AI tool.",
+      "rationale": "API platform; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Scrapegraph-ai": {
+      "upstream": "ScrapeGraphAI/Scrapegraph-ai",
+      "fork": "rosaldo/Scrapegraph-ai",
+      "upstream_sha": "194055e203afce41ed4e70365dbc416bad756115",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-data-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Scraping with LLMs and graphs; structured extraction.",
+      "rationale": "Scraping with LLMs and graphs; structured extraction.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "seaweedfs": {
+      "upstream": "seaweedfs/seaweedfs",
+      "fork": "rosaldo/seaweedfs",
+      "upstream_sha": "08aeac6b53525a1240743d2c902945d9e67c9387",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Infra",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Distributed storage; infra, not an agent capability.",
+      "rationale": "Distributed storage; infra, not an agent capability.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "security-audit-skill": {
+      "upstream": "cloudflare/security-audit-skill",
+      "fork": "rosaldo/security-audit-skill",
+      "upstream_sha": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/security/security-appsec-engineer.md",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Multi-phase audit with isolated agents.",
+      "rationale": "Multi-phase audit with isolated agents; fits the appsec agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v1.66.8 7ecfa8d",
+      "evaluated": "baseline"
+    },
+    "SkillSpector": {
+      "upstream": "NVIDIA/SkillSpector",
+      "fork": "rosaldo/SkillSpector",
+      "upstream_sha": "9af01233e8f77a83c230829787e243e56d5c24e7",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/security/security-skill-inspector.md",
+      "ports": [
+        "SEC",
+        "FORGE"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Static scan of SKILL.md before import — the entry barrier for the 179 tools.",
+      "rationale": "Direct match with an agent already present on the rosaldo branch.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v1.66.7 4e40b57",
+      "evaluated": "baseline"
+    },
+    "slim": {
+      "upstream": "slimtoolkit/slim",
+      "fork": "rosaldo/slim",
+      "upstream_sha": "976805241c0000c0114b095e384657e0e98ccaaa",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Infra",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Container optimization; infra, not a skill.",
+      "rationale": "Container optimization; infra, not a skill.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Sonarr": {
+      "upstream": "Sonarr/Sonarr",
+      "fork": "rosaldo/Sonarr",
+      "upstream_sha": "03f822c78293981e6e1459fbce59d11476b2107f",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "PVR; not an AI tool.",
+      "rationale": "PVR; not an AI tool.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "sonicjs": {
+      "upstream": "SonicJs-Org/sonicjs",
+      "fork": "rosaldo/sonicjs",
+      "upstream_sha": "f6080f6d73bdfda5a762d7a1b1c1aa08681646d0",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Headless CMS; not an AI tool.",
+      "rationale": "Headless CMS; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "statsforecast": {
+      "upstream": "Nixtla/statsforecast",
+      "fork": "rosaldo/statsforecast",
+      "upstream_sha": "98ce313b089b6e3d29490d2764c9a366d7256d05",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/finance/finance-quant-trader.md",
+      "ports": [
+        "QUANT"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Time-series forecasting; quant analysis.",
+      "rationale": "Time-series forecasting; quant analysis.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "streamlit-example": {
+      "upstream": "streamlit/streamlit-example",
+      "fork": "rosaldo/streamlit-example",
+      "upstream_sha": "8bd2197e4ba68dd68127a264dc6708f0a96f23c8",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Example app; not an AI tool.",
+      "rationale": "Example app; not an AI tool.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "textbee": {
+      "upstream": "textbee/textbee",
+      "fork": "rosaldo/textbee",
+      "upstream_sha": "5e3b3700d03ec640db9f55d6916b5f2485aa7ae7",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "SMS gateway",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "SMS through Android; notifications for agents.",
+      "rationale": "SMS through Android; notifications for agents.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "tmux": {
+      "upstream": "tmux/tmux",
+      "fork": "rosaldo/tmux",
+      "upstream_sha": "11227a8264c72c6bcc23996aacac44ac64b9b63e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Terminal multiplexer; not an AI tool.",
+      "rationale": "Terminal multiplexer; not an AI tool.",
+      "licence": "ISC",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "trader-skill": {
+      "upstream": "Jakeschincariol/trader-skill",
+      "fork": "rosaldo/trader-skill",
+      "upstream_sha": "5189e79b9a480755a3733ac9713f5353981dbe18",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/finance/finance-quant-trader.md (risk contract)",
+      "ports": [
+        "QUANT"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Stock research: only the risk framework and the journal enter; signal/strategy rules stay in the private CeDeFi-Skills.",
+      "rationale": "Filter: only the risk contract, journal and paper-first enter the public agent; signal/strategy stay in the private CeDeFi-Skills.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v1.66.11 7e834bf",
+      "evaluated": "baseline"
+    },
+    "transporte-cargo-ai": {
+      "upstream": "marjoripomarole/transporte-cargo-ai",
+      "fork": "rosaldo/transporte-cargo-ai",
+      "upstream_sha": "88f738948d91d9d373c2e7c96fe07f8e6248634a",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Academic",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Prolog exercise; does not integrate with LLMs or agents.",
+      "rationale": "Prolog exercise; does not integrate with LLMs or agents.",
+      "licence": null,
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Turnitout-Humanizer": {
+      "upstream": "AhmadHassan-BTed/Turnitout-Humanizer",
+      "fork": "rosaldo/Turnitout-Humanizer",
+      "upstream_sha": "17c9908367922ae4c937304aa7f33668fc104de5",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Ethical risk",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Academic and detection risk; do not consolidate.",
+      "rationale": "Academic and detection risk; do not consolidate.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "TwinDesk": {
+      "upstream": "InukaAsith/TwinDesk",
+      "fork": "rosaldo/TwinDesk",
+      "upstream_sha": "366c5ae12c1f9bdb97a5222501fb120a95c4c86d",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Screen sharing; not an AI tool.",
+      "rationale": "Screen sharing; not an AI tool.",
+      "licence": "GPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Understand-Anything": {
+      "upstream": "Egonex-AI/Understand-Anything",
+      "fork": "rosaldo/Understand-Anything",
+      "upstream_sha": "b232f356446295e4eaa05b9b285e08ce5cd5e8a0",
+      "decision": "FUNDIR",
+      "destination": "INTEGRACAO",
+      "target": "Code graph MCP/plugin",
+      "ports": [
+        "CODE"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Guided tours ordered by dependency and a domain view — keep only for onboarding, with a local model.",
+      "rationale": "Interactive multi-agent graph; codebase analysis.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.5.1 0107af7",
+      "evaluated": "baseline"
+    },
+    "universal-modder": {
+      "upstream": "rehan-remade/universal-modder",
+      "fork": "rosaldo/universal-modder",
+      "upstream_sha": "a34eae75732d7fd5e7810abde188063e72829525",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/game-modding (new)",
+      "ports": [
+        "FAB",
+        "GAME"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Modding skills; requires own games and a fal key.",
+      "rationale": "Modding skills; requires own games and a fal key.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "unstract": {
+      "upstream": "Zipstack/unstract",
+      "fork": "rosaldo/unstract",
+      "upstream_sha": "dbebe044a4bbdbc5e6d0fad126f6a0a9c3accecf",
+      "decision": "COMPLEMENTAR",
+      "destination": "INTEGRACAO",
+      "target": "Extraction MCP",
+      "ports": [
+        "DOC",
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Structured JSON defined in natural language; a documented service, not a duplicate skill.",
+      "rationale": "PDF/image to structured JSON over MCP.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "vercel-skills": {
+      "upstream": "vercel-labs/skills",
+      "fork": "rosaldo/vercel-skills",
+      "upstream_sha": "71e158fd4abf3aa2f1c9d51d06e83d74a1cfa862",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Skills infra",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Skills-ecosystem CLI; infra, not a domain skill.",
+      "rationale": "Skills-ecosystem CLI; infra, not a domain skill.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "vgpu": {
+      "upstream": "vercel-labs/vgpu",
+      "fork": "rosaldo/vgpu",
+      "upstream_sha": "7bbd7bcd3ca3f51c9843a2df5d9a47a8b4791d98",
+      "decision": "FUNDIR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Typed WebGPU with a CLI for agents; rendering.",
+      "rationale": "Typed WebGPU with a CLI for agents; rendering.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "viem": {
+      "upstream": "wevm/viem",
+      "fork": "rosaldo/viem",
+      "upstream_sha": "419c43c4b6a892894698ec8bdd8d642422515f20",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Ethereum client in TS; reads and writes on chain.",
+      "rationale": "Ethereum client in TS; reads and writes on chain.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "VoiceStudio": {
+      "upstream": "debpalash/VoiceStudio",
+      "fork": "rosaldo/VoiceStudio",
+      "upstream_sha": "6a9c70d421b98309216f801453492b17722ed263",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/voice (merge with moonshine)",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Fully local voice cloning, voice design and dubbing; merge into skills/voice with moonshine — one primary tool per function.",
+      "rationale": "Complete local voice (cloning, dubbing, audiobooks); merge with moonshine in skills/voice to avoid a competing skill.",
+      "licence": "AGPL-3.0",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "WA-AKG": {
+      "upstream": "mrifqidaffaaditya/WA-AKG",
+      "fork": "rosaldo/WA-AKG",
+      "upstream_sha": "67acb95dd3a82e39ba870b24754ca6f2ca28e7ab",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "WhatsApp gateway",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Gateway with webhooks; connects an agent to WhatsApp.",
+      "rationale": "Gateway with webhooks; connects an agent to WhatsApp.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "wagmi": {
+      "upstream": "wevm/wagmi",
+      "fork": "rosaldo/wagmi",
+      "upstream_sha": "07cc6bffd33db61e026d7331ae608e8ac516ad96",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-frontend-developer.md",
+      "ports": [
+        "WEB3"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "React hooks for dApps; interface building block.",
+      "rationale": "React hooks for dApps; interface building block.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "Wan2GP": {
+      "upstream": "deepbeepmeep/WanGP",
+      "fork": "rosaldo/Wan2GP",
+      "upstream_sha": "5c3d1d9eff572128397cd26bcc5d6adaca38549a",
+      "decision": "NAO_INTEGRAR",
+      "destination": "INTEGRACAO",
+      "target": "Media generation backend",
+      "ports": [
+        "MEDIA",
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "Generative models on a modest GPU; integration via Deepy.",
+      "rationale": "Generative models on a modest GPU; integration via Deepy.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "webbrain": {
+      "upstream": "webbrain-one/webbrain",
+      "fork": "rosaldo/webbrain",
+      "upstream_sha": "89aff447a2f2fe442f2499fd57534d2eee8a4d30",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Reference catalog",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Competing browser agent; keep as a reference, no second browsing tool.",
+      "rationale": "Browser agent in a monorepo; agent-browser is already the primary browser tool in port WEB, so it enters only as an architecture reference.",
+      "licence": "NOASSERTION",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "whaticket-community": {
+      "upstream": "canove/whaticket-community",
+      "fork": "rosaldo/whaticket-community",
+      "upstream_sha": "cf047955a6f0d07002ed89c67d765c28d06f8d52",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Research",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Ticket-per-conversation pattern with multiple attendants, documented as a reference in port COMMS, without installing Node/MySQL/React.",
+      "rationale": "Self-hosted WhatsApp ticketing app; not an AI tool and duplicates the port COMMS inbox.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "whatsmeow": {
+      "upstream": "tulir/whatsmeow",
+      "fork": "rosaldo/whatsmeow",
+      "upstream_sha": "f9f3b1a41006e943fb35f90a72958c2415ec9a9c",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "WhatsApp Go library",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "Go base to connect an agent to WhatsApp.",
+      "rationale": "Go base to connect an agent to WhatsApp.",
+      "licence": "MPL-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "windows": {
+      "upstream": "dockur/windows",
+      "fork": "rosaldo/windows",
+      "upstream_sha": "013ea27498e0e820a46b3861a0fa047d5b19d846",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Infra",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Windows in Docker; infra, not an agent capability.",
+      "rationale": "Windows in Docker; infra, not an agent capability.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "witr": {
+      "upstream": "pranshuparmar/witr",
+      "fork": "rosaldo/witr",
+      "upstream_sha": "0e2b9c1eb7eced2ce377a73bf7dd533dd1285e83",
+      "decision": "ADOTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-devops-automator.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Traces the origin of processes and ports; diagnostics.",
+      "rationale": "Traces the origin of processes and ports; diagnostics.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "xiryn": {
+      "upstream": "SouravBeraAkaSpeed/xiryn",
+      "fork": "rosaldo/xiryn",
+      "upstream_sha": "c56fd59c642ef56a4fa9e697ed218581473529ad",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Harness/infra",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "high",
+      "technique": "Personal agent with a Docker desktop; infra and harness.",
+      "rationale": "Personal agent with a Docker desktop; infra and harness.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "xtool": {
+      "upstream": "xtool-org/xtool",
+      "fork": "rosaldo/xtool",
+      "upstream_sha": "27c3022a2c029a18c3ce25915b4233caf823d6a0",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Xcode replacement; not an AI tool.",
+      "rationale": "Xcode replacement; not an AI tool.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
+    "youtube-agent-skill": {
+      "upstream": "Jakeschincariol/youtube-agent-skill",
+      "fork": "rosaldo/youtube-agent-skill",
+      "upstream_sha": "a2feb2104981a375ffd4f87ee04f4f5344ac43c6",
+      "decision": "ADOTAR",
+      "destination": "SKILL",
+      "target": "skills/youtube (new)",
+      "ports": [
+        "MOTION",
+        "BIZ"
+      ],
+      "priority": "P1",
+      "effort": "medium",
+      "technique": "Complete operational package of 11 YouTube skills.",
+      "rationale": "11 YouTube skills; complete operational package.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "youtube-automation-agent": {
+      "upstream": "darkzOGx/youtube-automation-agent",
+      "fork": "rosaldo/youtube-automation-agent",
+      "upstream_sha": "77d2a207de3840ca24a77f27b193377fed24ebff",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/youtube (merge)",
+      "ports": [
+        "MOTION",
+        "BIZ"
+      ],
+      "priority": "P2",
+      "effort": "high",
+      "technique": "End-to-end flow: script → publishing → measurement.",
+      "rationale": "End-to-end YouTube agent; merge with youtube-agent-skill.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": "v2.2.0 0179376",
+      "evaluated": "baseline"
+    },
+    "yt-dlp": {
+      "upstream": "yt-dlp/yt-dlp",
+      "fork": "rosaldo/yt-dlp",
+      "upstream_sha": "7986d4ab8bc6437cad03d20c86013c9c9dc7514b",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Integration · skills/motion-studio (media ingestion)",
+      "ports": [
+        "MOTION",
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Media download CLI as an ingestion step; binary kept intact, out of the prompt.",
+      "rationale": "Download utility as an ingestion step before the render/edit pipeline; not an AI skill.",
+      "licence": "Unlicense",
+      "gate": null,
+      "delivered_in": "v2.3.0 8bae63a",
+      "evaluated": "baseline"
+    },
+    "zvec": {
+      "upstream": "alibaba/zvec",
+      "fork": "rosaldo/zvec",
+      "upstream_sha": "19b6ad83f75d3b56b1ddaf2bd10cdbc05719e4a5",
+      "decision": "ADOTAR",
+      "destination": "INTEGRACAO",
+      "target": "Embedded vector DB",
+      "ports": [
+        "RAG"
+      ],
+      "priority": "P2",
+      "effort": "medium",
+      "technique": "−47.3% input tokens and −58.6% tool calls on SWE-QA; compact previews with paths and lines.",
+      "rationale": "In-process vector DB; local RAG without a server.",
+      "licence": "Apache-2.0",
+      "gate": null,
+      "delivered_in": "v2.5.0 6049a9a",
+      "evaluated": "baseline"
+    }
+  }
+}
