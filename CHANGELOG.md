@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.8** (2026-12-07) · `docs` — remove CONTRIBUTING_zh-CN.md (the Chinese contributing guide); nothing in the repository links to it
 - **v3.0.7** (2026-12-07) · `fix` — installed content no longer cites repository paths — five agent and skill texts are reworded without a path, the Hermes router data drops source_path and its prompt the Source: line, and the install leak test now also rejects the old and new layout paths
 - **v3.0.6** (2026-12-07) · `docs` — documentation moves under docs/ — the generated catalog (docs/CATALOG.md), examples, the NEXUS strategy, the adapter and hook READMEs (docs/adapters/<id>.md, docs/hooks/<id>.md, which the adapter verifiers now read) and the hooks interference report
 - **v3.0.5** (2026-12-07) · `test` — the motion-studio skill's tests move to tests/skills/motion-studio/ (tests live in tests/, and the installed skill no longer carries them); install.sh removes the generated files an older clone keeps under skills/motion-studio/tests/
