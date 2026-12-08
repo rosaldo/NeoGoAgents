@@ -36,7 +36,7 @@ tracked per session. Without an env tag per agent, `agent-end` would stop nothin
 
 ## Registration
 
-`integrations/kimi/artifacts.registration.block` (marker `neogo-kimi-artifacts`, TOML
+`adapters/kimi/artifacts.registration.block` (marker `neogo-kimi-artifacts`, TOML
 comments), `artifacts.target` (`~/.kimi-code/config.toml`, no project-level file),
 `artifacts.install-dir` (`~/.kimi-code/neogo-artifacts`) and `artifacts.resource` (this
 `artifacts.mjs`). `./scripts/install.sh --tool kimi` appends one `[[hooks]]` per covered

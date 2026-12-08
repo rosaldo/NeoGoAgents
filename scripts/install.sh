@@ -4,7 +4,7 @@
 # install.sh -- Install The Agency agents into your local agentic tool(s).
 #
 # Converts the source agents into each selected tool's format on demand
-# (integrations/<tool>/, re-rendered when missing or stale) and copies the
+# (adapters/<tool>/, re-rendered when missing or stale) and copies the
 # result to that tool's config directory. One command does both steps: there is
 # no separate converter to run first.
 #
@@ -154,9 +154,9 @@ box_blank() { printf "  |%*s|\n" $BOX_INNER ''; }
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 AGENTS_ROOT="$REPO_ROOT/agents"
-INTEGRATIONS="$REPO_ROOT/integrations"
+INTEGRATIONS="$REPO_ROOT/adapters"
 # Converter output read by an install. An install points it at a scratch directory of its
-# own (main), so installing never writes into the checkout; --convert-only keeps integrations/.
+# own (main), so installing never writes into the checkout; --convert-only keeps adapters/.
 CONVERTED="$INTEGRATIONS"
 
 # Shared helpers (get_field, agent_slug, slugify, incr, ANSI + TUI primitives)
@@ -164,7 +164,7 @@ CONVERTED="$INTEGRATIONS"
 . "$SCRIPT_DIR/lib.sh"
 
 ALL_TOOLS=(claude-code copilot antigravity gemini-cli opencode openclaw cursor aider windsurf qwen zcode kimi codex osaurus hermes vibe)
-# Tools whose install is rendered from source agents into integrations/<tool>/
+# Tools whose install is rendered from source agents into adapters/<tool>/
 # before copying. claude-code and copilot install the source .md verbatim and
 # are deliberately absent. scripts/check-tools.sh compares this list to
 # tools.json so a converter can never be added without its catalog entry.
@@ -271,7 +271,7 @@ for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
 PY
   then
     rm -f "$tmp"
-    err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool integrations/tools.json"
+    err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool adapters/tools.json"
     exit 1
   fi
   while IFS=$'\x1f' read -r k u p du dp lb db dd de; do
@@ -658,7 +658,7 @@ resolve_tool_path() {
 
 # integration_ready <tool> — true when the tool's ACTUAL converter output is
 # present. "Any non-README file" is not enough: README.md plus registration/
-# verification files ship in several integrations/ dirs, so that heuristic
+# verification files ship in several adapters/ dirs, so that heuristic
 # skipped conversion and the installer then failed on the missing agents dir.
 integration_ready() {
   local tool="$1" d="$CONVERTED/$1"
@@ -814,7 +814,7 @@ do_list() {
   esac
 }
 
-# tool_declares_artifacts <tool> — true when the tool's adapter (hooks/ or integrations/,
+# tool_declares_artifacts <tool> — true when the tool's adapter (hooks/ or adapters/,
 # matched by the installer's own adapter table) declares an artifacts registration.
 tool_declares_artifacts() {
   ARTIFACTS_DECLARED=false
@@ -856,7 +856,7 @@ filter_scope() {
 # Conversion engine
 #
 # install.sh is the only entry point that converts agents. Installing a
-# converted tool renders its integration files into integrations/<tool>/ on
+# converted tool renders its integration files into adapters/<tool>/ on
 # demand (missing or stale), then copies them to the tool's destination. There
 # is no separate converter script to run first: `install.sh --tool <id>` is the
 # whole workflow, and installing several tools converts each selected tool and
@@ -1434,13 +1434,13 @@ agent_source_files() {
 }
 
 # remove_tool_output <tool> <out-root> — drop only what the converter generates
-# for that tool. Committed metadata under integrations/<tool>/ (README.md,
+# for that tool. Committed metadata under adapters/<tool>/ (README.md,
 # registration.block, target, verify.py, config examples) must survive: those
 # are tracked adapter files, not converter output.
 remove_tool_output() {
   local tool="$1" root="$2" dir
   # Defensive: tool names are plain slugs; refuse anything else so a future
-  # caller can never steer this rm -rf outside the integrations tree.
+  # caller can never steer this rm -rf outside the adapters tree.
   [[ "$tool" =~ ^[a-z0-9-]+$ ]] || { err "refusing non-slug tool name '$tool'"; return 1; }
   dir="$root/$tool"
   [[ -d "$dir" ]] || return 0
@@ -1536,11 +1536,32 @@ parallel_jobs_default() {
 # Preflight
 # ---------------------------------------------------------------------------
 check_integrations() {
-  # integrations/ is the conversion output tree. Converted tools recreate their
+  # adapters/ is the conversion output tree. Converted tools recreate their
   # own subdirectory on demand; a missing tree only costs the source-only
-  # assets (status line, hooks) that ship committed under integrations/.
+  # assets (status line, hooks) that ship committed under adapters/.
   [[ -d "$INTEGRATIONS" ]] || \
-    warn "integrations/ is missing — converted tools will recreate it; source-only assets under integrations/ (status line, hooks) are unavailable."
+    warn "adapters/ is missing — converted tools will recreate it; source-only assets under adapters/ (status line, hooks) are unavailable."
+}
+
+# clean_orphan_tree <old> <new> — a tree that moved to <new> leaves, in a clone that pulled the
+# move, only what earlier installs and test runs generated under <old> (ignored by git). Removes
+# each file whose <new> counterpart the current .gitignore ignores, then the empty directories;
+# anything else (a file of the user's) stays, with a warning. No-op outside a git checkout, when
+# <old> is absent, or when git still tracks files under <old>.
+clean_orphan_tree() {
+  local old="$1" new="$2" f
+  [[ -d "$REPO_ROOT/$old" ]] || return 0
+  git -C "$REPO_ROOT" rev-parse --is-inside-work-tree > /dev/null 2>&1 || return 0
+  [[ -z "$(git -C "$REPO_ROOT" ls-files -- "$old")" ]] || return 0
+  while IFS= read -r -d '' f; do
+    git -C "$REPO_ROOT" check-ignore -q --no-index -- "$new/${f#"$REPO_ROOT/$old/"}" && rm -f -- "$f"
+  done < <(find "$REPO_ROOT/$old" -type f -print0)
+  find "$REPO_ROOT/$old" -depth -type d -empty -delete 2> /dev/null
+  if [[ -d "$REPO_ROOT/$old" ]]; then
+    warn "$old/ was moved to $new/; generated files under it were removed, the rest is not git's — move or delete $REPO_ROOT/$old by hand"
+  else
+    ok "removed $old/ (generated files left by an older layout; the tree now lives in $new/)"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -2269,7 +2290,7 @@ install_antigravity() {
   local src="$CONVERTED/antigravity"
   local dest; dest="$(first_target < <(tool_targets antigravity "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/antigravity missing — rerun ./scripts/install.sh --tool antigravity"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/antigravity missing — rerun ./scripts/install.sh --tool antigravity"; return 1; }
   mkdir -p "$dest"
   local d
   while IFS= read -r -d '' d; do
@@ -2286,7 +2307,7 @@ install_osaurus() {
   local src="$CONVERTED/osaurus"
   local dest; dest="$(first_target < <(tool_targets osaurus "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/osaurus missing — rerun ./scripts/install.sh --tool osaurus"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/osaurus missing — rerun ./scripts/install.sh --tool osaurus"; return 1; }
   mkdir -p "$dest"
   local d
   while IFS= read -r -d '' d; do
@@ -2303,7 +2324,7 @@ install_gemini_cli() {
   local src="$CONVERTED/gemini-cli/agents"
   local dest; dest="$(first_target < <(tool_targets gemini-cli "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/gemini-cli/agents missing — rerun ./scripts/install.sh --tool gemini-cli"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/gemini-cli/agents missing — rerun ./scripts/install.sh --tool gemini-cli"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -2318,8 +2339,8 @@ install_opencode() {
   local src="$CONVERTED/opencode"
   local dest; dest="$(first_target < <(tool_targets opencode "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/opencode missing — rerun ./scripts/install.sh --tool opencode"; return 1; }
-  # Support both flat layout (integrations/opencode/*.md) and nested (integrations/opencode/agents/*.md)
+  [[ -d "$src" ]] || { err "adapters/opencode missing — rerun ./scripts/install.sh --tool opencode"; return 1; }
+  # Support both flat layout (adapters/opencode/*.md) and nested (adapters/opencode/agents/*.md)
   local search_dir="$src"
   [[ -d "$src/agents" ]] && search_dir="$src/agents"
   mkdir -p "$dest"
@@ -2351,7 +2372,7 @@ install_openclaw() {
     warn "OpenClaw: $old is a symlink — the old workspaces are not migrated; move them away by hand if they are ours"
     old=""
   fi
-  [[ -d "$src" ]] || { err "integrations/openclaw missing — rerun ./scripts/install.sh --tool openclaw"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/openclaw missing — rerun ./scripts/install.sh --tool openclaw"; return 1; }
   mkdir -p "$dest"
   if command -v openclaw >/dev/null 2>&1; then
     existing_agents=$'\n'"$(openclaw agents list --json 2>/dev/null | grep -o '"id"[[:space:]]*:[[:space:]]*"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/')"$'\n'
@@ -2392,7 +2413,7 @@ install_openclaw() {
     (( count++ )) || true
   done < <(find "$src" -mindepth 1 -maxdepth 1 -type d -print0)
   if (( count == 0 )); then
-    err "integrations/openclaw contains no generated workspaces — rerun ./scripts/install.sh --tool openclaw"
+    err "adapters/openclaw contains no generated workspaces — rerun ./scripts/install.sh --tool openclaw"
     return 1
   fi
   ok "OpenClaw: $count workspaces -> $dest"
@@ -2416,7 +2437,7 @@ install_cursor() {
   local src="$CONVERTED/cursor/rules"
   local dest; dest="$(first_target < <(tool_targets cursor "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/cursor missing — rerun ./scripts/install.sh --tool cursor"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/cursor missing — rerun ./scripts/install.sh --tool cursor"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -2430,7 +2451,7 @@ install_cursor() {
 install_aider() {
   local src="$CONVERTED/aider/CONVENTIONS.md"
   local dest; dest="$(first_target < <(tool_targets aider "$SCOPE"))"
-  [[ -f "$src" ]] || { err "integrations/aider/CONVENTIONS.md missing — rerun ./scripts/install.sh --tool aider"; return 1; }
+  [[ -f "$src" ]] || { err "adapters/aider/CONVENTIONS.md missing — rerun ./scripts/install.sh --tool aider"; return 1; }
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Aider: CONVENTIONS.md already exists at $dest (remove to reinstall)."
@@ -2445,7 +2466,7 @@ install_aider() {
 install_windsurf() {
   local src="$CONVERTED/windsurf/.windsurfrules"
   local dest; dest="$(first_target < <(tool_targets windsurf "$SCOPE"))"
-  [[ -f "$src" ]] || { err "integrations/windsurf/.windsurfrules missing — rerun ./scripts/install.sh --tool windsurf"; return 1; }
+  [[ -f "$src" ]] || { err "adapters/windsurf/.windsurfrules missing — rerun ./scripts/install.sh --tool windsurf"; return 1; }
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     warn "Windsurf: .windsurfrules already exists at $dest (remove to reinstall)."
@@ -2462,7 +2483,7 @@ install_qwen() {
   local dest; dest="$(first_target < <(tool_targets qwen "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/qwen missing — rerun ./scripts/install.sh --tool qwen"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/qwen missing — rerun ./scripts/install.sh --tool qwen"; return 1; }
 
   mkdir -p "$dest"
 
@@ -2483,7 +2504,7 @@ install_zcode() {
   local dest; dest="$(first_target < <(tool_targets zcode "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/zcode missing — rerun ./scripts/install.sh --tool zcode"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/zcode missing — rerun ./scripts/install.sh --tool zcode"; return 1; }
 
   mkdir -p "$dest"
 
@@ -2503,7 +2524,7 @@ install_kimi() {
   local dest; dest="$(first_target < <(tool_targets kimi "$SCOPE"))"
   local count=0
 
-  [[ -d "$src" ]] || { err "integrations/kimi missing — rerun ./scripts/install.sh --tool kimi"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/kimi missing — rerun ./scripts/install.sh --tool kimi"; return 1; }
 
   mkdir -p "$dest"
 
@@ -2525,7 +2546,7 @@ install_codex() {
   local src="$CONVERTED/codex/agents"
   local dest; dest="$(first_target < <(tool_targets codex "$SCOPE"))"
   local count=0
-  [[ -d "$src" ]] || { err "integrations/codex missing — rerun ./scripts/install.sh --tool codex"; return 1; }
+  [[ -d "$src" ]] || { err "adapters/codex missing — rerun ./scripts/install.sh --tool codex"; return 1; }
   mkdir -p "$dest"
   local f
   while IFS= read -r -d '' f; do
@@ -2542,7 +2563,7 @@ install_vibe() {
   local dest; dest="$(first_target < <(tool_targets vibe "$SCOPE"))"
   local count=0
   
-  [[ -d "$src_agents" && -d "$src_prompts" ]] || { err "integrations/vibe missing — rerun ./scripts/install.sh --tool vibe"; return 1; }
+  [[ -d "$src_agents" && -d "$src_prompts" ]] || { err "adapters/vibe missing — rerun ./scripts/install.sh --tool vibe"; return 1; }
   
   mkdir -p "$dest/agents" "$dest/prompts"
   
@@ -2795,7 +2816,7 @@ install_hermes() {
     dest="${dest%/}/neogoagents-router"
   fi
   [[ -f "$src/plugin.yaml" && -f "$src/__init__.py" && -f "$src/data/agents.json" ]] || {
-    err "integrations/hermes/neogoagents-router missing — rerun ./scripts/install.sh --tool hermes"
+    err "adapters/hermes/neogoagents-router missing — rerun ./scripts/install.sh --tool hermes"
     return 1
   }
   mkdir -p "$(dirname "$dest")"
@@ -2840,7 +2861,7 @@ PY
 # maestro_sync <tool> <scope> <0=plan|1=apply|2=remove|3=plan-remove> [all|lookup|artifacts]
 # — rule/adapter/companion sync for exactly one (tool, scope) pair; the 4th argument picks
 # which registrations (resources) of the adapter take part (default: all). The Python helper reads tools.json and
-# integrations/maestro-adapters.json (single sources of truth), validates EVERY
+# adapters/maestro-adapters.json (single sources of truth), validates EVERY
 # target in memory before writing, and is the only installation path.
 maestro_sync() {
   local tool="$1" scope="$2" apply="$3" resource="${4:-all}" project out kind label target action
@@ -2876,12 +2897,12 @@ EXIT_USAGE = 2
 EXIT_FAIL_CLOSED = 3
 EXIT_IO = 4
 
-RULE = ROOT / "integrations" / "maestro-agent-lookup.rule.md"
+RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 CLI = ROOT / "scripts" / "agent-lookup.py"
 INDEX = ROOT / "agents" / "agents.index.json"
-TOOLS = ROOT / "integrations" / "tools.json"
-ADAPTERS_TABLE = ROOT / "integrations" / "maestro-adapters.json"
-ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")
+TOOLS = ROOT / "adapters" / "tools.json"
+ADAPTERS_TABLE = ROOT / "adapters" / "maestro-adapters.json"
+ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "adapters")
 
 RULE_BEGIN = "<!-- BEGIN neogo-agent-lookup-rule -->"
 RULE_END = "<!-- END neogo-agent-lookup-rule -->"
@@ -3357,10 +3378,10 @@ def load_adapters():
                                   str(ADAPTERS_TABLE)))
     except json.JSONDecodeError as exc:
         error(EXIT_USAGE, "invalid ADAPTERS table (line %d column %d)"
-              % (exc.lineno, exc.colno), "fix integrations/maestro-adapters.json")
+              % (exc.lineno, exc.colno), "fix adapters/maestro-adapters.json")
     if not isinstance(table, list) or not table:
         error(EXIT_USAGE, "the ADAPTERS table is not a list of entries",
-              "use integrations/maestro-adapters.json with one object per adapter")
+              "use adapters/maestro-adapters.json with one object per adapter")
     canonical = canonical_ids()
     ids, targets = set(), set()
     for position, entry in enumerate(table, 1):
@@ -3374,7 +3395,7 @@ def load_adapters():
             error(EXIT_USAGE, "%s: invalid id: %r" % (label, ident), "use a kebab-case id")
         if ident in ids:
             error(EXIT_USAGE, "duplicated id in the ADAPTERS table: %s" % ident,
-                  "remove the repeated entry in integrations/maestro-adapters.json")
+                  "remove the repeated entry in adapters/maestro-adapters.json")
         ids.add(ident)
         if mode not in ADAPTER_MODES:
             error(EXIT_USAGE, "adapter %s: invalid modo: %r" % (ident, mode),
@@ -3398,7 +3419,7 @@ def load_adapters():
     if sorted(ids) != canonical:
         error(EXIT_USAGE, "ADAPTERS table differs from tools.json (missing=%s extra=%s)"
               % (sorted(set(canonical) - ids), sorted(ids - set(canonical))),
-              "restore the missing entries in integrations/maestro-adapters.json")
+              "restore the missing entries in adapters/maestro-adapters.json")
     return table
 
 
@@ -4038,6 +4059,8 @@ main() {
   build_selection
 
   check_integrations
+  # A clone that pulled the integrations/ -> adapters/ move keeps the old tree's generated files.
+  $DRY_RUN || clean_orphan_tree integrations adapters
 
   # Validate explicit tool(s). --tool accepts a comma-separated list (like
   # --division / --agent), e.g. --tool claude-code,cursor.
@@ -4106,7 +4129,7 @@ main() {
   fi
 
   # An install renders converter output into its own scratch directory, removed on exit:
-  # installing never writes into the checkout (integrations/ is only --convert-only's).
+  # installing never writes into the checkout (adapters/ is only --convert-only's).
   CONVERTED="$(mktemp -d "${TMPDIR:-/tmp}/neogo-convert.XXXXXX")" \
     || { err "cannot create a scratch directory for the converted files — check TMPDIR (${TMPDIR:-/tmp})"; exit 1; }
   trap 'rm -rf "$CONVERTED"' EXIT
@@ -4167,7 +4190,7 @@ main() {
       else uninstall_artifacts_bin only ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"} ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; fi
       # No adapter declares an artifacts registration: nothing else to remove (skip N uvx runs).
       compgen -G "$REPO_ROOT/hooks/*/artifacts.registration.block" >/dev/null \
-        || compgen -G "$REPO_ROOT/integrations/*/artifacts.registration.block" >/dev/null || exit 0
+        || compgen -G "$REPO_ROOT/adapters/*/artifacts.registration.block" >/dev/null || exit 0
     fi
     for _u in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
       maestro_sync "$_u" "$SCOPE" "$($DRY_RUN && echo 3 || echo 2)" "$_res" || exit 1
@@ -4292,7 +4315,7 @@ main() {
   box_row "${C_GREEN}${C_BOLD}${msg}${C_RESET}"
   box_bot
   printf "\n"
-  dim "  Integration files are rendered per install in a scratch directory; --convert-only writes them to integrations/."
+  dim "  Integration files are rendered per install in a scratch directory; --convert-only writes them to adapters/."
   printf "\n"
   [[ "$parallel_failed" == 0 ]] || { err "a parallel install worker failed — see its output above"; exit 1; }
   report_skill_refusals

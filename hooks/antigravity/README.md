@@ -27,7 +27,7 @@ a policy exit other than 0/5, a HOME that is unset, empty or relative (never res
 the cwd), a payload that is not a JSON object, a `cwd` that is not an absolute string (the hook's own cwd is used), a non-string `conversationId` and an argument
 too big to exec all end with one stderr line and exit 0, with no decision.
 
-## Registration (`integrations/antigravity/artifacts.*`)
+## Registration (`adapters/antigravity/artifacts.*`)
 
 Always user scope: the installer (`./scripts/install.sh --tool antigravity`) merges the block
 into `~/.gemini/config/hooks.json` (the doc's global level; `.agents/hooks.json` is the

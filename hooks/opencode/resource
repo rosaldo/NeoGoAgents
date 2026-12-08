@@ -9,5 +9,5 @@ hooks/claude/decide.mjs neogo-maestro-lookup-core.mjs
 hooks/opencode/harness.json neogo-maestro-lookup-harness.json
 scripts/agent-lookup.py neogo-maestro-lookup-agent-lookup.py
 agents/agents.index.json neogo-maestro-lookup-agents.index.json
-integrations/maestro-agent-lookup.rule.md neogo-maestro-lookup.rule.md
+adapters/maestro-agent-lookup.rule.md neogo-maestro-lookup.rule.md
 VERSION neogo-maestro-lookup.VERSION

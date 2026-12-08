@@ -796,11 +796,11 @@ The Agency works natively with Claude Code, and ships conversion + install scrip
 - **[Kimi Code](https://github.com/MoonshotAI/kimi-cli)** — YAML agent specs → `~/.config/kimi/agents/`
 - **[Codex](https://developers.openai.com/codex/overview)** — TOML custom agents → `~/.codex/agents/`
 - **Osaurus** -- `SKILL.md` skills -> `~/.osaurus/skills/`
-- **[Hermes](integrations/hermes/README.md)** -- lazy-router plugin -> `~/.hermes/plugins/`
-- **[Mistral Vibe](integrations/vibe/README.md)** — `.toml` agents + prompts → `~/.vibe/`
+- **[Hermes](adapters/hermes/README.md)** -- lazy-router plugin -> `~/.hermes/plugins/`
+- **[Mistral Vibe](adapters/vibe/README.md)** — `.toml` agents + prompts → `~/.vibe/`
 - **ZCode** — `.md` agent files → `~/.zcode/agents/`
 
-For the v2 runtime story, see the [integrations guide](integrations/README.md): the BYOK canonical stack (v2.5.0) and documented technique packs/fallbacks (v2.4.0) are detailed in [Runtime services and technique docs](integrations/README.md#runtime-services-and-technique-docs), split `.reference.md` cores (v2.1.0) in [Contributing](#-contributing), and the per-harness paths (v2.0.2) in the [location map](integrations/README.md#default-locations-per-harness). Those docs own the details; this section stays focused on choosing a tool.
+For the v2 runtime story, see the [integrations guide](adapters/README.md): the BYOK canonical stack (v2.5.0) and documented technique packs/fallbacks (v2.4.0) are detailed in [Runtime services and technique docs](adapters/README.md#runtime-services-and-technique-docs), split `.reference.md` cores (v2.1.0) in [Contributing](#-contributing), and the per-harness paths (v2.0.2) in the [location map](adapters/README.md#default-locations-per-harness). Those docs own the details; this section stays focused on choosing a tool.
 
 ---
 
@@ -892,7 +892,7 @@ Then activate in Claude Code:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [integrations/claude-code/README.md](integrations/claude-code/README.md) for details.
+See [adapters/claude-code/README.md](adapters/claude-code/README.md) for details.
 </details>
 
 <details>
@@ -909,7 +909,7 @@ Then activate in GitHub Copilot:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [integrations/github-copilot/README.md](integrations/github-copilot/README.md) for details.
+See [adapters/github-copilot/README.md](adapters/github-copilot/README.md) for details.
 </details>
 
 <details>
@@ -926,7 +926,7 @@ Activate in Gemini with Antigravity:
 @agency-frontend-developer review this React component
 ```
 
-See [integrations/antigravity/README.md](integrations/antigravity/README.md) for details.
+See [adapters/antigravity/README.md](adapters/antigravity/README.md) for details.
 </details>
 
 <details>
@@ -939,7 +939,7 @@ demand, so a fresh clone needs no separate conversion step.
 ./scripts/install.sh --tool gemini-cli --scope user
 ```
 
-See [integrations/gemini-cli/README.md](integrations/gemini-cli/README.md) for details.
+See [adapters/gemini-cli/README.md](adapters/gemini-cli/README.md) for details.
 </details>
 
 <details>
@@ -964,7 +964,7 @@ Activate in OpenCode:
 @backend-architect design this API.
 ```
 
-See [integrations/opencode/README.md](integrations/opencode/README.md) for details.
+See [adapters/opencode/README.md](adapters/opencode/README.md) for details.
 </details>
 
 <details>
@@ -982,7 +982,7 @@ Rules are auto-applied when Cursor detects them in the project. Reference them e
 Use the @security-engineer rules to review this code.
 ```
 
-See [integrations/cursor/README.md](integrations/cursor/README.md) for details.
+See [adapters/cursor/README.md](adapters/cursor/README.md) for details.
 </details>
 
 <details>
@@ -1000,7 +1000,7 @@ Then reference agents in your Aider session:
 Use the Frontend Developer agent to refactor this component.
 ```
 
-See [integrations/aider/README.md](integrations/aider/README.md) for details.
+See [adapters/aider/README.md](adapters/aider/README.md) for details.
 </details>
 
 <details>
@@ -1018,7 +1018,7 @@ Reference agents in Windsurf's Cascade:
 Use the Reality Checker agent to verify this is production ready.
 ```
 
-See [integrations/windsurf/README.md](integrations/windsurf/README.md) for details.
+See [adapters/windsurf/README.md](adapters/windsurf/README.md) for details.
 </details>
 
 <details>
@@ -1038,7 +1038,7 @@ The Hermes router is likewise renamed: `agency-agents-router` becomes `neogoagen
 `plugins.enabled` entry in `~/.hermes/config.yaml` is renamed in place (a backup is kept first).
 Run `openclaw gateway restart` after installation so the new agents are activated.
 
-See [integrations/openclaw/README.md](integrations/openclaw/README.md) for details.
+See [adapters/openclaw/README.md](adapters/openclaw/README.md) for details.
 
 </details>
 
@@ -1084,7 +1084,7 @@ kimi --agent-file ~/.config/kimi/agents/frontend-developer/agent.yaml \
      "Review this React component"
 ```
 
-See [integrations/kimi/README.md](integrations/kimi/README.md) for details.
+See [adapters/kimi/README.md](adapters/kimi/README.md) for details.
 
 </details>
 
@@ -1102,7 +1102,7 @@ Then reference the custom agent by name in Codex:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [integrations/codex/README.md](integrations/codex/README.md) for details.
+See [adapters/codex/README.md](adapters/codex/README.md) for details.
 </details>
 
 ---
@@ -1118,7 +1118,7 @@ When you add new agents or edit existing ones, regenerate all integration files:
 ```
 
 Installs regenerate stale outputs automatically; `--convert-only` is for
-refreshing the checked-out `integrations/` tree without installing anything.
+refreshing the checked-out `adapters/` tree without installing anything.
 
 ---
 

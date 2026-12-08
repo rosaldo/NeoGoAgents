@@ -205,7 +205,7 @@ section headers to automatically split agents into tool-specific formats.
 
 6. **🐍 Python via `uvx`**
    - Any Python your agent writes, runs or recommends goes through `uvx`: `uvx <tool>`, `uvx python -m …` or `uvx --with <package> python -c "…"`. Never `uv add`, `uv run`, `uv sync`, `uv tool install`, `pip` or a bare interpreter.
-   - Never `pip`, `pip3`, `pipx`, `python -m pip` — nor `uv pip`. `lint-agents.sh` rejects them in agent bodies; `scripts/check-python-tooling.py` also scans `.reference.md`, `skills/` (including extensionless scripts), `scripts/`, `integrations/`, CI, the repository root, `examples/`, `quant-engine/` and `.claude/`. Both run in the local commit gate and in CI.
+   - Never `pip`, `pip3`, `pipx`, `python -m pip` — nor `uv pip`. `lint-agents.sh` rejects them in agent bodies; `scripts/check-python-tooling.py` also scans `.reference.md`, `skills/` (including extensionless scripts), `scripts/`, `adapters/`, CI, the repository root, `examples/`, `quant-engine/` and `.claude/`. Both run in the local commit gate and in CI.
    - Agents with Python examples carry a `### Python Tooling (Agency convention)` block under Critical Rules
 
 ### External Services
@@ -234,14 +234,14 @@ quickstart guide wearing an agent costume does not.
 
 Want agency-agents to install into a new tool (a CLI, editor, or agent runtime)? First, **[open a Discussion](https://github.com/msitarzewski/agency-agents/discussions)** — new integration platforms are a "discuss first" change (see the PR Process below). Once there's alignment, a clean integration is small — usually **~5 files, never the converted output itself.** The just-merged Mistral Vibe integration is a good worked example to copy.
 
-`integrations/tools.json` is the single source of truth for the tool set, and `scripts/check-tools.sh` (CI) fails the build if any of the pieces below disagree. Run it — it names every place that must match.
+`adapters/tools.json` is the single source of truth for the tool set, and `scripts/check-tools.sh` (CI) fails the build if any of the pieces below disagree. Run it — it names every place that must match.
 
 **The checklist:**
 
-1. **`integrations/tools.json`** — add an entry with `id`, `label`, `kebab`, `format`, `installKind`, `dest`, plus detect/version/scope and display fields. **Reuse an existing `format`** if your tool's rendered files are byte-identical to another's (e.g. tools that consume `SKILL.md` share `"format": "skill-md"` — no new renderer needed). Set `installKind` to `per-agent`, `roster`, or `plugin`. Set `icon` to `null` unless the [app](https://github.com/msitarzewski/agency-agents-app) ships a brand SVG for it.
+1. **`adapters/tools.json`** — add an entry with `id`, `label`, `kebab`, `format`, `installKind`, `dest`, plus detect/version/scope and display fields. **Reuse an existing `format`** if your tool's rendered files are byte-identical to another's (e.g. tools that consume `SKILL.md` share `"format": "skill-md"` — no new renderer needed). Set `installKind` to `per-agent`, `roster`, or `plugin`. Set `icon` to `null` unless the [app](https://github.com/msitarzewski/agency-agents-app) ships a brand SVG for it.
 2. **`scripts/install.sh`** — add a `convert_<tool>()` renderer (or reuse a shared `format` renderer), register it in `CONVERT_TOOLS` + the tool list, and add an `install_<tool>()` with detection/labeling + `--help`.
-3. **`.gitignore`** — add a rule for your tool's generated output under `integrations/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `install.sh` and are **never committed** (see "Things we'll always close" below) — only `integrations/<tool>/README.md` is tracked. Match an existing per-tool entry.
-4. **`integrations/<tool>/README.md`** — a short doc for the integration (every tool has one; it's the only committed file in the tool's directory).
+3. **`.gitignore`** — add a rule for your tool's generated output under `adapters/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `install.sh` and are **never committed** (see "Things we'll always close" below) — only `adapters/<tool>/README.md` is tracked. Match an existing per-tool entry.
+4. **`adapters/<tool>/README.md`** — a short doc for the integration (every tool has one; it's the only committed file in the tool's directory).
 5. **Run `./scripts/check-tools.sh`** — it must pass. It cross-checks `tools.json` against `install.sh` and flags anything missing.
 6. **Run `./tests/test-install.sh`** — it must pass. It installs into throwaway
    sandboxes (never your real `$HOME`) and pins the installer's observable
@@ -261,7 +261,7 @@ Want agency-agents to install into a new tool (a CLI, editor, or agent runtime)?
    (forward-slash paths, LF line endings), so a Windows checkout produces the
    same file. CI runs it on every PR.
 
-If your PR commits the converted output (the generated `integrations/<tool>/*` files), CI and review will ask you to remove it and add the `.gitignore` rule instead.
+If your PR commits the converted output (the generated `adapters/<tool>/*` files), CI and review will ask you to remove it and add the `.gitignore` rule instead.
 
 ### What Makes a Great Agent?
 

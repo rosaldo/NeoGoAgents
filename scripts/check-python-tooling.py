@@ -4,7 +4,7 @@
 The Task 29 grep only looked at *.sh, *.py and *.md in the agent divisions, so
 seven extensionless scripts under skills/motion-studio/scripts/ kept `uv run`
 and the check still printed zero. This check walks every source area, including
-extensionless scripts, .reference.md files, skills/, integrations/, CI, the
+extensionless scripts, .reference.md files, skills/, adapters/, CI, the
 repository root, examples/, quant-engine/ and the PR template, and fails on any
 legacy invocation. It lives in the repo, runs in the commit gate, and has a
 versioned regression test (tests/test-python-tooling.py).
@@ -217,7 +217,7 @@ def main() -> int:
                        text_files(ROOT / "skills", all_files=True))
     total += scan_area("scripts", text_files(ROOT / "scripts", all_files=True))
     total += scan_area("tests", text_files(ROOT / "tests", all_files=True))
-    total += scan_area("integrations", text_files(ROOT / "integrations", all_files=True))
+    total += scan_area("adapters", text_files(ROOT / "adapters", all_files=True))
     total += scan_area(".github (incl. PR template)",
                        text_files(ROOT / ".github", all_files=True))
     total += scan_area(".claude", text_files(ROOT / ".claude", all_files=True))

@@ -42,7 +42,7 @@ to https://docs.grok.com/build/agents-window/hooks ("Grok Build", Agents Window 
 
 ## Registration
 
-The adapter root is `integrations/cursor/`. The lookup is repo-scoped; the artifacts
+The adapter root is `adapters/cursor/`. The lookup is repo-scoped; the artifacts
 registration is always user scope:
 - `artifacts.registration.block`: marker `neogo-cursor-artifacts`, top-level `"version": 1`
   (required by the page: "Must be a positive integer (use `1`)"), entries with `"neogo": "artifacts"`.

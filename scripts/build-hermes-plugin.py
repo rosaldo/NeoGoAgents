@@ -597,10 +597,10 @@ def build(repo_root: Path, out_dir: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--out", type=Path, default=None, help="Output directory, default integrations/hermes")
+    parser.add_argument("--out", type=Path, default=None, help="Output directory, default adapters/hermes")
     args = parser.parse_args()
     repo_root = args.repo_root.resolve()
-    out_dir = (args.out or (repo_root / "integrations" / "hermes")).resolve()
+    out_dir = (args.out or (repo_root / "adapters" / "hermes")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     count = build(repo_root, out_dir)
     print(count)

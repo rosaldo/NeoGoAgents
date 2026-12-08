@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # run-adapter-tests.sh — runs the tests of every harness adapter, found by glob: node for
-# hooks/*/*.test.mjs and integrations/*/*.test.mjs, Python (uvx, with pyyaml) for hooks/*/*_test.py,
+# hooks/*/*.test.mjs and adapters/*/*.test.mjs, Python (uvx, with pyyaml) for hooks/*/*_test.py,
 # bash for hooks/*/*.test.sh. A new adapter's tests join the gate and CI with no list to update.
 # Every file runs, all at once; each failure is shown, then the run fails.
 #
@@ -12,9 +12,9 @@ set -o pipefail   # no -u: bash 3.2 (macOS) treats an empty array as unset
 root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 command -v node > /dev/null || { echo "error: node not found — install Node.js to run the adapter tests" >&2; exit 1; }
 shopt -s nullglob
-tests=("$root"/hooks/*/*.test.mjs "$root"/integrations/*/*.test.mjs "$root"/hooks/*/*_test.py "$root"/hooks/*/*.test.sh)
+tests=("$root"/hooks/*/*.test.mjs "$root"/adapters/*/*.test.mjs "$root"/hooks/*/*_test.py "$root"/hooks/*/*.test.sh)
 if [[ ${#tests[@]} -eq 0 ]]; then
-  echo "error: no hooks/*/*.test.mjs, integrations/*/*.test.mjs, hooks/*/*_test.py or hooks/*/*.test.sh under $root — restore them" >&2
+  echo "error: no hooks/*/*.test.mjs, adapters/*/*.test.mjs, hooks/*/*_test.py or hooks/*/*.test.sh under $root — restore them" >&2
   exit 1
 fi
 for t in "${tests[@]}"; do

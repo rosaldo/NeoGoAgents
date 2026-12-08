@@ -2,7 +2,7 @@
 #
 # check-context.sh — guard the prompt-context budget of the canonical agents.
 #
-# Checks the SOURCE agent files under agents/ (not integrations/ or skills/ outputs):
+# Checks the SOURCE agent files under agents/ (not adapters/ or skills/ outputs):
 #   1. description > 140 chars                 -> ERROR
 #   2. core (body after frontmatter) > 12.000 bytes -> WARN (ERROR with --strict-core)
 #   3. sum of the 281 descriptions > 28.000 chars -> ERROR

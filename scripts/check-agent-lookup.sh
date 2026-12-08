@@ -10,17 +10,17 @@
 #   - o índice é REGENERADO em área temporária (cópia das entradas) e comparado
 #     byte a byte com agents/agents.index.json; divergência imprime diff e FAIL;
 #   - a regra efetiva nos blocos marcados das convenções é comparada byte a byte
-#     com integrations/maestro-agent-lookup.rule.md;
+#     com adapters/maestro-agent-lookup.rule.md;
 #   - com o sync fundido em `install_tool()` (T4, único caminho de instalação),
 #     a instalação é por par (tool, escopo), não global: uma convenção/adapter
 #     só é exigido quando há evidência local daquele par (artefatos declarados
 #     em tools.json no escopo correspondente, bloco/entry no próprio alvo ou
 #     companion instalado). Tool não instalada permanece PENDENTE/NA; uma vez
 #     instalada, ausência/divergência do seu próprio bloco/hook/companion/ponteiro
-#     é FAIL. Descoberta continua genérica em hooks/<id>/ e integrations/<id>/;
+#     é FAIL. Descoberta continua genérica em hooks/<id>/ e adapters/<id>/;
 #   - os companions declarados em <adapter>/resource são validados: fonte
 #     repo-relativa existente, nome instalado sem caminho e sem segundo path;
-#   - a tabela integrations/maestro-adapters.json (E.0) é iterada; os ids canonicos
+#   - a tabela adapters/maestro-adapters.json (E.0) é iterada; os ids canonicos
 #     vem de tools.json. Entrada removida, hardcode parcial de ids, alvo/escopo
 #     não resolvido ou adapter divergente da tabela = FAIL com diff;
 #   - blocos parciais/duplicados em qualquer arquivo auditado = FAIL imediato;
@@ -103,7 +103,7 @@ WORK = Path(sys.argv[3]).resolve()
 
 # Descoberta generica: qualquer id da tabela pode registrar em uma das duas
 # raizes. Nenhum id/caminho e fixo; duplo registro do mesmo id = ambiguidade.
-ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "integrations")
+ADAPTER_ROOTS = (ROOT / "hooks", ROOT / "adapters")
 
 NAMES_BEGIN = "<!-- BEGIN neogo-agent-names -->"
 NAMES_END = "<!-- END neogo-agent-names -->"
@@ -113,7 +113,7 @@ PAIRS = ((NAMES_BEGIN, NAMES_END), (RULE_BEGIN, RULE_END))
 
 INDEX = ROOT / "agents" / "agents.index.json"
 DIVISIONS = ROOT / "agents" / "divisions.json"
-TEMPLATE = ROOT / "integrations" / "maestro-agent-lookup.rule.md"
+TEMPLATE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
 REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
 SKILL = ROOT / "skills" / "maestro" / "SKILL.md"
@@ -128,8 +128,8 @@ CHECKER = ROOT / "scripts" / "check-agent-lookup.sh"
 INSTALL_TEXT = (LIVE_INSTALLER.read_text(encoding="utf-8", errors="replace")
                 if LIVE_INSTALLER.is_file() else "")
 CHECK_TEXT = CHECKER.read_text(encoding="utf-8", errors="replace") if CHECKER.is_file() else ""
-ADAPTERS_TABLE = ROOT / "integrations" / "maestro-adapters.json"
-TOOLS = ROOT / "integrations" / "tools.json"
+ADAPTERS_TABLE = ROOT / "adapters" / "maestro-adapters.json"
+TOOLS = ROOT / "adapters" / "tools.json"
 ADAPTER_FIELDS = {"id", "mode", "target", "scope", "verification"}
 ADAPTER_MODES = {"hook-capable", "instruction-driven"}
 ADAPTER_SCOPES = {"user", "repo"}
@@ -337,7 +337,7 @@ def load_adapters() -> list[dict]:
             fail(f"tabela ADAPTERS divergente de tools.json "
                  f"(tabela={len(ids)}, canonicos={len(canonical)}, "
                  f"faltam={missing}, extras={extra})")
-            show_diff("integrations/maestro-adapters.json ids",
+            show_diff("adapters/maestro-adapters.json ids",
                       dump_json(canonical), dump_json(sorted(ids)))
     return table
 
@@ -412,7 +412,7 @@ def check_static_hardcode() -> None:
             hits = sorted(set(token for token in quoted if token in canonical))
             if 2 <= len(hits) < len(canonical):
                 fail(f"{where} linha {lineno}: hardcode parcial de ids {hits}; "
-                     "iterar integrations/maestro-adapters.json")
+                     "iterar adapters/maestro-adapters.json")
                 show_diff(f"{where}: hardcode de ids", b"tabela ADAPTERS (sem ids fixos)\n",
                           (line + "\n").encode("utf-8", "replace"))
         for match in assignment.finditer(text):
@@ -428,7 +428,7 @@ def check_static_hardcode() -> None:
 
 def tracked_files() -> set[Path]:
     """Arquivos do repo (versionados ou novos nao ignorados); saida gerada pelo
-    conversor (gitignored, ex.: integrations/<tool>/agents/) nao e contrato do adapter."""
+    conversor (gitignored, ex.: adapters/<tool>/agents/) nao e contrato do adapter."""
     try:
         listed = subprocess.run(
             ["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard", "-z"],
@@ -511,7 +511,7 @@ def adapter_dirs() -> list[Path]:
 
 
 def discover_from_table():
-    """Mapeia hooks/<id>/ ou integrations/<id>/ a uma entrada da tabela."""
+    """Mapeia hooks/<id>/ ou adapters/<id>/ a uma entrada da tabela."""
     by_target = {resolve_target(entry["target"]): entry for entry in ADAPTERS
                  if isinstance(entry, dict) and isinstance(entry.get("target"), str)
                  and resolve_target(entry["target"]) is not None}
@@ -819,7 +819,7 @@ for _entry in ADAPTERS:
         _t = resolve_target(_entry["target"])
         if _t is not None:
             expected_rule_files.add(_t.resolve())
-# Tambem incluir alvos descobertos por adapters existentes (hooks/integrations).
+# Tambem incluir alvos descobertos por adapters existentes (hooks/adapters).
 for _item in MAPPING.values():
     _dir = _item.get("directory")
     if _dir is None:

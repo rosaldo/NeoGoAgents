@@ -2,7 +2,7 @@
 // and a fake project. The lookup is repo-scoped; the artifacts registration is always user
 // scope: ~/.cursor/hooks.json, with its copy in ~/.cursor/neogo-artifacts.
 // Never touches the real HOME, ~/.cursor or the checkout (the installer may re-render
-// integrations/, so it runs on a copy).
+// adapters/, so it runs on a copy).
 import test, { after } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"

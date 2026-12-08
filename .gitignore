@@ -64,47 +64,47 @@ TODO.md
 NOTES.md
 
 # Generated integration files — scripts/install.sh regenerates stale output on install
-# The scripts/ and integrations/*/README.md files ARE committed; only generated
+# The scripts/ and adapters/*/README.md files ARE committed; only generated
 # agent/skill files are excluded.
 # Per-tool conversion stamp (staleness marker written by install.sh)
-integrations/*/.convert-stamp
+adapters/*/.convert-stamp
 
-integrations/antigravity/agency-*/
-integrations/gemini-cli/skills/
-integrations/gemini-cli/gemini-extension.json
-integrations/gemini-cli/agents
-integrations/opencode/agents/
-integrations/cursor/rules/
-integrations/aider/CONVENTIONS.md
-integrations/windsurf/.windsurfrules
-integrations/openclaw/*
-integrations/qwen/agents/
-integrations/kimi/*/
-!integrations/openclaw/README.md
+adapters/antigravity/agency-*/
+adapters/gemini-cli/skills/
+adapters/gemini-cli/gemini-extension.json
+adapters/gemini-cli/agents
+adapters/opencode/agents/
+adapters/cursor/rules/
+adapters/aider/CONVENTIONS.md
+adapters/windsurf/.windsurfrules
+adapters/openclaw/*
+adapters/qwen/agents/
+adapters/kimi/*/
+!adapters/openclaw/README.md
 # OpenClaw adapter artifacts (rollout, not generated agent files)
-!integrations/openclaw/registration.block
-!integrations/openclaw/target
-!integrations/openclaw/verify.py
-!integrations/openclaw/verify-sandbox.py
-!integrations/openclaw/install-dir
-!integrations/openclaw/resource
-!integrations/openclaw/artifacts.mjs
-!integrations/openclaw/artifacts.test.mjs
-!integrations/openclaw/artifacts.registration.test.mjs
-!integrations/openclaw/artifacts.registration.block
-!integrations/openclaw/artifacts.target
-!integrations/openclaw/artifacts.install-dir
-!integrations/openclaw/artifacts.resource
-!integrations/openclaw/openclaw.plugin.json
-!integrations/kimi/README.md
-integrations/codex/agents/*
-integrations/osaurus/agency-*/
-integrations/hermes/neogoagents-router/
+!adapters/openclaw/registration.block
+!adapters/openclaw/target
+!adapters/openclaw/verify.py
+!adapters/openclaw/verify-sandbox.py
+!adapters/openclaw/install-dir
+!adapters/openclaw/resource
+!adapters/openclaw/artifacts.mjs
+!adapters/openclaw/artifacts.test.mjs
+!adapters/openclaw/artifacts.registration.test.mjs
+!adapters/openclaw/artifacts.registration.block
+!adapters/openclaw/artifacts.target
+!adapters/openclaw/artifacts.install-dir
+!adapters/openclaw/artifacts.resource
+!adapters/openclaw/openclaw.plugin.json
+!adapters/kimi/README.md
+adapters/codex/agents/*
+adapters/osaurus/agency-*/
+adapters/hermes/neogoagents-router/
 # converter output of releases before the router was renamed (left in older clones)
-integrations/hermes/agency-agents-router/
-integrations/vibe/agents/
-integrations/vibe/prompts/
-integrations/zcode/agents/
+adapters/hermes/agency-agents-router/
+adapters/vibe/agents/
+adapters/vibe/prompts/
+adapters/zcode/agents/
 graphify-out/
 
 # Prebuilt skill binaries land in bin/ and never go into git

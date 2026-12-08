@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.3** (2026-12-07) · `chore` — integrations/ is renamed adapters/; install.sh removes the generated files an older clone keeps under integrations/ (only what .gitignore ignores under adapters/), and the adapter test runner, the gate and CI find the adapters' tests under adapters/
 - **v3.0.2** (2026-12-07) · `chore` — tools.json and the Maestro adapter templates (maestro-adapters.json, maestro-agent-lookup.rule.md) move into integrations/ next to the adapters that use them; templates/ is gone
 - **v3.0.1** (2026-12-07) · `chore` — divisions.json and the agent index move to agents/ (agents/divisions.json, agents/agents.index.json); catalog/ is gone, and every reader, adapter resource and test points at the new paths
 - **v3.0.0** (2026-12-07) · `major` — agents live under agents/<division>/ (the 18 divisions moved from the repo root), and a division listed in divisions.json without its directory now stops install.sh and every check instead of dropping its agents in silence; the repository layout becomes agents/ skills/ adapters/ hooks/ scripts/ tests/ docs/, the Go engine module path becomes github.com/rosaldo/NeoGoAgents/skills/quant-engine, and install.sh --link removed in v2.37.22, exits 2

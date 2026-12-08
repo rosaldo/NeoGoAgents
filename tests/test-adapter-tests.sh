@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # test-adapter-tests.sh — canary for scripts/run-adapter-tests.sh: a deliberately broken adapter
-# test (node under hooks/ or integrations/, Python or shell under hooks/) fails the run, a passing
+# test (node under hooks/ or adapters/, Python or shell under hooks/) fails the run, a passing
 # tree passes, an empty one fails.
 # Runs on fake trees under $TMPDIR; never touches the checkout.
 set -o pipefail
@@ -21,13 +21,13 @@ broke='import test from "node:test"; import assert from "node:assert"; test("bro
 py_pass=$'import unittest\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        import yaml  # the runner provides pyyaml\n'
 py_broke=$'import unittest\n\nclass T(unittest.TestCase):\n    def test_broken(self):\n        self.assertEqual(1, 2)\n'
 
-mkdir -p "$work/good/hooks/a" "$work/good/integrations/b"
+mkdir -p "$work/good/hooks/a" "$work/good/adapters/b"
 printf '%s\n' "$pass" > "$work/good/hooks/a/x.test.mjs"
-printf '%s\n' "$pass" > "$work/good/integrations/b/y.test.mjs"
+printf '%s\n' "$pass" > "$work/good/adapters/b/y.test.mjs"
 printf '%s' "$py_pass" > "$work/good/hooks/a/x_test.py"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$work/good/hooks/a/x.test.sh"
 out="$("$RUN" "$work/good" 2>&1)"; rc=$?
-check 'a tree of passing hooks/ and integrations/ tests passes, every kind run' "$([[ $rc -eq 0 && "$out" == *'integrations/b/y.test.mjs'* && "$out" == *'hooks/a/x_test.py'* && "$out" == *'hooks/a/x.test.sh'* && "$out" == *'(4 files)'* ]] && echo 1 || echo 0)"
+check 'a tree of passing hooks/ and adapters/ tests passes, every kind run' "$([[ $rc -eq 0 && "$out" == *'adapters/b/y.test.mjs'* && "$out" == *'hooks/a/x_test.py'* && "$out" == *'hooks/a/x.test.sh'* && "$out" == *'(4 files)'* ]] && echo 1 || echo 0)"
 
 # Python and shell hook tests: a broken one fails the run and is named.
 for kind in z_test.py z.test.sh; do
@@ -38,7 +38,7 @@ for kind in z_test.py z.test.sh; do
   check "a broken hooks/*/$kind fails the run and is named" "$([[ $rc -ne 0 && "$out" == *"hooks/a/$kind failed"* ]] && echo 1 || echo 0)"
 done
 
-for dir in hooks integrations; do
+for dir in hooks adapters; do
   cp -R "$work/good" "$work/bad-$dir"
   mkdir -p "$work/bad-$dir/$dir/a"
   printf '%s\n' "$broke" > "$work/bad-$dir/$dir/a/z.test.mjs"

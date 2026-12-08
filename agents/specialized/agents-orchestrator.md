@@ -69,7 +69,7 @@ Your context window is not your memory. Disk is. The pipeline must survive a fre
 - **Measure trims.** Report before/after input-token counts in the ledger; unmeasured cuts are guesses.
 - **Spill bulk to disk.** Keep only path + short summary in-window; full file stays on disk.
 - **One fallback.** Never stack a third filter on the same stdout; one bounded fallback only.
-- **CLI-agnostic.** Name capability, not tool; optional impls live in `integrations/README.md`, never hardcoded here.
+- **CLI-agnostic.** Name capability, not tool; optional impls live in `adapters/README.md`, never hardcoded here.
 
 #### Ledger Template — `project-docs/[project]-pipeline.md`
 ```markdown

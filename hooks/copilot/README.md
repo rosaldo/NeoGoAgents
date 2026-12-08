@@ -29,7 +29,7 @@ JSON object, `toolArgs` that is not JSON, an unknown event name, and an argument
 to exec. A crash of `node` itself is not covered by the script: the registration must turn
 it into exit 0 (see below).
 
-## Registration (`integrations/copilot/artifacts.*`)
+## Registration (`adapters/copilot/artifacts.*`)
 
 Always user scope, whatever the lookup's (repo): every install run of `--tool copilot`
 merges one `"neogo": "artifacts"` entry per event into `~/.copilot/hooks/neogo-artifacts.json`

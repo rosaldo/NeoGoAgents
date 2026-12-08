@@ -160,7 +160,7 @@ gate() {
       sh -c 'cd "$1" && go vet ./... && go test -race -count=1 ./...' sh "$REPO_DIR/$engine"
   fi
 
-  # The harness adapters' tests (node --test), found by glob under hooks/ and integrations/;
+  # The harness adapters' tests (node --test), found by glob under hooks/ and adapters/;
   # none found fails the gate, like a missing check. CI runs the same script.
   run_check scripts/run-adapter-tests.sh
   run_check tests/test-adapter-tests.sh

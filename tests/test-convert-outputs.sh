@@ -438,7 +438,7 @@ def digest(entries):
 
 rows = [("agent", slug, digest(per_agent[slug])) for slug in sorted(slugs)]
 rows += [("tool", t, digest(per_tool[t])) for t in TOOLS]
-for c in ("agents/divisions.json", "integrations/tools.json", "strategy/runbooks.json"):
+for c in ("agents/divisions.json", "adapters/tools.json", "strategy/runbooks.json"):
     p = os.path.join(R, c)
     rows.append(("contract", c, sha(norm_bytes(open(p, "rb").read())) if os.path.exists(p) else "MISSING"))
 new = ("# convert-outputs manifest v2 — one line per agent (its output across every tool), one per tool\n"

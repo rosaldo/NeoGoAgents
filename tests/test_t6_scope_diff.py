@@ -57,7 +57,7 @@ def run_gate(repo: Path, scratch: Path) -> subprocess.CompletedProcess[str]:
 
 
 def copy_checkout(src: Path, dst: Path) -> None:
-    """Copy only the files git tracks: ignored outputs (integrations/*, caches) are
+    """Copy only the files git tracks: ignored outputs (adapters/*, caches) are
     not part of the checkout, and without .git the gate would scan them."""
     listed = subprocess.run(["git", "-C", str(src), "ls-files", "-z"],
                             capture_output=True, check=True).stdout.split(b"\0")

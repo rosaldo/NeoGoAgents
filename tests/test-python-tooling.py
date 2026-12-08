@@ -49,7 +49,7 @@ CASES = [
      "Setup: python -m venv .venv\n", True),
     ("mid-sentence-execute", "agents/div/a.md",
      "To train, execute python train.py\n", True),
-    ("json-command", "integrations/x/tool.json",
+    ("json-command", "adapters/x/tool.json",
      '{"command": "python", "args": ["-m", "venv"]}\n', True),
     ("dockerfile-cmd", "quant-engine/Dockerfile",
      'CMD ["python", "app.py"]\n', True),

@@ -37,7 +37,7 @@ JSON object, and an argument too big to exec (E2BIG).
 
 ## Registration
 
-`integrations/gemini-cli/artifacts.registration.block` (marker `neogo-gemini-cli-artifacts`,
+`adapters/gemini-cli/artifacts.registration.block` (marker `neogo-gemini-cli-artifacts`,
 every entry `"neogo": "artifacts"`), `artifacts.target`, `artifacts.install-dir` and
 `artifacts.resource`. The lookup is project scope; the artifacts registration is always user
 scope: every `--tool gemini-cli` install merges it into `~/.gemini/settings.json` (user

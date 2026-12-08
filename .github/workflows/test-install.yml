@@ -30,7 +30,7 @@ jobs:
         run: |
           git ls-files -co --exclude-standard '*.sh' | while read -r f; do bash -n "$f"; done
 
-      # Every harness adapter's node tests, found by glob (hooks/*/ and integrations/*/), plus
+      # Every harness adapter's node tests, found by glob (hooks/*/ and adapters/*/), plus
       # the canary that a broken one fails the run. commit.sh runs the same two scripts.
       - name: Adapter tests
         run: |

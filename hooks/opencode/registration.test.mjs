@@ -60,8 +60,8 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
       .replace('from "./decide.mjs"', `from "${prefix}/decide.mjs"`)
       .replace('new URL("../../scripts/agent-lookup.py", import.meta.url)',
         `new URL("${prefix}/scripts/agent-lookup.py", import.meta.url)`)
-      .replace('new URL("../../integrations/maestro-agent-lookup.rule.md", import.meta.url)',
-        `new URL("${prefix}/integrations/maestro-agent-lookup.rule.md", import.meta.url)`)
+      .replace('new URL("../../adapters/maestro-agent-lookup.rule.md", import.meta.url)',
+        `new URL("${prefix}/adapters/maestro-agent-lookup.rule.md", import.meta.url)`)
     assert.equal(/["']\/home\//.test(companion), false, "specifier absoluto vazou")
     writeFileSync(companionPath, companion)
 

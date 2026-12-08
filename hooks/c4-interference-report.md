@@ -28,7 +28,7 @@ Instrumentação: shim `uvx` em `/tmp/opencode/maestro-hook-dev/c4-shim/uvx` reg
 **Exit:** `0` (`c4-opencode.exit`); saída em `c4-opencode.out`.
 
 - O plugin real `hooks/opencode/index.mjs` registrou `context` e `execute.before` no ctx simulado; `runLookup` real (`uvx python`, `UV_OFFLINE=1`) foi usado.
-- `context`: 1 parte de texto, sha256 `92779ce8cf54880a6aaab38446935bcba9e57199e02fe8f112268a442013c2e7`, 314 bytes — idêntica a `integrations/maestro-agent-lookup.rule.md`; nenhum slug/descrição/ferramenta.
+- `context`: 1 parte de texto, sha256 `92779ce8cf54880a6aaab38446935bcba9e57199e02fe8f112268a442013c2e7`, 314 bytes — idêntica a `adapters/maestro-agent-lookup.rule.md`; nenhum slug/descrição/ferramenta.
 - Positivo: evento `{tool:"subagent", input:{prompt:"Qual agente devo usar? lookup: content creator"}}` → `{"changed":true,"query":"content creator","matches":5}`. Contagem de lookup: **0 antes do handler, 1 depois**; despacho simulado somente após essa contagem. Prompt reescrito contém o cabeçalho `[neogo-agent-lookup] ...` e o stdout do CLI. sha256 do trecho observado = `7f565125...` (igual ao CLI). `diff -u c4-cli-positive-trim.txt c4-opencode-observed.txt` → **exit 0, 0 bytes**.
 - Negativo A (`matches: []`): prompt `... lookup: zzzzqqqqxxxx impossivel` dispara lookup, o handler lança `lookup sem correspondencias no indice; delegacao bloqueada (sem fallback)`, prompt inalterado, **0 delegações**.
 - Negativo B (`C4_MODE=failuvx C4_FORCE_FAIL=1`, shim encerra 3): `lookup falhou (...)`, prompt inalterado, **0 delegações** (`c4-opencode-fail.out`, exit `0`).

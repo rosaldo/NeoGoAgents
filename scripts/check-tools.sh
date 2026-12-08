@@ -2,7 +2,7 @@
 #
 # check-tools.sh — enforce a single source of truth for the supported tool set.
 #
-# integrations/tools.json is canonical. This script fails if any of the following
+# adapters/tools.json is canonical. This script fails if any of the following
 # disagree with it:
 #   1. ALL_TOOLS in scripts/install.sh        (exact set — every installable tool)
 #   2. CONVERT_TOOLS in scripts/install.sh    (every converter tool must exist in tools.json)
@@ -20,7 +20,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-JSON="integrations/tools.json"
+JSON="adapters/tools.json"
 errors=0
 fail() { echo "ERROR $*"; errors=$((errors + 1)); }
 

@@ -298,8 +298,8 @@ assert_eq 1 "$([[ "$RUN_OUT" == *'Fix: rerun with --scope project'* ]] && echo 1
 # The artifacts registration is always user scope, whatever the lookup's scope: an
 # out-of-scope tool whose adapter declares one still gets exactly that registration, its
 # install-dir and the core it calls (K-M1: the core was only installed in user scope).
-ck_target="$(sed -n '1s|^~/||p' "$REPO_ROOT/integrations/cursor/artifacts.target")"
-ck_dir="$(sed -n '1s|^~/||p' "$REPO_ROOT/integrations/cursor/artifacts.install-dir")"
+ck_target="$(sed -n '1s|^~/||p' "$REPO_ROOT/adapters/cursor/artifacts.target")"
+ck_dir="$(sed -n '1s|^~/||p' "$REPO_ROOT/adapters/cursor/artifacts.install-dir")"
 ck_expect="$(printf '%s\n' bin/.neogo-agents-bin bin/neogo-artifacts "$ck_target" "$ck_dir/artifacts.mjs" | sort)"
 ck_files() { (cd "$1" && find . -type f | sed 's|^\./||' | sort); }
 assert_eq "$ck_expect" "$(ck_files "$home")" \
@@ -514,7 +514,7 @@ assert_eq 0 "$(count_md "$dest")" "a refused install writes nothing"
 # writes <division>-<slug>.md and codex writes <slug>.toml, so BOTH outputs must
 # survive in the shared --path — which is a stronger check than one tool's count
 # alone (a count of 1 cannot tell "two wrote, one clobbered" from "one wrote").
-# codex has no committed output (integrations/ is generated and gitignored), so
+# codex has no committed output (adapters/ is generated and gitignored), so
 # these cases let the installer convert.
 home="$(sandbox parallel-serial-control)"
 dest="$home/My [Agents]/dest dir"
@@ -923,12 +923,12 @@ for path in sorted(root.rglob("*")):
 PY
 }
 
-# snapshot_sources <dir> — like snapshot_tree, but without integrations/ and .git/.
-# integrations/ is generated output the installer refreshes on purpose; .git/ changes
+# snapshot_sources <dir> — like snapshot_tree, but without adapters/ and .git/.
+# adapters/ is generated output the installer refreshes on purpose; .git/ changes
 # whenever another process touches a worktree or the index. The contract this guards
 # is "no tracked source file changes".
 snapshot_sources() {
-  snapshot_tree "$1" | awk -F '\t' '$1 !~ /^(integrations|\.git)\//'
+  snapshot_tree "$1" | awk -F '\t' '$1 !~ /^(adapters|\.git)\//'
 }
 
 # changed_paths <before> <after> — relative paths whose sha256/size/mode/mtime
@@ -986,7 +986,7 @@ assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" "maestro --dry-run 
 snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-dry-repo.after"
 assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-dry-repo.before" \
   "$SANDBOX_ROOT/maestro-dry-repo.after" | wc -l | tr -d ' ')" \
-  "maestro --dry-run leaves the source tree (outside integrations/) identical"
+  "maestro --dry-run leaves the source tree (outside adapters/) identical"
 
 # Case 2: --tool opencode --scope user writes only the OpenCode pair.
 home="$(sandbox maestro-opencode-user)"
@@ -994,14 +994,14 @@ project="$(sandbox maestro-opencode-user-pwd)"
 snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.before"
 snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.before"
 # Delete any --convert-only output so this case proves install converts on its own, outside the repo.
-rm -rf "$REPO_ROOT/integrations/opencode/agents" "$REPO_ROOT/integrations/opencode/.convert-stamp"
+rm -rf "$REPO_ROOT/adapters/opencode/agents" "$REPO_ROOT/adapters/opencode/.convert-stamp"
 run_install_at "$home" "$project" --tool opencode --scope user
 assert_eq 0 "$RUN_STATUS" "--tool opencode --scope user exits 0"
 snapshot_sources "$REPO_ROOT" > "$SANDBOX_ROOT/maestro-opencode-repo.after"
 snapshot_tree "$home" > "$SANDBOX_ROOT/maestro-opencode-home.after"
 assert_eq 0 "$(diff "$SANDBOX_ROOT/maestro-opencode-repo.before" \
   "$SANDBOX_ROOT/maestro-opencode-repo.after" | wc -l | tr -d ' ')" \
-  "opencode install leaves the source tree (outside integrations/) identical"
+  "opencode install leaves the source tree (outside adapters/) identical"
 changed_paths "$SANDBOX_ROOT/maestro-opencode-home.before" \
   "$SANDBOX_ROOT/maestro-opencode-home.after" > "$SANDBOX_ROOT/maestro-opencode-home.changed"
 foreign=$(grep -vE '^(\.config/opencode/|bin/(neogo-artifacts|opencode|\.neogo-agents-bin)$)' "$SANDBOX_ROOT/maestro-opencode-home.changed" || true)
@@ -1019,8 +1019,8 @@ do
   [[ -f "$home/$expected" ]] && pass "opencode install wrote $expected" \
     || fail "opencode install wrote $expected" "missing"
 done
-assert_eq "1 0 0" "$([[ -f "$home/.config/opencode/agents/maestro.md" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/integrations/opencode/agents" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/integrations/opencode/.convert-stamp" ]] && echo 1 || echo 0)" \
-  "opencode install converts on demand into a scratch dir: agents installed, nothing written to integrations/"
+assert_eq "1 0 0" "$([[ -f "$home/.config/opencode/agents/maestro.md" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/adapters/opencode/agents" ]] && echo 1 || echo 0) $([[ -e "$REPO_ROOT/adapters/opencode/.convert-stamp" ]] && echo 1 || echo 0)" \
+  "opencode install converts on demand into a scratch dir: agents installed, nothing written to adapters/"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
   "opencode user install writes nothing under PWD"
 # Companion instalados devem ser autocontidos: nem caminho do checkout, nem
@@ -1111,10 +1111,10 @@ run_install_at "$home" "$project" --dry-run
 assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
   "user scope selects exactly 13 tools (maestro included)"
 # Lookup operations only: rule/import lines plus every op whose destination is a user-scope lookup
-# target of integrations/maestro-adapters.json. A label cannot tell: an artifacts registration that
+# target of adapters/maestro-adapters.json. A label cannot tell: an artifacts registration that
 # shares the lookup's file (settings.json, config.toml) is written in that same op, labelled artifacts,
 # while one in a file of its own is no lookup op.
-lk_alvos="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/integrations/maestro-adapters.json")"
+lk_alvos="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/adapters/maestro-adapters.json")"
 assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |import |adapter )' | H="$home" A="$lk_alvos" awk '
   BEGIN { n = split(ENVIRON["A"], t, "\n"); for (i = 1; i <= n; i++) lk[ENVIRON["H"] "/" t[i]] = 1 }
   / \((rule|import) / || ($2 in lk) { c++ } END { print c + 0 }')" \
@@ -1554,12 +1554,12 @@ mkdir -p "$gl_repo"
 tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$gl_repo" -xf -
 gl_cmd='"command": "node \"@NEOGO_INSTALL_DIR@/a.mjs\""'
 for gl_h in zcode openclaw hermes; do
-  printf '// fixture\n' > "$gl_repo/integrations/$gl_h/artifacts-fixture.mjs"
-  printf 'integrations/%s/artifacts-fixture.mjs a.mjs\n' "$gl_h" > "$gl_repo/integrations/$gl_h/artifacts.resource"
+  printf '// fixture\n' > "$gl_repo/adapters/$gl_h/artifacts-fixture.mjs"
+  printf 'adapters/%s/artifacts-fixture.mjs a.mjs\n' "$gl_h" > "$gl_repo/adapters/$gl_h/artifacts.resource"
 done
-printf '~/.zcode/cli/config.json\n' > "$gl_repo/integrations/zcode/artifacts.target"
-printf '~/.zcode/neogo-artifacts\n' > "$gl_repo/integrations/zcode/artifacts.install-dir"
-cat > "$gl_repo/integrations/zcode/artifacts.registration.block" <<EOF
+printf '~/.zcode/cli/config.json\n' > "$gl_repo/adapters/zcode/artifacts.target"
+printf '~/.zcode/neogo-artifacts\n' > "$gl_repo/adapters/zcode/artifacts.install-dir"
+cat > "$gl_repo/adapters/zcode/artifacts.registration.block" <<EOF
 "BEGIN neogo-zcode-artifacts": ""
 ,"version": 1
 ,"hooks": {"enabled": true, "events": {
@@ -1568,16 +1568,16 @@ cat > "$gl_repo/integrations/zcode/artifacts.registration.block" <<EOF
 }}
 ,"END neogo-zcode-artifacts": ""
 EOF
-printf '~/.openclaw/openclaw.json\n' > "$gl_repo/integrations/openclaw/artifacts.target"
-printf '~/.openclaw/neogo-artifacts\n' > "$gl_repo/integrations/openclaw/artifacts.install-dir"
-cat > "$gl_repo/integrations/openclaw/artifacts.registration.block" <<'EOF'
+printf '~/.openclaw/openclaw.json\n' > "$gl_repo/adapters/openclaw/artifacts.target"
+printf '~/.openclaw/neogo-artifacts\n' > "$gl_repo/adapters/openclaw/artifacts.install-dir"
+cat > "$gl_repo/adapters/openclaw/artifacts.registration.block" <<'EOF'
 "BEGIN neogo-openclaw-artifacts": ""
 ,"plugins": {"load": {"paths": ["@NEOGO_INSTALL_DIR@"]}}
 ,"END neogo-openclaw-artifacts": ""
 EOF
-printf '~/.hermes/plugins/neogo-artifacts\n' > "$gl_repo/integrations/hermes/artifacts.install-dir"
+printf '~/.hermes/plugins/neogo-artifacts\n' > "$gl_repo/adapters/hermes/artifacts.install-dir"
 printf '# <!-- BEGIN neogo-hermes-artifacts -->\n# plugin copy: @NEOGO_INSTALL_DIR@\n# neogo-append plugins.enabled neogo-artifacts\n# <!-- END neogo-hermes-artifacts -->\n' \
-  > "$gl_repo/integrations/hermes/artifacts.registration.block"
+  > "$gl_repo/adapters/hermes/artifacts.registration.block"
 gl_home="$(sandbox generic-layout-home)"; gl_pwd="$(sandbox generic-layout-pwd)"
 mkdir -p "$gl_home/.zcode/cli" "$gl_home/.openclaw" "$gl_home/.hermes"
 printf '%s\n' '{"theme": "x", "hooks": {"enabled": false, "events": {"PreToolUse": [{"matcher": "Read", "hooks": [{"type": "command", "command": "echo mine"}]}]}}}' \
@@ -1628,8 +1628,8 @@ assert_eq "0 0 zcode[v=1 enabled=False PreToolUse:Read:user strict=True theme=x]
   "$gl_rc $(gl_state) $(find "$gl_home" -name 'neogo-artifacts' | wc -l | tr -d ' ')" \
   "generic layout: --uninstall-artifacts twice removes only its entries, values and whole install-dirs (flags stay)"
 printf '"BEGIN neogo-zcode-artifacts": ""\n,"hooks": {"PreToolUse": [{"neogo": "artifacts"}]}\n,"END neogo-zcode-artifacts": ""\n' \
-  > "$gl_repo/integrations/zcode/artifacts.registration.block"
-printf 'repo:.zcode/cli/config.json\n' > "$gl_repo/integrations/zcode/artifacts.target"
+  > "$gl_repo/adapters/zcode/artifacts.registration.block"
+printf 'repo:.zcode/cli/config.json\n' > "$gl_repo/adapters/zcode/artifacts.target"
 gl_run --tool zcode --scope project
 assert_eq "1" "$([[ "$RUN_STATUS" != 0 && "$RUN_OUT" == *"always user scope"* ]] && echo 1 || echo 0)" \
   "generic layout: an artifacts target outside the user scope fails with the fix"
@@ -1766,7 +1766,7 @@ all_refs="$(repo_refs "$home" "$project")"
 # Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
 # zero referencias numa instalacao parcial nao prova nada.
 all_missing=0
-for all_spec_file in "$all_repo"/hooks/*/install-dir "$all_repo"/integrations/*/install-dir; do
+for all_spec_file in "$all_repo"/hooks/*/install-dir "$all_repo"/adapters/*/install-dir; do
   all_spec="$(tr -d '\n' < "$all_spec_file")"
   case "$all_spec" in
     "~/"*)   all_dir="$home/${all_spec#\~/}" ;;
@@ -2081,7 +2081,7 @@ assert_eq "0 0 x other neogoagents-router 0 0" "$hy_rc $(hy_yaml) $(grep -c 'neo
 fi
 if in_part 4; then
 # Case: installing never writes into the checkout, not even ignored files (owner, 2026-12-03):
-# the converter used to render integrations/<tool>/ in the repo. A git copy of the tracked
+# the converter used to render adapters/<tool>/ in the repo. A git copy of the tracked
 # files installs every tool in both scopes; git status --ignored stays empty.
 cl_repo="$(sandbox clean-repo)/NeoGoAgents"; mkdir -p "$cl_repo"
 git -C "$REPO_ROOT" ls-files -z | (cd "$REPO_ROOT" && tar --null -T - -cf -) | tar -C "$cl_repo" -xf -
@@ -2094,14 +2094,14 @@ assert_eq "0 0 0" "$cl_rc $(git -C "$cl_repo" status --porcelain --ignored | wc 
   "install of every tool (user and project scope) leaves git status --ignored of the checkout empty"
 $VERBOSE && git -C "$cl_repo" status --porcelain --ignored | head -20
 # The vibe verifier reads only the files git tracks or would track: converter output that
-# --convert-only renders into the ignored integrations/vibe/prompts/ is not the adapter's,
+# --convert-only renders into the ignored adapters/vibe/prompts/ is not the adapter's,
 # while a new untracked file there still is.
 cl_marker="<!-- BEGIN neogo-""agent-names -->"
-mkdir -p "$cl_repo/integrations/vibe/prompts"
-printf '%s\n' "$cl_marker" > "$cl_repo/integrations/vibe/prompts/maestro.md"
-uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc="$?"
-printf '%s\n' "$cl_marker" > "$cl_repo/integrations/vibe/new-file.md"
-uvx python "$cl_repo/integrations/vibe/verify.py" >/dev/null 2>&1; cl_rc+=" $?"
+mkdir -p "$cl_repo/adapters/vibe/prompts"
+printf '%s\n' "$cl_marker" > "$cl_repo/adapters/vibe/prompts/maestro.md"
+uvx python "$cl_repo/adapters/vibe/verify.py" >/dev/null 2>&1; cl_rc="$?"
+printf '%s\n' "$cl_marker" > "$cl_repo/adapters/vibe/new-file.md"
+uvx python "$cl_repo/adapters/vibe/verify.py" >/dev/null 2>&1; cl_rc+=" $?"
 assert_eq "0 3" "$cl_rc" \
   "vibe verify: ignored converter output does not count, a new untracked adapter file does"
 
@@ -2191,6 +2191,21 @@ RUN_OUT="$(cd "$mc_home" && PATH="$mc_bin:$PATH" HOME="$mc_home" "$INSTALL" --no
 assert_eq "1 1" \
   "$([[ "$RUN_STATUS" -ne 0 ]] && echo 1 || echo 0) $([[ -f "$mc_old/plugin.yaml" && -f "$mc_old/data/agents.json" ]] && echo 1 || echo 0)" \
   "hermes: a failed copy of neogoagents-router fails the install and keeps the old router"
+fi
+if in_part 5; then
+# A clone that pulled a layout move keeps the old tree's generated (git-ignored) files: install
+# removes exactly those, judged by the .gitignore rule of the new path, and keeps a user's file.
+oc_repo="$(sandbox orphan-tree)/repo"
+mkdir -p "$oc_repo/old/x/gen" "$oc_repo/gone/y"
+git -C "$oc_repo" init -q
+printf 'new/x/gen/\nnew/y/\n' > "$oc_repo/.gitignore"
+printf 'g\n' > "$oc_repo/old/x/gen/a.md"; printf 'm\n' > "$oc_repo/old/x/mine.txt"; printf 'g\n' > "$oc_repo/gone/y/b.md"
+oc_out="$( (. "$INSTALL"; REPO_ROOT="$oc_repo"; clean_orphan_tree old new; clean_orphan_tree gone new) 2>&1)"
+assert_eq "0 1 0" \
+  "$([[ -e "$oc_repo/old/x/gen" ]] && echo 1 || echo 0) $([[ -f "$oc_repo/old/x/mine.txt" ]] && echo 1 || echo 0) $([[ -e "$oc_repo/gone" ]] && echo 1 || echo 0)" \
+  "an orphan tree loses only its ignored files; a tree left empty is removed"
+assert_eq 1 "$([[ "$oc_out" == *"move or delete $oc_repo/old by hand"* ]] && echo 1 || echo 0)" \
+  "an orphan tree with a user's file is reported, not deleted"
 fi
 # ---------------------------------------------------------------------------
 echo ""
