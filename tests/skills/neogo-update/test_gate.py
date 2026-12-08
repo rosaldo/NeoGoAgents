@@ -20,6 +20,10 @@ TOOLS = ("bash", "env", "git", "jq", "date", "sed", "awk", "grep", "sort", "comm
 # Installers the gate must never call; the leading "never" is how the repo's no-pip lint reads a prohibition.
 INSTALLERS = "never pip pip3 uv curl wget".split()[1:]
 COPIED = "This sentence is long enough to count as a verbatim copied line of text."
+# Lines over 50 characters with no prose: a frame, an MCP import, Go boilerplate.
+BOILERPLATE = ("┌" + "─" * 60 + "┐\n"
+               'import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";\n'
+               "\tctx, cancel := context.WithCancel(context.Background())\n")
 FAKE_GH = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$LOG"
 for a in "$@"; do case "$a" in repos/*/license) up="${a#repos/}"; up="${up%/license}" ;; esac; done
@@ -61,7 +65,7 @@ class GateTest(unittest.TestCase):
         self.items = []
         self.target = self.tmp / "target"
         self.target.mkdir()
-        (self.target / "agent.md").write_text(f"# agent\n{COPIED}\nshort line\n")
+        (self.target / "agent.md").write_text(f"# agent\n{COPIED}\nshort line\n{BOILERPLATE}")
         self.out = self.tmp / "out"
         self.scratch = self.tmp / "scratch"
 
@@ -177,7 +181,7 @@ class GateTest(unittest.TestCase):
         self.assertIn("code", self.report("mit")["licence"]["allowed"])
 
     def test_a_copied_long_line_is_flagged(self):
-        self.upstream("src", {"README.md": f"intro\n   {COPIED}   \nshort line\n"})
+        self.upstream("src", {"README.md": f"intro\n   {COPIED}   \nshort line\n{BOILERPLATE}"})
         self.assertEqual(0, self.run_gate("--verbatim-against", str(self.target)).returncode)
         verb = self.report("src")["verbatim"]
         self.assertEqual(1, verb["lines"])

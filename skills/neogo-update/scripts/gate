@@ -7,7 +7,7 @@
 # For every candidate with needs_gate=true: a depth-1 snapshot of the upstream at the
 # detected commit, in a scratch dir with a fake HOME/XDG/git/uv config; nothing in it is
 # executed. Then (a) SkillSpector, pinned, static only (--no-llm); (b) the licence from
-# GitHub (GET); (c) lines over 50 characters of each --verbatim-against path found
+# GitHub (GET); (c) prose lines (over 50 characters, 6+ plain words) of each --verbatim-against path found
 # verbatim in the snapshot; (d) govulncheck, pinned, when the snapshot is a Go module.
 # Writes <out>/gate/<name>.json per item plus <out>/gate/summary.json, and deletes the
 # scratch dir at the end. The posture it records is a starting point: the verdict
@@ -127,9 +127,15 @@ skillspector() {  # <dir> <report> — prints the static_scan JSON object
   fi
 }
 
-long_lines() { grep -rIh --exclude-dir=.git '' "$@" 2> /dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | awk 'length > 50' | LC_ALL=C sort -u; }
+# Only prose counts (over 50 chars and 6+ plain words): frames, imports and code
+# boilerplate that any two repos share are not a copy.
+long_lines() {
+  grep -rIh --exclude-dir=.git '' "$@" 2> /dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+    | awk 'length > 50 { w = 0; for (i = 1; i <= NF; i++) if ($i ~ /^[[:alpha:]][[:lower:]]+[,.;:!?]?$/) w++; if (w >= 6) print }' \
+    | LC_ALL=C sort -u
+}
 
-verbatim() {  # <snapshot> — lines over 50 chars of the --verbatim-against paths found in the snapshot
+verbatim() {  # <snapshot> — prose lines of the --verbatim-against paths found in the snapshot
   [[ ${#VERBATIM[@]} -gt 0 ]] || { jq -n '{checked: false}'; return; }
   local shared="$1.shared.txt"
   LC_ALL=C comm -12 <(long_lines "${VERBATIM[@]}") <(long_lines "$1") > "$shared"

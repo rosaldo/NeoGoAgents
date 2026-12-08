@@ -49,7 +49,7 @@ Apply in order; the first rule that decides ends the evaluation, and the item's 
 | R4 | It must fit one of the ledger's ports. No port ⇒ `NAO_INTEGRAR`, or "new port" as an owner decision, never the skill's. |
 | R5 | One function, one primary tool. The port has a primary: a distinct sub-gap ⇒ `COMPLEMENTAR`; same function and better ⇒ `FUNDIR`, showing what leaves; same function, not better ⇒ `NAO_INTEGRAR`. No primary ⇒ `ADOTAR`. |
 | R6 | Cheapest destination first: `EXPANSAO` of an existing agent (2–5 lines) > `SKILL` > `INTEGRACAO` (BYOK doc) > `AGENTE`. A new agent must say why no existing agent covers it. |
-| R7 | Distilled technique only: verbatim check at 0 lines over 50 characters; upstream scripts, binaries and models never enter the repo. |
+| R7 | Distilled technique only: verbatim check at 0 prose lines over 50 characters (frames, imports and code boilerplate do not count); upstream scripts, binaries and models never enter the repo. |
 | R8 | BYOK: a paid service or key ⇒ the user brings the key, the repo installs nothing, the cost is explicit, no key is versioned. |
 | R9 | Context: keep the catalog and the target agent within the `check-context.sh` budget; the excess goes to the `.reference.md`. |
 | R10 | Runtime: Python only through `uvx`; an unpinned dependency gets the guardrail "pin it". |

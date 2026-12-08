@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.6.4** (2026-12-08) · `fix` — neogo-update gate counts as verbatim only prose lines (over 50 characters and 6+ words), not frames, imports or code boilerplate
 - **v3.6.3** (2026-12-08) · `fix` — neogo-update gate runs govulncheck with CGO_ENABLED=0 in its isolated environment (go list cannot process the upstream's cgo)
 - **v3.6.2** (2026-12-08) · `fix` — neogo-update gate refuses a sha that is not a 40-hex commit before any fetch, so a ref or an option never reaches git
 - **v3.6.1** (2026-12-08) · `test` — the neogo-update gate test without uvx proves nothing is installed: fake package installers, uv, curl and wget on the PATH record any attempt, and they are listed as a prohibition so the Python tooling lint passes
