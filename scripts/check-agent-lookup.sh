@@ -114,10 +114,10 @@ PAIRS = ((NAMES_BEGIN, NAMES_END), (RULE_BEGIN, RULE_END))
 INDEX = ROOT / "catalog" / "agents.index.json"
 DIVISIONS = ROOT / "divisions.json"
 TEMPLATE = ROOT / "templates" / "maestro-agent-lookup.rule.md"
-CORE = ROOT / "specialized" / "agents-orchestrator.md"
-REFERENCE = ROOT / "specialized" / "agents-orchestrator.reference.md"
+CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
+REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
 SKILL = ROOT / "skills" / "maestro" / "SKILL.md"
-CORE_REL = "specialized/agents-orchestrator.md"
+CORE_REL = "agents/specialized/agents-orchestrator.md"
 GENERATOR = ROOT / "scripts" / "build-agent-index.py"
 
 # Unico caminho de instalacao vivo: install_tool() em scripts/install.sh.
@@ -745,14 +745,14 @@ if DIVISIONS.is_file() and GENERATOR.is_file() and payload is not None:
         shutil.copy2(DIVISIONS, mirror / "divisions.json")
         copied = 0
         for division in divisions:
-            source = ROOT / str(division)
+            source = ROOT / "agents" / str(division)
             if not source.is_dir():
                 fail(f"diretorio da divisao '{division}' ausente na copia de entrada")
                 continue
             for md in sorted(source.rglob("*.md")):
                 if not md.is_file():
                     continue
-                target = mirror / str(division) / md.relative_to(source)
+                target = mirror / "agents" / str(division) / md.relative_to(source)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(md, target)
                 copied += 1

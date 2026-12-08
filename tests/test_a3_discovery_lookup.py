@@ -74,8 +74,8 @@ def copy_inputs(tmp: Path) -> Path:
     shutil.copy2(LOOKUP, tmp_ng / "scripts" / "agent-lookup.py")
     divisions = json.loads((NG / "divisions.json").read_text(encoding="utf-8"))["divisions"]
     for div in divisions:
-        src = NG / div
-        dst = tmp_ng / div
+        src = NG / "agents" / div
+        dst = tmp_ng / "agents" / div
         if not src.is_dir():
             fail(f"missing division dir: {src}")
         shutil.copytree(src, dst)

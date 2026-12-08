@@ -2,7 +2,7 @@
 #
 # check-context.sh — guard the prompt-context budget of the canonical agents.
 #
-# Checks the SOURCE agent files (not integrations/ or skills/ outputs):
+# Checks the SOURCE agent files under agents/ (not integrations/ or skills/ outputs):
 #   1. description > 140 chars                 -> ERROR
 #   2. core (body after frontmatter) > 12.000 bytes -> WARN (ERROR with --strict-core)
 #   3. sum of the 281 descriptions > 28.000 chars -> ERROR
@@ -20,7 +20,6 @@ strict=0
 
 JSON="divisions.json"
 CATALOG="CATALOG.md"
-EXCLUDED=(integrations skills scripts quant-engine dist strategy examples .claude)
 
 errors=0
 warnings=0
@@ -41,14 +40,6 @@ is_division() {
   printf '%s\n' "$divisions" | grep -Fxq "$base"
 }
 
-is_excluded() {
-  local base="$1" ex
-  for ex in "${EXCLUDED[@]}"; do
-    [[ "$base" == "$ex" ]] && return 0
-  done
-  return 1
-}
-
 ARTIFACTS="$PWD/scripts/artifacts.sh"
 info="$("$ARTIFACTS" sandbox --label check-context --purpose "context budget scratch")"
 IFS=$'\t' read -r ART_ID tmp ART_ROOT ART_OWNED ART_TOOL ART_PLAN <<< "$info"
@@ -65,12 +56,11 @@ trap artifacts_cleanup EXIT
 : > "$tmp/catalog"
 
 while IFS= read -r f; do
-  base="${f#./}"; base="${base%%/*}"
+  base="${f#agents/}"; base="${base%%/*}"
   [[ "$f" == *.md ]] || continue
   # Split reference files carry no frontmatter and are inlined by the install converters.
   [[ "$f" == *.reference.md ]] && continue
   is_division "$base" || continue
-  is_excluded "$base" && continue
   agents=$((agents + 1))
 
   desc="$(awk '/^description:[ \t]*/{sub(/^description:[ \t]*/, ""); print; exit}' "$f")"
@@ -88,7 +78,7 @@ while IFS= read -r f; do
       warn "$f: core >12.000 bytes"
     fi
   fi
-done < <(find . -path ./.git -prune -o -type f -name '*.md' -print | LC_ALL=C sort)
+done < <(find agents -type f -name '*.md' -print | LC_ALL=C sort)
 
 [[ "$desc_total" -le 28000 ]] || fail "description budget: $desc_total chars (max 28000)"
 

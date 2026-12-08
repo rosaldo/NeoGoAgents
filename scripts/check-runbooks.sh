@@ -14,7 +14,7 @@
 #   4. a runbook `slug` is duplicated
 #
 # Slugs are the agent .md filename stem (the corpus id), e.g.
-# engineering/engineering-frontend-developer.md -> "engineering-frontend-developer".
+# agents/engineering/engineering-frontend-developer.md -> "engineering-frontend-developer".
 # Uses uvx python (already required by check-agent-originality.sh) for JSON; no jq,
 # so it runs the same on macOS and CI. Mirrors scripts/check-divisions.sh.
 #
@@ -42,10 +42,9 @@ try:
 except json.JSONDecodeError as e:
     print(f"ERROR {JSON} is not valid JSON: {e}"); sys.exit(1)
 
-# Real slugs = filename stems of tracked agent .md files under division dirs.
-NON_DIVISION = {"integrations", "examples", "strategy", "scripts", ".github"}
-tracked = subprocess.check_output(["git", "ls-files", "*/*.md"]).decode().splitlines()
-real = {os.path.basename(p)[:-3] for p in tracked if p.split("/")[0] not in NON_DIVISION}
+# Real slugs = filename stems of tracked agent .md files under agents/<division>/.
+tracked = subprocess.check_output(["git", "ls-files", "agents/*/*.md"]).decode().splitlines()
+real = {os.path.basename(p)[:-3] for p in tracked}
 
 runbooks = data.get("runbooks")
 if not isinstance(runbooks, list) or not runbooks:

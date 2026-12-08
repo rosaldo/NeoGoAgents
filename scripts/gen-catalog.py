@@ -29,7 +29,7 @@ def frontmatter(path):
 agents = {}
 for division in DIVISIONS:
     found = []
-    for f in sorted((ROOT / division).rglob('*.md')):
+    for f in sorted((ROOT / 'agents' / division).rglob('*.md')):
         if any(p in EXCLUDE for p in f.parts):
             continue
         if f.name.endswith('.reference.md'):

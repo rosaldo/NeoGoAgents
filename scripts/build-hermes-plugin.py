@@ -60,7 +60,7 @@ def parse_agent(path: Path, repo_root: Path) -> dict[str, str] | None:
     if not name:
         return None
     rel = path.relative_to(repo_root)
-    division = rel.parts[0]
+    division = path.relative_to(repo_root / "agents").parts[0]
     return {
         "slug": slugify(name),
         "name": name,
@@ -77,9 +77,12 @@ def parse_agent(path: Path, repo_root: Path) -> dict[str, str] | None:
 def collect_agents(repo_root: Path) -> list[dict[str, str]]:
     agents: list[dict[str, str]] = []
     for dirname in division_dirs(repo_root):
-        base = repo_root / dirname
+        base = repo_root / "agents" / dirname
         if not base.is_dir():
-            continue
+            raise SystemExit(
+                f"division '{dirname}' is listed in divisions.json but {base} does not exist"
+                " — restore the directory or remove the entry"
+            )
         for path in sorted(base.rglob("*.md")):
             parsed = parse_agent(path, repo_root)
             if parsed:

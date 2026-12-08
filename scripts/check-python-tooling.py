@@ -204,7 +204,11 @@ def scan_area(label: str, paths) -> list[str]:
 
 
 def main() -> int:
-    sources = [path for div in DIVISIONS for path in text_files(ROOT / div)]
+    missing = [div for div in DIVISIONS if not (ROOT / "agents" / div).is_dir()]
+    if missing:
+        print(f"error: division(s) listed in divisions.json but missing under agents/: {', '.join(missing)}")
+        return 1
+    sources = [path for div in DIVISIONS for path in text_files(ROOT / "agents" / div)]
     total = scan_area("sources", sources)
     total += scan_area("root", root_files())
     total += scan_area("examples", text_files(ROOT / "examples", all_files=True))

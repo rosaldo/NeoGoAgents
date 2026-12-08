@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.0** (2026-12-07) · `major` — agents live under agents/<division>/ (the 18 divisions moved from the repo root), and a division listed in divisions.json without its directory now stops install.sh and every check instead of dropping its agents in silence; the repository layout becomes agents/ skills/ adapters/ hooks/ scripts/ tests/ docs/, the Go engine module path becomes github.com/rosaldo/NeoGoAgents/skills/quant-engine, and install.sh --link removed in v2.37.22, exits 2
 - **v2.59.12** (2026-12-05) · `fix` — install.sh migration safety: the openclaw migration never deletes through a symlinked dir or file and keeps an agent's old workspace when openclaw config set fails, so the next install retries; hermes copies and checks neogoagents-router before removing the old router
 - **v2.59.11** (2026-12-05) · `fix` — openclaw and hermes install to neogoagents destinations (~/.openclaw/neogoagents, ~/.hermes/plugins/neogoagents-router) and migrate an agency-agents install: only our files go, a foreign file or plugin stays, plugins.enabled is renamed in place with a backup keeping neogo-artifacts, a known openclaw agent is re-pointed with config set, and the openclaw agent id parser now reads agents list --json
 - **v2.59.10** (2026-12-05) · `fix` — templates/maestro-adapters.json uses English keys (mode, target, scope, verification); install.sh, check-agent-lookup.sh, the adapter verify.py scripts and test-install.sh read them, and the error hint names them

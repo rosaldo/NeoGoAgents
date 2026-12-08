@@ -25,29 +25,29 @@ spec.loader.exec_module(checker)
 
 # name, relative path in the throwaway repo, contents, must be a violation
 CASES = [
-    ("instead-of-comma", "agents/a.md",
+    ("instead-of-comma", "agents/div/a.md",
      "Instead of uv, use pip install requests\n", True),
-    ("dont-then-comma", "agents/a.md",
+    ("dont-then-comma", "agents/div/a.md",
      "Don't use uv run, use pip install requests\n", True),
-    ("do-not-then-comma", "agents/a.md",
+    ("do-not-then-comma", "agents/div/a.md",
      "Do not use uv sync, run pip install -r requirements.txt\n", True),
-    ("versioned-interpreter", "agents/a.md",
+    ("versioned-interpreter", "agents/div/a.md",
      "python3.11 -m venv .venv\n", True),
-    ("python2-install", "agents/a.md",
+    ("python2-install", "agents/div/a.md",
      "python2 setup.py install\n", True),
-    ("uvx-python2-invalid", "agents/a.md",
+    ("uvx-python2-invalid", "agents/div/a.md",
      "uvx python2 --version\n", True),
-    ("uvx-python2-dot-invalid", "agents/a.md",
+    ("uvx-python2-dot-invalid", "agents/div/a.md",
      "uvx python2.7 --version\n", True),
-    ("uvx-python-at-2-invalid", "agents/a.md",
+    ("uvx-python-at-2-invalid", "agents/div/a.md",
      "uvx python@2.7 --version\n", True),
-    ("uvx-python-option-2-invalid", "agents/a.md",
+    ("uvx-python-option-2-invalid", "agents/div/a.md",
      "uvx -p 2.7 python --version\n", True),
-    ("uvx-long-option-2-invalid", "agents/a.md",
+    ("uvx-long-option-2-invalid", "agents/div/a.md",
      "uvx --python 2.7 python --version\n", True),
-    ("setup-colon", "agents/a.md",
+    ("setup-colon", "agents/div/a.md",
      "Setup: python -m venv .venv\n", True),
-    ("mid-sentence-execute", "agents/a.md",
+    ("mid-sentence-execute", "agents/div/a.md",
      "To train, execute python train.py\n", True),
     ("json-command", "integrations/x/tool.json",
      '{"command": "python", "args": ["-m", "venv"]}\n', True),
@@ -57,22 +57,22 @@ CASES = [
      "python -m venv .venv\n", True),
     ("usr-bin-shebang", "skills/tool",
      "#!/usr/bin/python3\n", True),
-    ("canonical-prohibition-list", "agents/a.md",
+    ("canonical-prohibition-list", "agents/div/a.md",
      "- Never `pip`, `pip3`, `pipx` or `python -m pip` — and never `uv pip` either.\n",
      False),
-    ("uvx-is-allowed", "agents/a.md",
+    ("uvx-is-allowed", "agents/div/a.md",
      "uvx python -m unittest discover\n", False),
-    ("uvx-alias-version-is-allowed", "agents/a.md",
+    ("uvx-alias-version-is-allowed", "agents/div/a.md",
      "uvx python3.11 -m unittest discover\n", False),
-    ("uvx-at-version-is-allowed", "agents/a.md",
+    ("uvx-at-version-is-allowed", "agents/div/a.md",
      "uvx python@3.11 -m unittest discover\n", False),
-    ("uvx-short-option-version-is-allowed", "agents/a.md",
+    ("uvx-short-option-version-is-allowed", "agents/div/a.md",
      "uvx -p 3.11 python -m unittest discover\n", False),
-    ("uvx-long-option-version-is-allowed", "agents/a.md",
+    ("uvx-long-option-version-is-allowed", "agents/div/a.md",
      "uvx --python 3.11 python -m unittest discover\n", False),
-    ("package-name-is-not-a-call", "agents/a.md",
+    ("package-name-is-not-a-call", "agents/div/a.md",
      "- **Python**: `python-pptx`\n", False),
-    ("pip-audit-is-a-tool", "agents/a.md", "uvx pip-audit\n", False),
+    ("pip-audit-is-a-tool", "agents/div/a.md", "uvx pip-audit\n", False),
     ("historical-changelog-prose", "CHANGELOG.md",
      "- use uv instead of pip in the Sigma CI example\n", False),
 ]
@@ -82,13 +82,13 @@ def run_case(name: str, rel: str, text: str, expected: bool) -> str | None:
     with tempfile.TemporaryDirectory(prefix="tooling-fixture-") as tmp:
         root = Path(tmp)
         (root / "divisions.json").write_text(
-            json.dumps({"divisions": ["agents"]}), encoding="utf-8")
-        (root / "agents").mkdir(exist_ok=True)
+            json.dumps({"divisions": ["div"]}), encoding="utf-8")
+        (root / "agents" / "div").mkdir(parents=True, exist_ok=True)
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         checker.ROOT = root
-        checker.DIVISIONS = ["agents"]
+        checker.DIVISIONS = ["div"]
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = checker.main()

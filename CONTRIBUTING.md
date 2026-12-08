@@ -34,21 +34,20 @@ Have an idea for a specialized agent? Great! Here's how to add one:
 
 1. **Fork the repository**
 2. **Choose the appropriate division** — or propose a new one. Divisions are the
-   top-level agent directories (e.g. `engineering/`, `security/`, `gis/`, `marketing/`,
-   `finance/`…); browse them to find where your agent fits. The authoritative list —
+   directories under `agents/` (e.g. `agents/engineering/`, `agents/security/`, `agents/gis/`,
+   `agents/marketing/`, `agents/finance/`…); browse them to find where your agent fits. The authoritative list —
    with labels, icons, and colors — is [`divisions.json`](divisions.json) at the repo
    root, so it's always current.
 
    > **Divisions are defined by `divisions.json`** (repo root) — the single source of
    > truth for the division set, validated in CI by `scripts/check-divisions.sh`.
-   > **Proposing a new division** means: create the directory, add an entry to
+   > **Proposing a new division** means: create `agents/<division>/`, add an entry to
    > `divisions.json` (label/icon/color), and add it to `AGENT_DIRS` in
    > `scripts/lint-agents.sh`. The check fails the build
    > unless all of these agree and the directory contains at least one agent file.
    >
-   > Note: `strategy/` (NEXUS playbooks/runbooks — no agent frontmatter) and
-   > `integrations/` (generated per-tool output from `install.sh`) are **not**
-   > divisions and must never be added to the division lists.
+   > Only directories under `agents/` are divisions; nothing else in the repo is
+   > ever added to the division lists.
 
 3. **Create your agent file** following the template below
 4. **Test your agent** in real scenarios
@@ -442,9 +441,9 @@ Contributors who make significant contributions will be:
 ### For New Contributors
 
 - [README.md](README.md) - Overview and agent catalog
-- [Example: Frontend Developer](engineering/engineering-frontend-developer.md) - Well-structured agent example
-- [Example: Reddit Community Builder](marketing/marketing-reddit-community-builder.md) - Great personality example
-- [Example: Whimsy Injector](design/design-whimsy-injector.md) - Creative specialist example
+- [Example: Frontend Developer](agents/engineering/engineering-frontend-developer.md) - Well-structured agent example
+- [Example: Reddit Community Builder](agents/marketing/marketing-reddit-community-builder.md) - Great personality example
+- [Example: Whimsy Injector](agents/design/design-whimsy-injector.md) - Creative specialist example
 
 ### For Agent Design
 

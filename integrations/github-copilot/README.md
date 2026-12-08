@@ -11,8 +11,8 @@ agents use the existing `.md` + YAML frontmatter format.
 # Project copy: ./scripts/install.sh --tool copilot --scope project
 
 # Or manually copy a category
-cp engineering/*.md ~/.github/agents/
-cp engineering/*.md ~/.copilot/agents/
+cp agents/engineering/*.md ~/.github/agents/
+cp agents/engineering/*.md ~/.copilot/agents/
 ```
 
 ## Activate an Agent

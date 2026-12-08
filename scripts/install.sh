@@ -153,6 +153,7 @@ box_blank() { printf "  |%*s|\n" $BOX_INNER ''; }
 # ---------------------------------------------------------------------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+AGENTS_ROOT="$REPO_ROOT/agents"
 INTEGRATIONS="$REPO_ROOT/integrations"
 # Converter output read by an install. An install points it at a scratch directory of its
 # own (main), so installing never writes into the checkout; --convert-only keeps integrations/.
@@ -442,10 +443,11 @@ ALL_DIVISIONS=()
 while IFS= read -r _div; do [[ -n "$_div" ]] && ALL_DIVISIONS+=("$_div"); done < <(divisions_from_json)
 [[ ${#ALL_DIVISIONS[@]} -gt 0 ]] || { err "no divisions parsed from divisions.json"; exit 1; }
 
-# Directories scanned for installable agents = the divisions plus strategy/.
-# strategy/ holds frontmatter-less NEXUS docs (filtered out by is_agent_file at
-# scan time), so it is scanned but selectable only via ALL_DIVISIONS above.
-AGENT_DIRS=("${ALL_DIVISIONS[@]}" strategy)
+# Every listed division must exist under agents/: a missing one would drop its
+# agents from the install without a word, so it stops the install instead.
+for _div in "${ALL_DIVISIONS[@]}"; do
+  [[ -d "$AGENTS_ROOT/$_div" ]] || { err "division '$_div' is listed in divisions.json but $AGENTS_ROOT/$_div does not exist — restore the directory or remove the entry"; exit 1; }
+done
 
 # ---------------------------------------------------------------------------
 # Selection engine (team / agent / agents-file filtering)
@@ -467,8 +469,7 @@ _ALLOWED_SLUGS=""        # newline-delimited cache of allowed slugs
 
 # division_files <division> — agent file paths (frontmatter only) in a division.
 division_files() {
-  local d="$REPO_ROOT/$1" f
-  [[ -d "$d" ]] || return 0
+  local d="$AGENTS_ROOT/$1" f
   while IFS= read -r -d '' f; do
     is_agent_file "$f" && printf '%s\n' "$f"
   done < <(find "$d" -name "*.md" -type f -print0 2>/dev/null)
@@ -691,8 +692,7 @@ convert_inputs_newer_than() {
     [[ "$f" -nt "$stamp" ]] && return 0
   done
   for dir in "${ALL_DIVISIONS[@]}"; do
-    [[ -d "$REPO_ROOT/$dir" ]] || continue
-    if [[ -n "$(find "$REPO_ROOT/$dir" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]]; then
+    if [[ -n "$(find "$AGENTS_ROOT/$dir" -type f -name '*.md' -newer "$stamp" -print -quit 2>/dev/null)" ]]; then
       return 0
     fi
   done
@@ -1429,8 +1429,7 @@ HEREDOC
 agent_source_files() {
   local dir
   for dir in "${ALL_DIVISIONS[@]}"; do
-    [[ -d "$REPO_ROOT/$dir" ]] || continue
-    find "$REPO_ROOT/$dir" -name "*.md" -type f -print0 | sort -z
+    find "$AGENTS_ROOT/$dir" -name "*.md" -type f -print0 | sort -z
   done
 }
 
@@ -1843,13 +1842,12 @@ install_claude_code() {
   local dest; dest="$(first_target < <(tool_targets claude-code "$SCOPE"))"
   local count=0 dir f slug
   mkdir -p "$dest"
-  for dir in "${AGENT_DIRS[@]}"; do
-    [[ -d "$REPO_ROOT/$dir" ]] || continue
+  for dir in "${ALL_DIVISIONS[@]}"; do
     while IFS= read -r -d '' f; do
       is_agent_file "$f" || continue
       slug="$(agent_slug "$f")"; slug_allowed "$slug" || continue
       install_agent_md "$f" "$dest/$(basename "$f")"; incr count
-    done < <(find "$REPO_ROOT/$dir" -name "*.md" -type f -print0)
+    done < <(find "$AGENTS_ROOT/$dir" -name "*.md" -type f -print0)
   done
   ok "Claude Code: $count agents -> $dest"
   install_claude_code_skills "$dest"
@@ -2252,15 +2250,14 @@ install_copilot() {
   local count=0 dir f slug
   mkdir -p "$dest_github"
   if [[ -n "$dest_copilot" ]]; then mkdir -p "$dest_copilot"; fi
-  for dir in "${AGENT_DIRS[@]}"; do
-    [[ -d "$REPO_ROOT/$dir" ]] || continue
+  for dir in "${ALL_DIVISIONS[@]}"; do
     while IFS= read -r -d '' f; do
       is_agent_file "$f" || continue
       slug="$(agent_slug "$f")"; slug_allowed "$slug" || continue
       install_agent_md "$f" "$dest_github/$(basename "$f")"
       if [[ -n "$dest_copilot" ]]; then install_agent_md "$f" "$dest_copilot/$(basename "$f")"; fi
       incr count
-    done < <(find "$REPO_ROOT/$dir" -name "*.md" -type f -print0)
+    done < <(find "$AGENTS_ROOT/$dir" -name "*.md" -type f -print0)
   done
   ok "Copilot: $count agents -> $dest_github"
   if [[ -n "$dest_copilot" ]]; then ok "Copilot: $count agents -> $dest_copilot"; fi

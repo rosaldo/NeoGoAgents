@@ -71,7 +71,7 @@ color: "#00FFFF"
 Maestro's generated file uses `name: maestro` with `mode: primary` instead of the `mode: subagent` shown above.
 
 - **mode: subagent** — agent is available on-demand, not shown in the primary Tab-cycle list
-- **mode: primary** — Maestro only (from `opencode_mode: primary` in `specialized/agents-orchestrator.md`), shown in the primary agent picker
+- **mode: primary** — Maestro only (from `opencode_mode: primary` in `agents/specialized/agents-orchestrator.md`), shown in the primary agent picker
 - **color** — hex code (named colors from source files are converted automatically)
 
 ## Project vs User

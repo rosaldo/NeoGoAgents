@@ -3,24 +3,24 @@ name: Lint Agent Files
 on:
   pull_request:
     paths:
-      - "academic/**"
-      - "design/**"
-      - "engineering/**"
-      - "finance/**"
-      - "game-development/**"
-      - "gis/**"
-      - "healthcare/**"
-      - "marketing/**"
-      - "paid-media/**"
-      - "sales/**"
-      - "security/**"
-      - "product/**"
-      - "project-management/**"
-      - "research/**"
-      - "testing/**"
-      - "support/**"
-      - "spatial-computing/**"
-      - "specialized/**"
+      - "agents/academic/**"
+      - "agents/design/**"
+      - "agents/engineering/**"
+      - "agents/finance/**"
+      - "agents/game-development/**"
+      - "agents/gis/**"
+      - "agents/healthcare/**"
+      - "agents/marketing/**"
+      - "agents/paid-media/**"
+      - "agents/sales/**"
+      - "agents/security/**"
+      - "agents/product/**"
+      - "agents/project-management/**"
+      - "agents/research/**"
+      - "agents/testing/**"
+      - "agents/support/**"
+      - "agents/spatial-computing/**"
+      - "agents/specialized/**"
 
 jobs:
   lint:
@@ -40,9 +40,9 @@ jobs:
         id: changed
         run: |
           FILES=$(git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD -- \
-            'academic/**/*.md' 'design/**/*.md' 'engineering/**/*.md' 'finance/**/*.md' 'game-development/**/*.md' 'gis/**/*.md' 'healthcare/**/*.md' 'marketing/**/*.md' 'paid-media/**/*.md' 'sales/**/*.md' 'security/**/*.md' 'product/**/*.md' \
-            'project-management/**/*.md' 'research/**/*.md' 'testing/**/*.md' 'support/**/*.md' \
-            'spatial-computing/**/*.md' 'specialized/**/*.md')
+            'agents/academic/**/*.md' 'agents/design/**/*.md' 'agents/engineering/**/*.md' 'agents/finance/**/*.md' 'agents/game-development/**/*.md' 'agents/gis/**/*.md' 'agents/healthcare/**/*.md' 'agents/marketing/**/*.md' 'agents/paid-media/**/*.md' 'agents/sales/**/*.md' 'agents/security/**/*.md' 'agents/product/**/*.md' \
+            'agents/project-management/**/*.md' 'agents/research/**/*.md' 'agents/testing/**/*.md' 'agents/support/**/*.md' \
+            'agents/spatial-computing/**/*.md' 'agents/specialized/**/*.md')
           {
             echo "files<<ENDOFLIST"
             echo "$FILES"

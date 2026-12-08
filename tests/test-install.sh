@@ -170,8 +170,8 @@ ALL_DIVISIONS=()
 while IFS= read -r _d; do [[ -n "$_d" ]] && ALL_DIVISIONS+=("$_d"); done < <(divisions_from_json)
 
 agent_files_in() {
-  local d="$REPO_ROOT/$1" f
-  [[ -d "$d" ]] || return 0
+  local d="$REPO_ROOT/agents/$1" f
+  [[ -d "$d" ]] || { echo "ERROR: division '$1' is listed in divisions.json but $d does not exist" >&2; return 1; }
   while IFS= read -r f; do is_agent_file "$f" && printf '%s\n' "$f"; done \
     < <(find "$d" -name "*.md" -type f | sort)
 }
@@ -2151,7 +2151,7 @@ assert_eq "1 1 1" \
 
 # The openclaw migration never deletes through a symlink: a linked agency-agents dir, a
 # linked <slug> dir or a linked workspace file is the user's; that agent is skipped (warn).
-mg_slugs=($(for f in "$REPO_ROOT"/engineering/*.md; do [[ "$f" == *.reference.md ]] || agent_slug "$f"; echo; done | grep . | head -3))
+mg_slugs=($(for f in "$REPO_ROOT"/agents/engineering/*.md; do [[ "$f" == *.reference.md ]] || agent_slug "$f"; echo; done | grep . | head -3))
 ml_home="$(sandbox migrate-openclaw-links)"; ml_ext="$ml_home/elsewhere"; ml_old="$ml_home/.openclaw/agency-agents"
 mkdir -p "$ml_ext/d1" "$ml_old/${mg_slugs[1]}"
 for f in SOUL AGENTS IDENTITY; do printf 'x\n' > "$ml_ext/d1/$f.md"; printf 'x\n' > "$ml_old/${mg_slugs[1]}/$f.md"; done

@@ -97,7 +97,11 @@ def rel(p):
 # --- Build the existing-library corpus -------------------------------------
 corpus = {}
 for d in AGENT_DIRS:
-    for f in glob.glob(os.path.join(REPO_ROOT, d, '**', '*.md'), recursive=True):
+    div_dir = os.path.join(REPO_ROOT, "agents", d)
+    if not os.path.isdir(div_dir):
+        print(f"ERROR: division '{d}' is listed in divisions.json but {rel(div_dir)} does not exist")
+        sys.exit(1)
+    for f in glob.glob(os.path.join(div_dir, '**', '*.md'), recursive=True):
         if is_agent(f):
             corpus[os.path.abspath(f)] = shingles(tokens(open(f).read()))
 

@@ -32,9 +32,9 @@ def check(label: str, condition: bool) -> None:
 def sources_with_reference() -> list[tuple[str, Path, Path]]:
     agents = []
     for division in DIVISIONS:
-        base = ROOT / division
+        base = ROOT / "agents" / division
         if not base.is_dir():
-            continue
+            raise SystemExit(f"division '{division}' is listed in divisions.json but {base} does not exist")
         # Nested source dirs exist under game-development (unity, godot, ...).
         for source in sorted(base.rglob("*.md")):
             reference = source.with_suffix(".reference.md")

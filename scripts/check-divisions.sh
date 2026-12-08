@@ -4,13 +4,13 @@
 #
 # divisions.json (repo root) is canonical. This script fails if any of the
 # following disagree with it:
-#   1. The actual top-level agent directories on disk
+#   1. The agent directories on disk (agents/<division>/)
 #   2. install.sh derives its division list from divisions.json (no hardcoded copy)
 #   3. AGENT_DIRS in scripts/lint-agents.sh
 #   4. The path filters in .github/workflows/lint-agents.yml
 #   5. Every divisions.json entry has label, icon, and color
 #
-# Add a division: create its directory, add an entry to divisions.json, then
+# Add a division: create agents/<division>/, add an entry to divisions.json, then
 # this script tells you every other place that must be updated. No deps beyond
 # bash 3.2 + coreutils (no jq) so it runs the same on macOS and CI.
 #
@@ -21,18 +21,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 JSON="divisions.json"
-
-# Top-level directories that are NOT divisions. Everything else at the repo
-# root that is a directory is treated as a division (so a new division dir is
-# caught even if nobody remembered to register it).
-# integrations/ is the installer's OUTPUT tree (per-tool conversions written back
-# into the repo), not a source-agent category. strategy/ holds playbooks and
-# runbooks (no agent frontmatter), not agents. Neither is a division — they must
-# never be scanned as source-agent categories.
-# skills/ holds Claude Code skills (SKILL.md, e.g. /maestro) shipped by install.sh, not agents.
-# quant-engine/ is a Go library module (the public trading engine), not agents.
-# catalog/, hooks/, templates/ are rollout artifacts (index, hooks, templates), not agent divisions.
-NON_DIVISION_DIRS=(examples scripts tests integrations strategy skills quant-engine catalog hooks templates)
 
 errors=0
 fail() { echo "ERROR $*"; errors=$((errors + 1)); }
@@ -48,18 +36,13 @@ canonical() {
     | sed -E 's/"([a-z0-9-]+)".*/\1/' | sort -u
 }
 
-# Actual division directories: top-level dirs that contain at least one
-# git-TRACKED file, minus the excludes and anything dot-prefixed. Using
-# `git ls-files` (not a filesystem glob) keeps this in lockstep with what CI's
-# clean checkout sees, so a local gitignored scratch dir (e.g. notes/) can't
-# produce a false failure.
+# Actual division directories: every directory under agents/ that holds at least
+# one git-TRACKED file (anything dot-prefixed skipped). Using `git ls-files` (not a
+# filesystem glob) keeps this in lockstep with what CI's clean checkout sees, so a
+# local gitignored scratch dir can't produce a false failure. Files directly under
+# agents/ (divisions.json, the index) are not divisions.
 actual_dirs() {
-  local base
-  git ls-files | awk -F/ 'NF>1{print $1}' | sort -u | while IFS= read -r base; do
-    [[ "$base" == .* ]] && continue
-    case " ${NON_DIVISION_DIRS[*]} " in *" $base "*) continue ;; esac
-    echo "$base"
-  done
+  git ls-files agents | awk -F/ 'NF>2 && $2 !~ /^\./ {print $2}' | sort -u
 }
 
 # Contents of a bash AGENT_DIRS=( ... ) array in the given file, one per line.
@@ -87,7 +70,7 @@ compare() {
 
 [[ -f "$JSON" ]] || { echo "ERROR $JSON not found at repo root"; exit 1; }
 
-compare "the agent directories on disk" "$(actual_dirs)"
+compare "the agent directories on disk (agents/)" "$(actual_dirs)"
 grep -q 'divisions_from_json' scripts/install.sh \
   || fail "scripts/install.sh must derive its divisions from $JSON (divisions_from_json)"
 compare "scripts/lint-agents.sh AGENT_DIRS" "$(agent_dirs_array scripts/lint-agents.sh)"
@@ -114,8 +97,8 @@ done < <(canonical)
 
 # Every division must contain at least one agent file: a .md whose first line is
 # '---' frontmatter. This is the content-derived backstop that keeps a docs or
-# playbook directory (e.g. strategy/, all of whose files are frontmatter-less)
-# from being registered as an empty agent division.
+# playbook directory (all of whose files are frontmatter-less) from being
+# registered as an empty agent division.
 has_agent_file() {
   local f first
   while IFS= read -r f; do
@@ -125,9 +108,9 @@ has_agent_file() {
   return 1
 }
 while IFS= read -r div; do
-  if [[ ! -d "$div" ]]; then
-    fail "division '$div' has no directory on disk"
-  elif ! has_agent_file "$div"; then
+  if [[ ! -d "agents/$div" ]]; then
+    fail "division '$div' has no directory on disk (agents/$div)"
+  elif ! has_agent_file "agents/$div"; then
     fail "division '$div' has no agent files (.md with '---' frontmatter) — not a real division"
   fi
 done < <(canonical)

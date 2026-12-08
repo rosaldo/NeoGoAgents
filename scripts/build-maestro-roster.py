@@ -4,8 +4,8 @@
 Run: uvx python scripts/build-maestro-roster.py
 
 Stdlib only, offline, no installs, no background processes, no server. The only
-files this script may write are specialized/agents-orchestrator.md (the marked
-block of slugs) and specialized/agents-orchestrator.reference.md (removal of the
+files this script may write are agents/specialized/agents-orchestrator.md (the
+marked block of slugs) and agents/specialized/agents-orchestrator.reference.md (removal of the
 old 'Available Specialist Agents' section, because scripts/lib.sh concatenates
 the reference into the installed persona). Everything outside those owned
 regions is preserved byte for byte.
@@ -22,8 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "catalog" / "agents.index.json"
-CORE = ROOT / "specialized" / "agents-orchestrator.md"
-REFERENCE = ROOT / "specialized" / "agents-orchestrator.reference.md"
+CORE = ROOT / "agents" / "specialized" / "agents-orchestrator.md"
+REFERENCE = ROOT / "agents" / "specialized" / "agents-orchestrator.reference.md"
 
 BEGIN = "<!-- BEGIN neogo-agent-names -->"
 END = "<!-- END neogo-agent-names -->"

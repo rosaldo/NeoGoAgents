@@ -107,10 +107,10 @@ def build() -> dict:
     divisions = load_divisions()
     agents: list[dict] = []
     for division in divisions:
-        directory = ROOT / division
+        directory = ROOT / "agents" / division
         if not directory.is_dir():
             raise GeneratorError(
-                f"diretorio da divisao '{division}' nao existe em {ROOT}; "
+                f"diretorio da divisao '{division}' nao existe em {ROOT / 'agents'}; "
                 "restaure o diretorio ou corrija divisions.json"
             )
         for path in sorted(directory.rglob("*.md")):

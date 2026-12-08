@@ -187,13 +187,13 @@ if [[ $# -gt 0 ]]; then
   files=("$@")
 else
   for dir in "${AGENT_DIRS[@]}"; do
-    if [[ -d "$dir" ]]; then
-      while IFS= read -r f; do
-        # Split reference files are inlined by the install converters, not standalone agents.
-        [[ "$f" == *.reference.md ]] && continue
-        files+=("$f")
-      done < <(find "$dir" -name "*.md" -type f | sort)
-    fi
+    dir="agents/$dir"
+    [[ -d "$dir" ]] || { echo "ERROR: $dir not found — run from the repo root, or restore the division" >&2; exit 1; }
+    while IFS= read -r f; do
+      # Split reference files are inlined by the install converters, not standalone agents.
+      [[ "$f" == *.reference.md ]] && continue
+      files+=("$f")
+    done < <(find "$dir" -name "*.md" -type f | sort)
   done
 fi
 
