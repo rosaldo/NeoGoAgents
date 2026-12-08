@@ -553,14 +553,17 @@ selected_agent_count_all() {
   local d n=0; for d in "${ALL_DIVISIONS[@]}"; do incr_by n "$(division_count "$d")"; done; echo "$n"
 }
 
-# worker_flags — re-emit the active selection/mode flags for parallel workers.
-worker_flags() {
-  local out=" --scope $SCOPE" d a
-  [[ -n "$OVERRIDE_PATH" ]] && out="$out --path $OVERRIDE_PATH"
-  for d in ${FILTER_DIVISIONS[@]+"${FILTER_DIVISIONS[@]}"}; do out="$out --division $d"; done
-  for a in ${FILTER_AGENTS[@]+"${FILTER_AGENTS[@]}"}; do out="$out --agent $a"; done
-  [[ -n "$AGENTS_FILE" ]] && out="$out --agents-file $AGENTS_FILE"
-  printf '%s' "$out"
+# worker_args — re-emit the active selection/mode flags for parallel workers into
+# WORKER_ARGS, one array element per argument, so a value with spaces or glob
+# characters (a --path, an --agents-file) reaches the worker intact (PR #755).
+worker_args() {
+  local d a
+  WORKER_ARGS=(--scope "$SCOPE")
+  [[ -n "$OVERRIDE_PATH" ]] && WORKER_ARGS+=(--path "$OVERRIDE_PATH")
+  for d in ${FILTER_DIVISIONS[@]+"${FILTER_DIVISIONS[@]}"}; do WORKER_ARGS+=(--division "$d"); done
+  for a in ${FILTER_AGENTS[@]+"${FILTER_AGENTS[@]}"}; do WORKER_ARGS+=(--agent "$a"); done
+  [[ -n "$AGENTS_FILE" ]] && WORKER_ARGS+=(--agents-file "$AGENTS_FILE")
+  return 0
 }
 
 # validate_division <name> — exit on unknown division.
@@ -1521,7 +1524,7 @@ usage() {
   # to the header comment block won't silently break --help output.
   sed -n '/^# --- USAGE-START ---/,/^# --- USAGE-END ---/p' "$0" \
     | sed -e '1d;$d' -e 's/^# \{0,1\}//'
-  exit 0
+  exit "${1:-0}"
 }
 
 # Default parallel job count (nproc on Linux; sysctl on macOS when nproc missing)
@@ -4051,7 +4054,7 @@ main() {
       --parallel)        use_parallel=true; shift ;;
       --jobs)            parallel_jobs="${2:?'--jobs requires a value'}"; shift 2 ;;
       --help|-h)         usage ;;
-      *)                 err "Unknown option: $1"; usage ;;
+      *)                 err "Unknown option: $1"; usage 2 >&2 ;;
     esac
   done
 
@@ -4270,10 +4273,12 @@ main() {
     install_out_dir="$(mktemp -d)"
     export AGENCY_INSTALL_OUT_DIR="$install_out_dir"
     export AGENCY_INSTALL_SCRIPT="$SCRIPT_DIR/install.sh"
-    export AGENCY_INSTALL_EXTRA="$(worker_flags)"
+    worker_args
     # Each worker's exit code is kept: xargs folds them all into one, and a refusal (3)
     # must reach this run's exit code as 3, not as a failure (1).
-    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -I {} sh -c 'AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "{}" --no-interactive $AGENCY_INSTALL_EXTRA > "$AGENCY_INSTALL_OUT_DIR/{}" 2>&1; echo $? > "$AGENCY_INSTALL_OUT_DIR/{}.rc"' || parallel_failed=1
+    # The flags travel as real arguments ("$@"), never as a string re-split by the shell;
+    # xargs appends the tool name last (-n 1), and the worker peels it off.
+    printf '%s\n' "${SELECTED_TOOLS[@]}" | xargs -P "$parallel_jobs" -n 1 bash -c 't="${@: -1}"; set -- "${@:1:$#-1}"; AGENCY_INSTALL_WORKER=1 "$AGENCY_INSTALL_SCRIPT" --tool "$t" --no-interactive "$@" > "$AGENCY_INSTALL_OUT_DIR/$t" 2>&1; echo $? > "$AGENCY_INSTALL_OUT_DIR/$t.rc"' _ "${WORKER_ARGS[@]}" || parallel_failed=1
     for t in "${SELECTED_TOOLS[@]}"; do
       [[ -f "$install_out_dir/$t" ]] && cat "$install_out_dir/$t"
       rc="$(cat "$install_out_dir/$t.rc" 2>/dev/null)"

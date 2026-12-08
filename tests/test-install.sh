@@ -477,13 +477,12 @@ assert_eq 0 "$(find "$home" -maxdepth 1 -name 'My' -o -maxdepth 1 -name 'Agents'
 # ---------------------------------------------------------------------------
 # 4b. Parallel workers get their arguments intact (PR #755)
 #
-# --parallel hands the parent's selection state to child workers. On main that
-# happens through a command-shaped string expanded unquoted, so a --path or
-# --agents-file containing whitespace or glob characters is word-split and
-# pathname-expanded on the way in. The install then writes nothing while still
-# reporting "Done! Installed 2 tool(s)" and exiting 0 — a silent miss, which is
-# why the exit-status assertion below cannot catch it on its own and the file
-# count is what actually pins the regression.
+# --parallel hands the parent's selection state to child workers. It used to do
+# so through a command-shaped string expanded unquoted, so a --path or
+# --agents-file containing whitespace or glob characters was word-split and
+# pathname-expanded on the way in: the workers wrote nothing while the parent
+# still reported "Done! Installed 2 tool(s)". The flags now travel as real
+# arguments; the file counts below pin that, independently of the exit status.
 #
 # Two tools are required: a single tool stays on the serial path and never
 # reaches the worker spawn.
@@ -493,8 +492,7 @@ assert_eq 0 "$(find "$home" -maxdepth 1 -name 'My' -o -maxdepth 1 -name 'Agents'
 # full; serializing them just keeps a second, unrelated defect out of this case.
 # With two workers running concurrently against one shared --path, the parent
 # exits non-zero on roughly 3 runs in 5 (measured on macOS, bash 3.2) once the
-# workers actually copy anything. That race is invisible on main only because
-# the workers currently install nothing at all. See the PR discussion.
+# workers actually copy anything. See the PR discussion.
 # ---------------------------------------------------------------------------
 fi
 if in_part 4; then
@@ -534,8 +532,10 @@ list="$home/my agents list.txt"
 { echo "# one agent, listed in a file whose own path has spaces"; echo "$FIRST_ENG_SLUG"; } > "$list"
 run_install "$home" --tool claude-code,codex --parallel --jobs 1 --agents-file "$list" --path "$dest"
 assert_eq 0 "$RUN_STATUS" "--parallel with a spaced/globbed --path exits 0"
-xfail_eq 1 "$(count_md "$dest")" \
-  "--parallel installs exactly the one selected agent (spaced --path + --agents-file)" "PR #755"
+assert_eq 1 "$(count_md "$dest")" \
+  "--parallel installs exactly the one selected agent (spaced --path + --agents-file)"
+assert_eq 1 "$(find "$dest" -maxdepth 1 -name '*.toml' -type f 2>/dev/null | wc -l | tr -d ' ')" \
+  "--parallel: codex's output survives alongside claude-code's"
 
 # ---------------------------------------------------------------------------
 # 5. Selection filters
@@ -580,6 +580,12 @@ assert_eq 2 "$RUN_STATUS" "--link is refused with exit 2"
 assert_eq 1 "$(grep -q -- '--link was removed' <<< "$RUN_OUT" && echo 1 || echo 0)" \
   "--link refusal says why and what to run instead"
 assert_eq 0 "$(find "$home" -mindepth 1 | wc -l | tr -d ' ')" "--link refusal writes nothing"
+
+home="$(sandbox bogus)"
+run_install "$home" --bogus
+assert_eq 2 "$RUN_STATUS" "an unknown option exits 2 (usage)"
+assert_eq 1 "$(grep -q "Unknown option: --bogus" <<< "$RUN_OUT" && echo 1 || echo 0)" "an unknown option is named"
+assert_eq 0 "$(find "$home" -mindepth 1 | wc -l | tr -d ' ')" "an unknown option writes nothing"
 
 home="$(sandbox idempotent)"
 dest="$home/dest"
