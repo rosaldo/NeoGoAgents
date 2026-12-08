@@ -192,7 +192,7 @@ Companion outputs: execution plan (`YYYYMMDD_01_[Book_Title]_Execution_Plan.md`)
 
 ## Companion Skills (Optional)
 
-ZK Steward’s workflow references these capabilities. They are not part of The Agency repo; use your own tools or the ecosystem that contributed this agent:
+ZK Steward’s workflow references these capabilities. They are not part of the NeoGoAgents repo; use your own tools or the ecosystem that contributed this agent:
 
 | Skill / flow | Purpose |
 |--------------|---------|

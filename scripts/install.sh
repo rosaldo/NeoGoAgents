@@ -618,6 +618,12 @@ path_collision_group() {
   esac
 }
 
+# dash_safe <path> — a path starting with '-' gets './' so mkdir/cp/rm and the workers
+# never read it as an option.
+dash_safe() {
+  if [[ "$1" == -* ]]; then printf './%s' "$1"; else printf '%s' "$1"; fi
+}
+
 resolve_dest() {
   local tool="$1" def="$2" var=""
   [[ -n "$OVERRIDE_PATH" ]] && { printf '%s' "$OVERRIDE_PATH"; return; }
@@ -641,10 +647,10 @@ resolve_dest() {
       # agents live in its agents/ subdirectory (fixes #578). Strip one
       # trailing slash; a value already ending in /agents is used verbatim
       # so users who worked around the old bug are not double-nested.
-      local cfg="${!var}"; cfg="${cfg%/}"
+      local cfg; cfg="$(dash_safe "${!var}")"; cfg="${cfg%/}"
       if [[ "$cfg" == */agents ]]; then printf '%s' "$cfg"; else printf '%s' "$cfg/agents"; fi
     else
-      printf '%s' "${!var}"
+      dash_safe "${!var}"
     fi
   else
     printf '%s' "$def"
@@ -2594,7 +2600,7 @@ vibe_home_dir() {
 }
 
 hermes_home_dir() {
-  printf '%s\n' "${HERMES_HOME:-${HOME}/.hermes}"
+  dash_safe "${HERMES_HOME:-${HOME}/.hermes}"; printf '\n'
 }
 
 # ensure_hermes_plugin_enabled [old_plugin] — puts neogoagents-router in plugins.enabled of
@@ -4043,9 +4049,7 @@ main() {
         err "--link was removed: an installation is a self-contained copy and never points back into the repository."
         err "Run the same command without --link; re-run the installer after you edit the agents."
         exit 2 ;;
-      --path)            OVERRIDE_PATH="${2:?'--path requires a value'}"; shift 2
-                         # A leading '-' would be read as an option by mkdir/cp/rm and by the workers.
-                         [[ "$OVERRIDE_PATH" == -* ]] && OVERRIDE_PATH="./$OVERRIDE_PATH" ;;
+      --path)            OVERRIDE_PATH="$(dash_safe "${2:?'--path requires a value'}")"; shift 2 ;;
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
       --uninstall-lookup) UNINSTALL_LOOKUP=true; interactive_mode="no"; shift ;;

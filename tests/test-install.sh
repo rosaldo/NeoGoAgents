@@ -544,6 +544,11 @@ run_install_at "$home" "$home/proj" --tool claude-code,codex --parallel --jobs 1
 assert_eq "0 1 1" \
   "$RUN_STATUS $(count_md "$home/proj/-dash") $(find "$home/proj/-dash" -maxdepth 1 -name '*.toml' -type f 2>/dev/null | wc -l | tr -d ' ')" \
   "--parallel with a --path starting with '-' installs both tools into it"
+# The same holds for a destination from the environment (resolve_dest).
+home="$(sandbox dash-env)"; mkdir -p "$home/proj"
+OPENCODE_AGENTS_DIR=-oc run_install_at "$home" "$home/proj" --tool opencode --agent "$FIRST_ENG_SLUG"
+assert_eq "0 1" "$RUN_STATUS $(count_md "$home/proj/-oc")" \
+  "an OPENCODE_AGENTS_DIR starting with '-' installs into it"
 
 # A failed parallel worker ends the run before the \$HOME/bin wrappers and the "Done!" box.
 home="$(sandbox parallel-fail)"; printf 'x\n' > "$home/not-a-dir"
