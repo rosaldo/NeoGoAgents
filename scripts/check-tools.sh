@@ -68,12 +68,12 @@ while IFS= read -r t; do
   [[ -n "$t" ]] || continue
   line="$(grep -E "^    \"$t\"[[:space:]]*:" "$JSON")"
   for field in id label kebab format installKind dest; do
-    echo "$line" | grep -qE "\"$field\":" || fail "tool '$t' in $JSON is missing \"$field\""
+    grep -qE "\"$field\":" <<< "$line" || fail "tool '$t' in $JSON is missing \"$field\""
   done
   # installKind is the install MECHANISM (upstream truth), not app state: it must
   # be one of the known kinds so every consumer can branch on it deterministically.
-  if echo "$line" | grep -qE '"installKind":'; then
-    echo "$line" | grep -qE '"installKind":[[:space:]]*"(per-agent|roster|plugin)"' \
+  if grep -qE '"installKind":' <<< "$line"; then
+    grep -qE '"installKind":[[:space:]]*"(per-agent|roster|plugin)"' <<< "$line" \
       || fail "tool '$t' in $JSON has an invalid installKind (must be per-agent|roster|plugin)"
   fi
 done < <(echo "$canon")

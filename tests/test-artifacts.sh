@@ -262,7 +262,7 @@ assert 'env keeps audit clean' "$("$A" audit --check-orphans > /dev/null 2>&1 &&
 
 # procs: processes tagged with NEOGO_ART_ID (read from the environment, not argv)
 env_out="$("$A" env --session s9 --agent a1 2>&1)"
-assert 'env exports NEOGO_ART_ID=<session>/<agent>' "$(printf '%s\n' "$env_out" | grep -qx 'export NEOGO_ART_ID=s9/a1' && echo 1 || echo 0)"
+assert 'env exports NEOGO_ART_ID=<session>/<agent>' "$(grep -qx 'export NEOGO_ART_ID=s9/a1' <<< "$env_out" && echo 1 || echo 0)"
 out="$(NEOGO_PROC_DIR=/nonexistent "$A" procs --id x 2>&1)"; rc=$?
 assert 'procs without /proc fails with a clear message (never an empty list)' "$([[ $rc -ne 0 && "$out" == *'/proc'* ]] && echo 1 || echo 0)"
 if [[ -n "$TIMEOUT_BIN" && -r /proc/self/environ ]]; then

@@ -194,6 +194,7 @@ gate() {
   run_check tests/test_convention_installed_bytes.py
   run_check tests/test_t6_scope_diff.py
   run_check tests/test-artifacts.sh
+  run_check tests/test-no-pipe-into-grep-q.sh
   run_check tests/test-identity-reference.py
   run_check tests/test-convert-frontmatter.sh
   run_check tests/test-convert-outputs.sh

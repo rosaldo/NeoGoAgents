@@ -535,7 +535,7 @@ build_selection() {
 slug_allowed() {
   $SELECTION_ACTIVE || return 0
   local s="${1#agency-}"
-  printf '%s\n' "$_ALLOWED_SLUGS" | grep -qxF "$s"
+  grep -qxF "$s" <<< "$_ALLOWED_SLUGS"
 }
 
 # selected_agent_count — how many agents the current selection installs.
@@ -1808,7 +1808,7 @@ screen_review() {
     buf+="  ${C_CYAN}${GLYPH_CUR}${C_RESET} ${C_BOLD}${C_GREEN}Install${C_RESET}   ${C_DIM}enter install · ← back · q quit${C_RESET}"$'\n'
     # warnings
     local cap; cap="$(tool_cap opencode)"
-    if printf '%s\n' "${tools[@]}" | grep -qx "OpenCode" && [[ "$cap" -gt 0 && "$agents" -gt "$cap" ]]; then
+    if grep -qx "OpenCode" < <(printf '%s\n' "${tools[@]}") && [[ "$cap" -gt 0 && "$agents" -gt "$cap" ]]; then
       buf+="  ${C_YELLOW}⚠ OpenCode before ${OPENCODE_QUIET_CAP_VERSION} can skip ~$(( agents - cap )) of ${agents} agents (#27988)${C_RESET}"$'\n'
     fi
     draw_frame "$buf"

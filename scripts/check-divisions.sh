@@ -90,7 +90,7 @@ fi
 while IFS= read -r div; do
   block="$(awk -v d="\"$div\"" '$0 ~ d"[[:space:]]*:[[:space:]]*\\{" {print; found=1; next} found && /\}/ {print; exit} found {print}' "$JSON")"
   for field in label icon color; do
-    echo "$block" | grep -qE "\"$field\"[[:space:]]*:" \
+    grep -qE "\"$field\"[[:space:]]*:" <<< "$block" \
       || fail "division '$div' in $JSON is missing \"$field\""
   done
 done < <(canonical)

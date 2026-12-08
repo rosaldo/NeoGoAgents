@@ -37,7 +37,7 @@ divisions="$(awk '/"divisions"[[:space:]]*:[[:space:]]*\{/{f=1; next} f' "$JSON"
 
 is_division() {
   local base="$1"
-  printf '%s\n' "$divisions" | grep -Fxq "$base"
+  grep -Fxq "$base" <<< "$divisions"
 }
 
 ARTIFACTS="$PWD/scripts/artifacts.sh"
