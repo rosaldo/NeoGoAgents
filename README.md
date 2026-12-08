@@ -9,7 +9,7 @@
 
 - **Agent roster.** 283 agents in 18 divisions (`agents/<division>/*.md`), each a Markdown persona with a mission, rules, deliverables and a workflow. One source, converted on install into the format of each supported tool.
 - **Maestro.** A pipeline orchestrator agent (`agents/specialized/agents-orchestrator.md`, slug `maestro`) that delegates to the specialists, enforces QA gates and keeps its state in a ledger file on disk.
-- **Agent lookup.** Delegation goes through an exact-name lookup in the generated index (`agents/agents.index.json`). An unknown agent name is refused, never guessed. In 8 tools a hook enforces this; in the other 8 an installed instruction does.
+- **Agent lookup.** Delegation goes through an exact-name lookup in the generated index (`agents/agents.index.json`). An unknown agent name is refused, never guessed. In Claude Code, Codex and opencode a pre-tool hook enforces this; in the other 13 tools only the installed rule does.
 - **Skills.** 12 skills under `skills/` (Maestro, motion graphics, reverse engineering and more), installed for Claude Code.
 - **Artifact management.** `neogo-artifacts` keeps every scratch file, cache and worktree of an agent session under one managed root and cleans it up when the session ends.
 - **quant-engine.** A Go library for running trading strategies with hard risk limits (`skills/quant-engine/`). Optional; nothing else depends on it.
@@ -38,26 +38,26 @@ A bare `./scripts/install.sh` opens an interactive wizard in a terminal and inst
 
 ## Supported tools
 
-`adapters/tools.json` is the source of truth for ids, scopes and destinations. `adapters/maestro-adapters.json` sets how the lookup is enforced.
+`adapters/tools.json` is the source of truth for ids, scopes and destinations. Lookup enforcement comes from `adapters/maestro-adapters.json`: **pre-tool hook** = a hook decides every delegation; **rule (registered)** = `hook-capable` registration, but no proven pre-tool hook, so only the installed rule enforces it; **rule** = `instruction-driven`, installed rule only.
 
-| `--tool` | Tool | User scope | Project scope | Lookup |
+| `--tool` | Tool | User scope | Project scope | Lookup enforcement |
 |---|---|---|---|---|
-| `claude-code` | Claude Code | yes | yes | hook |
-| `codex` | Codex | yes | yes | hook |
-| `gemini-cli` | Gemini CLI | yes | yes | instruction |
-| `copilot` | GitHub Copilot | yes | yes | instruction |
-| `qwen` | Qwen Code | yes | yes | hook |
-| `cursor` | Cursor | no | yes | instruction |
-| `opencode` | opencode | yes | yes | hook |
-| `osaurus` | Osaurus | yes | no | instruction |
-| `aider` | Aider | no | yes | instruction |
-| `antigravity` | Antigravity | yes | yes | hook |
-| `kimi` | Kimi | yes | no | instruction |
-| `openclaw` | OpenClaw | yes | no | hook |
-| `windsurf` | Windsurf | no | yes | instruction |
-| `hermes` | Hermes | yes | no | hook |
-| `vibe` | Mistral Vibe | yes | yes | instruction |
-| `zcode` | ZCode | yes | yes | hook |
+| `claude-code` | Claude Code | yes | yes | pre-tool hook |
+| `codex` | Codex | yes | yes | pre-tool hook |
+| `gemini-cli` | Gemini CLI | yes | yes | rule |
+| `copilot` | GitHub Copilot | yes | yes | rule |
+| `qwen` | Qwen Code | yes | yes | rule (registered) |
+| `cursor` | Cursor | no | yes | rule |
+| `opencode` | opencode | yes | yes | pre-tool hook |
+| `osaurus` | Osaurus | yes | no | rule |
+| `aider` | Aider | no | yes | rule |
+| `antigravity` | Antigravity | yes | yes | rule (registered) |
+| `kimi` | Kimi | yes | no | rule |
+| `openclaw` | OpenClaw | yes | no | rule (registered) |
+| `windsurf` | Windsurf | no | yes | rule |
+| `hermes` | Hermes | yes | no | rule (registered) |
+| `vibe` | Mistral Vibe | yes | yes | rule |
+| `zcode` | ZCode | yes | yes | rule (registered) |
 
 Per-tool notes, destinations and formats: [docs/adapters/index.md](docs/adapters/index.md) and `docs/adapters/<tool>.md` (for example [docs/adapters/claude-code.md](docs/adapters/claude-code.md)). Hook adapters: [docs/hooks/](docs/hooks/).
 
@@ -72,7 +72,7 @@ Per-tool notes, destinations and formats: [docs/adapters/index.md](docs/adapters
 | `--scope user` (default) | the tool's user-wide config, under `$HOME` (13 tools) |
 | `--scope project` | the current directory (12 tools) |
 
-A tool outside the chosen scope is warned about and skipped, never redirected.
+A tool outside the chosen scope gets no agents and no lookup registration (a warning says so), never a redirected destination. Given with `--tool`, it still gets its artifacts registration, which is always user scope.
 
 ### Selection
 
@@ -165,7 +165,7 @@ uvx python scripts/agent-lookup.py --name maestro          # by slug or name: pr
 uvx python scripts/agent-lookup.py --query "<text>"        # search
 ```
 
-An unknown name exits `2` with no suggestion. The installed rule ([adapters/maestro-agent-lookup.rule.md](adapters/maestro-agent-lookup.rule.md)) tells the agent to run the lookup before any delegation and to treat a failed lookup as a block. Where the tool has a hook (see [Supported tools](#supported-tools)), the hook checks every delegation: an indexed agent or one of the tool's own built-in agents (listed in `hooks/<tool>/harness.json`) is allowed, anything else is denied. The index is generated by `scripts/build-agent-index.py`; `scripts/check-agent-lookup.sh` checks the adapters.
+An unknown name exits `2` with no suggestion. The installed rule ([adapters/maestro-agent-lookup.rule.md](adapters/maestro-agent-lookup.rule.md)) tells the agent to run the lookup before any delegation and to treat a failed lookup as a block. In the three tools with a pre-tool hook (Claude Code, Codex, opencode; see [Supported tools](#supported-tools)), the hook checks every delegation: an indexed agent or one of the tool's own built-in agents (listed in `hooks/<tool>/harness.json`) is allowed, anything else is denied. The index is generated by `scripts/build-agent-index.py`; `scripts/check-agent-lookup.sh` checks the adapters.
 
 ## Maestro
 

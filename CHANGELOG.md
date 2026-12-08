@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.18** (2026-12-08) · `docs` — the README states which tools enforce the agent lookup with a pre-tool hook and which only by the installed rule, and that out-of-scope tools still get their artifacts registration
 - **v3.0.17** (2026-12-08) · `chore` — the installer's help, wizard and progress headers say NeoGoAgents instead of The Agency
 - **v3.0.16** (2026-12-08) · `docs` — the adapter and hook docs are in English and drop the old project naming; the adapter verifiers check the English wording
 - **v3.0.15** (2026-12-08) · `docs` — the artifact management reference moves from the README to docs/artifacts.md, and the README keeps a summary
