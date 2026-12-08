@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.0.14** (2026-12-08) · `docs` — rewrite the README for the v3.0.0 layout (NeoGoAgents scope, verified install flags, supported tools, lookup, skills, repo layout) and drop the upstream links from CONTRIBUTING
 - **v3.0.13** (2026-12-08) · `fix` — install.sh exits 2 on an unknown option and prints the usage to stderr (it printed the help and exited 0; --help still exits 0), and --parallel passes --path and --agents-file to its workers as real arguments, so a path with a space or a glob no longer splits into an unknown option
 - **v3.0.12** (2026-12-08) · `test` — the grep -q SIGPIPE guard is deterministic (its self-test uses yes | grep -q y instead of a sleep) and also catches separate flags, egrep and fgrep, command grep, |&, pipes split across lines and extensionless bash and sh scripts, with a self-check that each racy form is caught and each safe form is not
 - **v3.0.11** (2026-12-08) · `test` — the Hermes detached-call test no longer interleaves its stub log: each stubbed call writes its own file and renames it into place, so agent-end and session-end waking together cannot mix their lines

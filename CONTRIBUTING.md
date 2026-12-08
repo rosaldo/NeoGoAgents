@@ -1,6 +1,6 @@
-# 🤝 Contributing to The Agency
+# 🤝 Contributing to NeoGoAgents
 
-First off, thank you for considering contributing to The Agency! It's people like you who make this collection of AI agents better for everyone.
+First off, thank you for considering contributing to NeoGoAgents! It's people like you who make this collection of AI agents better for everyone.
 
 > **On the `rosaldo` fork branch:** every commit goes through `scripts/commit.sh <type> "<message>"` instead of `git commit`. It runs the gate — every check CI runs, listed in `scripts/commit.sh` (`bash -n`, the `scripts/check-*` checks, `lint-agents.sh`, `build-maestro-roster.py --check`, every test under `tests/`, and `go vet`/`go test` when the Go engine (`skills/quant-engine/`) is touched); a check missing from disk fails the gate, bumps `VERSION` by the Conventional Commits type (fix/docs/chore/test/build/perf → patch, feat/refactor → minor, major → major), puts the version in the subject (`feat(vX.Y.Z): …`, e.g. `feat(v2.7.17): …`), regenerates `CHANGELOG.md` (generated — do not edit it by hand) and creates a local annotated tag. It never pushes: publishing is `scripts/push.sh`, run by the repository owner only — it builds every skill that has a `release.conf`, pins that skill's `release.conf` url and `SHA256SUMS` to a GitHub Release through `commit.sh`, pushes the branch and tags, and uploads the binaries to that Release (binaries never go into git). Commits merged from upstream carry no version.
 
@@ -11,7 +11,6 @@ First off, thank you for considering contributing to The Agency! It's people lik
 - [Agent Design Guidelines](#agent-design-guidelines)
 - [Pull Request Process](#pull-request-process)
 - [Style Guide](#style-guide)
-- [Community](#community)
 
 ---
 
@@ -66,8 +65,7 @@ Found a way to make an agent better? Contributions welcome:
 
 Used these agents successfully? Share your story:
 
-- Post in [GitHub Discussions](https://github.com/msitarzewski/agency-agents/discussions)
-- Add a case study to the README
+- Add a worked example to [docs/examples/](docs/examples/README.md)
 - Write a blog post and link it
 - Create a video tutorial
 
@@ -232,7 +230,7 @@ quickstart guide wearing an agent costume does not.
 
 ### Adding a Tool Integration
 
-Want agency-agents to install into a new tool (a CLI, editor, or agent runtime)? First, **[open a Discussion](https://github.com/msitarzewski/agency-agents/discussions)** — new integration platforms are a "discuss first" change (see the PR Process below). Once there's alignment, a clean integration is small — usually **~5 files, never the converted output itself.** The just-merged Mistral Vibe integration is a good worked example to copy.
+Want NeoGoAgents to install into a new tool (a CLI, editor, or agent runtime)? New integration platforms are a "discuss first" change (see the PR Process below). Once there's alignment, a clean integration is small — usually **~5 files, never the converted output itself.** The just-merged Mistral Vibe integration is a good worked example to copy.
 
 `adapters/tools.json` is the single source of truth for the tool set, and `scripts/check-tools.sh` (CI) fails the build if any of the pieces below disagree. Run it — it names every place that must match.
 
@@ -240,8 +238,8 @@ Want agency-agents to install into a new tool (a CLI, editor, or agent runtime)?
 
 1. **`adapters/tools.json`** — add an entry with `id`, `label`, `kebab`, `format`, `installKind`, `dest`, plus detect/version/scope and display fields. **Reuse an existing `format`** if your tool's rendered files are byte-identical to another's (e.g. tools that consume `SKILL.md` share `"format": "skill-md"` — no new renderer needed). Set `installKind` to `per-agent`, `roster`, or `plugin`. Set `icon` to `null` unless the [app](https://github.com/msitarzewski/agency-agents-app) ships a brand SVG for it.
 2. **`scripts/install.sh`** — add a `convert_<tool>()` renderer (or reuse a shared `format` renderer), register it in `CONVERT_TOOLS` + the tool list, and add an `install_<tool>()` with detection/labeling + `--help`.
-3. **`.gitignore`** — add a rule for your tool's generated output under `adapters/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `install.sh` and are **never committed** (see "Things we'll always close" below) — only `adapters/<tool>/README.md` is tracked. Match an existing per-tool entry.
-4. **`adapters/<tool>/README.md`** — a short doc for the integration (every tool has one; it's the only committed file in the tool's directory).
+3. **`.gitignore`** — add a rule for your tool's generated output under `adapters/<tool>/`. **This step is required and easy to miss.** Converted agent/skill files are generated locally by `install.sh` and are **never committed** (see "Things we'll always close" below) — only the adapter's own source files are tracked. Match an existing per-tool entry.
+4. **`docs/adapters/<tool>.md`** — a short doc for the integration (every tool has one).
 5. **Run `./scripts/check-tools.sh`** — it must pass. It cross-checks `tools.json` against `install.sh` and flags anything missing.
 6. **Run `./tests/test-install.sh`** — it must pass. It installs into throwaway
    sandboxes (never your real `$HOME`) and pins the installer's observable
@@ -301,7 +299,7 @@ For anything beyond that, here's how we keep things smooth:
 - Changes that touch many files across the repo
 - New integration formats or platforms
 
-We love ambitious ideas — a [Discussion](https://github.com/msitarzewski/agency-agents/discussions) just gives the community a chance to align on approach before code gets written. It saves everyone time, especially yours.
+We love ambitious ideas — agreeing on the approach first just gives the community a chance to align on approach before code gets written. It saves everyone time, especially yours.
 
 #### Things we'll always close
 - **Committed build output**: Generated files (`_site/`, compiled assets, converted agent files) should never be checked in. Users run `install.sh` locally; its output is gitignored. When adding a new tool, adding that `.gitignore` rule is your step — see [Adding a Tool Integration](#adding-a-tool-integration).
@@ -340,7 +338,7 @@ A word on why these checks exist. People are building genuinely remarkable thing
 1. **Community Review**: Other contributors may provide feedback
 2. **Iteration**: Address feedback and make improvements
 3. **Approval**: Maintainers will approve when ready
-4. **Merge**: Your contribution becomes part of The Agency!
+4. **Merge**: Your contribution becomes part of NeoGoAgents!
 
 ### PR Template
 
@@ -419,7 +417,6 @@ interface AgentExample {
 
 Contributors who make significant contributions will be:
 
-- Listed in the README acknowledgments section
 - Highlighted in release notes
 - Featured in "Agent of the Week" showcases (if applicable)
 - Given credit in the agent file itself
@@ -428,10 +425,7 @@ Contributors who make significant contributions will be:
 
 ## 🤔 Questions?
 
-- **General Questions**: [GitHub Discussions](https://github.com/msitarzewski/agency-agents/discussions)
-- **Bug Reports**: [GitHub Issues](https://github.com/msitarzewski/agency-agents/issues)
-- **Feature Requests**: [GitHub Issues](https://github.com/msitarzewski/agency-agents/issues)
-- **Community Chat**: [Join our discussions](https://github.com/msitarzewski/agency-agents/discussions)
+Issues and Discussions are disabled on [rosaldo/NeoGoAgents](https://github.com/rosaldo/NeoGoAgents); open a [pull request](https://github.com/rosaldo/NeoGoAgents/pulls) instead.
 
 ---
 
@@ -439,7 +433,8 @@ Contributors who make significant contributions will be:
 
 ### For New Contributors
 
-- [README.md](README.md) - Overview and agent catalog
+- [README.md](README.md) - Overview and installation
+- [docs/CATALOG.md](docs/CATALOG.md) - Agent catalog
 - [Example: Frontend Developer](agents/engineering/engineering-frontend-developer.md) - Well-structured agent example
 - [Example: Reddit Community Builder](agents/marketing/marketing-reddit-community-builder.md) - Great personality example
 - [Example: Whimsy Injector](agents/design/design-whimsy-injector.md) - Creative specialist example
@@ -455,7 +450,7 @@ Contributors who make significant contributions will be:
 
 ## 🎉 Thank You!
 
-Your contributions make The Agency better for everyone. Whether you're:
+Your contributions make NeoGoAgents better for everyone. Whether you're:
 
 - Adding a new agent
 - Improving documentation
@@ -471,7 +466,7 @@ Your contributions make The Agency better for everyone. Whether you're:
 
 **Questions? Ideas? Feedback?**
 
-[Open an Issue](https://github.com/msitarzewski/agency-agents/issues) • [Start a Discussion](https://github.com/msitarzewski/agency-agents/discussions) • [Submit a PR](https://github.com/msitarzewski/agency-agents/pulls)
+[Submit a PR](https://github.com/rosaldo/NeoGoAgents/pulls)
 
 Made with ❤️ by the community
 
