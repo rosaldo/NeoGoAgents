@@ -46,7 +46,7 @@ def item(up, sha, decision="ADOTAR", destination="EXPANSAO"):
 
 class DetectTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR")))
+        self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
         self.addCleanup(shutil.rmtree, self.tmp)
         (self.tmp / "bin").mkdir()
         gh = self.tmp / "bin" / "gh"

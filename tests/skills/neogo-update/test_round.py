@@ -27,7 +27,7 @@ def tree(root, skip):
 
 class RoundTest(unittest.TestCase):
     def test_a_round_leaves_the_repo_and_the_disk_untouched(self):
-        tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR")))
+        tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
         self.addCleanup(shutil.rmtree, tmp)
         gate = test_gate.GateTest("test_scratch_is_removed_and_nothing_else_is_written")
         gate.setUp()

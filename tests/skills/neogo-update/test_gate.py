@@ -50,7 +50,7 @@ echo '{"finding":{"osv":"GO-2099-0001","trace":[{"module":"m","function":"F"}]}}
 
 class GateTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR")))
+        self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
         self.addCleanup(shutil.rmtree, self.tmp)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()

@@ -4,6 +4,7 @@
 The valid proposal is the EXAMPLE block of references/proposal-format.md, so the
 format the skill documents and the format the lint enforces cannot drift apart.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -20,7 +21,7 @@ ROW_B = "| B INTEGRACAO BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (ow
 
 class CheckProposalTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
         self.addCleanup(shutil.rmtree, self.tmp)
 
     def lint(self, text):
