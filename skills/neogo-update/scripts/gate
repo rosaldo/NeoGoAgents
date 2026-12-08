@@ -63,7 +63,9 @@ ITEMS="$(jq -c --arg only "$ONLY" '($only | split(",") | map(select(length > 0))
 OWNERS="$(jq -r '.fork_owners[]?' "$CANDIDATES")"
 while IFS= read -r it; do
   [[ -n "$it" ]] || continue
-  up="$(jq -r .upstream <<< "$it")" fork="$(jq -r .fork <<< "$it")"
+  up="$(jq -r .upstream <<< "$it")" fork="$(jq -r .fork <<< "$it")" sha="$(jq -r .sha <<< "$it")"
+  # The sha goes to git fetch: only a full commit id, never a ref or an option.
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die 2 "candidate $(jq -r .name <<< "$it") has sha '$sha', not a 40-hex commit — rerun scripts/detect; nothing was scanned"
   [[ "$up" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die 6 "candidate $(jq -r .name <<< "$it") has an invalid upstream '$up' — nothing was scanned"
   if [[ "$up" == "$fork" ]] || grep -qxF -- "${up%%/*}" <<< "$OWNERS"; then
     die 6 "candidate $(jq -r .name <<< "$it") points at $up, a fork owner's repo — only upstreams are scanned; nothing was scanned"

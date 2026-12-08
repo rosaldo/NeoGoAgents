@@ -140,6 +140,17 @@ class GateTest(unittest.TestCase):
         rep = self.report("gone")
         self.assertEqual(("failed", "semantic-only", "MIT"), (rep["snapshot"], rep["posture"], rep["licence"]["spdx"]))
 
+    def test_a_sha_that_is_not_a_full_commit_is_refused(self):
+        self.upstream("fine", {"SKILL.md": "x\n"})
+        for bad in ("HEAD", self.items[-1]["sha"][:7], "--upload-pack=touch pwned"):
+            with self.subTest(sha=bad):
+                self.items[-1]["sha"] = bad
+                run = self.run_gate()
+                self.assertEqual(2, run.returncode, run.stderr)
+                self.assertIn("40-hex commit", run.stderr)
+                self.assertFalse((self.out / "gate").exists())
+        self.assertNotIn("uvx", self.log.read_text())
+
     def test_skillspector_runs_pinned_and_static_only(self):
         self.upstream("fine", {"SKILL.md": "x\n"})
         self.run_gate()
