@@ -2,7 +2,7 @@
 # gate — static security and licence gate for the candidates detect found.
 #
 # Usage: gate --candidates <candidates.json> --out <dir> [--scratch <dir>]
-#             [--verbatim-against <path>]... [--only a,b] [--jobs N]
+#             [--verbatim-against <path>]... [--only a,b] [--jobs N] [--scan-timeout S]
 #
 # For every candidate with needs_gate=true: a depth-1 snapshot of the upstream at the
 # detected commit, in a scratch dir with a fake HOME/XDG/git/uv config; nothing in it is
@@ -29,7 +29,7 @@ PERMISSIVE=" MIT Apache-2.0 BSD-2-Clause BSD-3-Clause 0BSD ISC Unlicense Zlib CC
 die() { echo "gate: $2" >&2; exit "$1"; }
 usage() { sed -n '4,5p' "$0" | sed 's/^# //' >&2; exit 2; }
 
-CANDIDATES="" OUT="" SCRATCH="" ONLY="" VERBATIM=() JOBS=1
+CANDIDATES="" OUT="" SCRATCH="" ONLY="" VERBATIM=() JOBS=1 SCAN_TIMEOUT=900
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --candidates) CANDIDATES="${2:-}"; shift 2 ;;
@@ -38,12 +38,14 @@ while [[ $# -gt 0 ]]; do
     --verbatim-against) VERBATIM+=("${2:-}"); shift 2 ;;
     --only) ONLY="${2:-}"; shift 2 ;;
     --jobs) JOBS="${2:-}"; shift 2 ;;
+    --scan-timeout) SCAN_TIMEOUT="${2:-}"; shift 2 ;;
     -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "gate: unknown option '$1'" >&2; usage ;;
   esac
 done
 [[ -n "$CANDIDATES" && -n "$OUT" ]] || usage
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die 2 "--jobs takes a whole number above 0, got '$JOBS'"
+[[ "$SCAN_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die 2 "--scan-timeout takes seconds above 0, got '$SCAN_TIMEOUT'"
 [[ "$SKILLSPECTOR_SPEC" =~ @[0-9a-f]{40}$ ]] \
   || die 5 "SKILLSPECTOR_SPEC is not pinned to a 40-hex commit ($SKILLSPECTOR_SPEC) — pin it before scanning anything"
 for tool in git jq gh; do
@@ -106,8 +108,12 @@ skillspector() {  # <dir> <report> — prints the static_scan JSON object
     jq -n '{ran: false, reason: "no static scan: uvx (needed to run SkillSpector) is not installed — install uv, or review manually (semantic-only)"}'
     return
   fi
-  timeout 900 uvx --from "$SKILLSPECTOR_SPEC" skillspector scan "$1" --no-llm --format json -o "$2" > /dev/null 2>&1 || true
-  if jq -e .risk_assessment "$2" > /dev/null 2>&1; then
+  local rc=0
+  timeout "$SCAN_TIMEOUT" uvx --from "$SKILLSPECTOR_SPEC" skillspector scan "$1" --no-llm --format json -o "$2" > /dev/null 2>&1 || rc=$?
+  if [[ "$rc" == 124 ]]; then
+    rm -f "$2"
+    jq -n --arg t "$SCAN_TIMEOUT" '{ran: false, reason: ("no static scan: SkillSpector did not finish in \($t)s (raise --scan-timeout) — review manually (semantic-only)")}'
+  elif jq -e .risk_assessment "$2" > /dev/null 2>&1; then
     jq --arg tool "skillspector@${SKILLSPECTOR_SPEC##*@}" --arg report "$2" '{ran: true, tool: $tool, report: $report,
       score: .risk_assessment.score, max_severity: .risk_assessment.max_issue_severity,
       recommendation: .risk_assessment.recommendation, issues: (.issues | length),
@@ -162,8 +168,9 @@ gate_item() {  # <candidate JSON>
       '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha, date: $date, snapshot: "ok",
         static_scan: $scan, posture: $posture, licence: $lic, verbatim: $verb, govulncheck: $vuln}' > "$OUT/gate/$safe.json"
   else
-    jq -n --argjson it "$it" '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha,
-      snapshot: "failed", posture: "semantic-only", static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched"}}' \
+    jq -n --argjson it "$it" --argjson lic "${LICENCE[$name]}" '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha,
+      snapshot: "failed", posture: "semantic-only", licence: $lic,
+      static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched"}}' \
       > "$OUT/gate/$safe.json"
   fi
   rm -rf -- "$dir" "$dir".*

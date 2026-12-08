@@ -119,6 +119,22 @@ class GateTest(unittest.TestCase):
         self.assertIn("no static scan", rep["static_scan"]["reason"])
         self.assertNotIn("uvx", self.log.read_text())
 
+    def test_a_scan_that_times_out_is_semantic_only(self):
+        self.fake("uvx", "#!/usr/bin/env bash\nexec sleep 30\n")
+        os.symlink(shutil.which("sleep"), self.bin / "sleep")
+        self.upstream("slow", {"SKILL.md": "x\n"})
+        run = self.run_gate("--scan-timeout", "1")
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual("semantic-only", self.report("slow")["posture"])
+        self.assertIn("did not finish in 1s", self.report("slow")["static_scan"]["reason"])
+
+    def test_a_failed_snapshot_still_reports_the_licence(self):
+        self.upstream("gone", {"a.txt": "x\n"}, licence="MIT")
+        self.items[-1]["sha"] = "0" * 40
+        self.assertEqual(0, self.run_gate().returncode)
+        rep = self.report("gone")
+        self.assertEqual(("failed", "semantic-only", "MIT"), (rep["snapshot"], rep["posture"], rep["licence"]["spdx"]))
+
     def test_skillspector_runs_pinned_and_static_only(self):
         self.upstream("fine", {"SKILL.md": "x\n"})
         self.run_gate()
