@@ -17,6 +17,7 @@ HERE = ROOT / "adapters" / "gemini-cli"
 RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
+README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 
 # Montado aos pedaços: o verificador não deve conter marcadores literais.
 RULE_BEGIN = "<!-- BEGIN neogo-" + "agent-lookup-rule -->"
@@ -50,7 +51,7 @@ def block_bytes(raw: bytes, begin: str, end: str) -> bytes | None:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md"):
+             README):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -100,7 +101,7 @@ if not errors:
           "sem staging manual em hooks/gemini-cli",
           "use apenas adapters/gemini-cli/ como raiz do adapter")
 
-    readme = (HERE / "README.md").read_text(encoding="utf-8")
+    readme = (README).read_text(encoding="utf-8")
     check("instruction-driven" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
     check("integration" not in readme.lower().split("\n")[0].lower(),

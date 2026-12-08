@@ -17,6 +17,7 @@ HERE = ROOT / "adapters" / "zcode"
 RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
+README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 INSTALL = ROOT / "scripts" / ("install" + chr(46) + "sh")
 
 # Montado aos pedaços: o verificador não conterá marcadores literais do gate.
@@ -82,7 +83,7 @@ def marker_counts(path: Path) -> dict[str, int]:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md", INSTALL):
+             README, INSTALL):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -156,7 +157,7 @@ if not errors:
               f"sem copia do corpo da regra em {path.relative_to(ROOT)}",
               "remova a segunda copia do corpo da regra; mantenha apenas o bloco marcado")
 
-    readme = (HERE / "README.md").read_text(encoding="utf-8")
+    readme = (README).read_text(encoding="utf-8")
     check("hook-capable" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
     check(any(phrase in readme.lower() for phrase in (

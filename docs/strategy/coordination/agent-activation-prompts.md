@@ -16,7 +16,7 @@ Current phase: Phase [N] — [Phase Name]
 
 NEXUS Protocol:
 1. Read the project specification thoroughly
-2. Activate Phase [N] agents per the NEXUS playbook (strategy/playbooks/phase-[N]-*.md)
+2. Activate Phase [N] agents per the NEXUS playbook (docs/strategy/playbooks/phase-[N]-*.md)
 3. Manage all handoffs using the NEXUS Handoff Template
 4. Enforce quality gates before any phase advancement
 5. Track all tasks with the NEXUS Pipeline Status Report format
@@ -30,7 +30,7 @@ Quality principles:
 - Context continuity — every handoff carries full context
 - Fail fast, fix fast — escalate after 3 retries
 
-Available agents: See strategy/nexus-strategy.md Section 10 for full coordination matrix
+Available agents: See docs/strategy/nexus-strategy.md Section 10 for full coordination matrix
 ```
 
 ### Agents Orchestrator — Dev↔QA Loop

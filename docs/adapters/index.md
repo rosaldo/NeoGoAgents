@@ -17,9 +17,9 @@ supported agentic coding tools.
 - **[Kimi Code](#kimi-code)** — YAML agent specs in `kimi/`
 - **[Qwen Code](#qwen-code)** — project-scoped `.md` SubAgents in `.qwen/agents/`
 - **[Codex](#codex)** — `.toml` custom agents in `codex/`
-- **[Mistral Vibe](vibe/README.md)** — `.toml` agents + prompt files generated in `vibe/`
+- **[Mistral Vibe](vibe.md)** — `.toml` agents + prompt files generated in `vibe/`
 - **Osaurus** -- `SKILL.md` skills generated in `osaurus/`
-- **[Hermes](hermes/README.md)** -- lazy-router plugin generated in `hermes/`
+- **[Hermes](hermes.md)** -- lazy-router plugin generated in `hermes/`
 - **Zcode** — `.md` agent files in `zcode/`
 
 ## Default Locations per Harness
@@ -89,15 +89,15 @@ not paths of the archived Go fork.
 These are **not** harness adapters and have no `tools.json` id: `aa` must not render
 them as per-agent files. They are registered separately so the stack has one owner.
 
-- **[Canonical stack](canonical-stack/README.md)** — the installed runtime services:
+- **[Canonical stack](canonical-stack.md)** — the installed runtime services:
   `codebase-memory-mcp` (`--no-hooks`, output cap), `litellm`, `memanto`, `zvec`,
   `LocalAI`, `koon-mcp` and `GhidraMCP`. BYOK only; `setup.sh` is a read-only preflight.
-- **[Techniques and fallbacks](technique-fallbacks/README.md)** — documented, not installed:
+- **[Techniques and fallbacks](technique-fallbacks.md)** — documented, not installed:
   `Graft`, `graphify`, `Understand-Anything`, `milvus`, `OmniRoute` (memory OFF),
   `freellmapi`, and protocol references for the Maestro ledger.
-- **[Paperclip](paperclip/README.md)** — self-hosted interface base: goals, budgets with a
+- **[Paperclip](paperclip.md)** — self-hosted interface base: goals, budgets with a
   hard stop and an audit trail. Maestro stays the brain and the ledger stays unique.
-- **[OpenMausBot](openmausbot/README.md)** — chat-first alternative that consumes the
+- **[OpenMausBot](openmausbot.md)** — chat-first alternative that consumes the
   existing `skill-md` output; no new persona and no automatic OpenCode coverage.
 
 ## Quick Install
@@ -237,7 +237,7 @@ without conversion. This tool supports both scopes (`user+project`).
 
 Optional manual copy (not required): `cp -r <category>/*.md ~/.claude/agents/`.
 
-See [claude-code/README.md](claude-code/README.md) for details.
+See [claude-code/README.md](claude-code.md) for details.
 
 ---
 
@@ -252,7 +252,7 @@ This tool supports both scopes (`user+project`).
 # Project copy: ./scripts/install.sh --tool copilot --scope project
 ```
 
-See [github-copilot/README.md](github-copilot/README.md) for details.
+See [github-copilot/README.md](github-copilot.md) for details.
 
 ---
 
@@ -267,7 +267,7 @@ conflicts. This tool supports both scopes (`user+project`).
 # Project copy: ./scripts/install.sh --tool antigravity --scope project
 ```
 
-See [antigravity/README.md](antigravity/README.md) for details.
+See [antigravity/README.md](antigravity.md) for details.
 
 ---
 
@@ -283,7 +283,7 @@ separate conversion step.
 # Project copy: ./scripts/install.sh --tool gemini-cli --scope project
 ```
 
-See [gemini-cli/README.md](gemini-cli/README.md) for details.
+See [gemini-cli/README.md](gemini-cli.md) for details.
 
 ---
 
@@ -298,7 +298,7 @@ the current project. This tool supports both scopes (`user+project`).
 cd /your/project && /path/to/agency-agents/scripts/install.sh --tool opencode --scope project
 ```
 
-See [opencode/README.md](opencode/README.md) for details.
+See [opencode/README.md](opencode.md) for details.
 
 ---
 
@@ -315,7 +315,7 @@ The installer generates the OpenClaw workspaces on demand:
 
 OpenClaw is `user-only`; `--scope project` warns and skips it.
 
-See [openclaw/README.md](openclaw/README.md) for details.
+See [openclaw/README.md](openclaw.md) for details.
 
 ---
 
@@ -330,7 +330,7 @@ cd /your/project && /path/to/agency-agents/scripts/install.sh --tool cursor --sc
 
 Cursor is `project-only`; it is skipped by the default `user` scope.
 
-See [cursor/README.md](cursor/README.md) for details.
+See [cursor/README.md](cursor.md) for details.
 
 ---
 
@@ -345,7 +345,7 @@ cd /your/project && /path/to/agency-agents/scripts/install.sh --tool aider --sco
 
 Aider is `project-only`; it is skipped by the default `user` scope.
 
-See [aider/README.md](aider/README.md) for details.
+See [aider/README.md](aider.md) for details.
 
 ---
 
@@ -360,7 +360,7 @@ cd /your/project && /path/to/agency-agents/scripts/install.sh --tool windsurf --
 
 Windsurf is `project-only`; it is skipped by the default `user` scope.
 
-See [windsurf/README.md](windsurf/README.md) for details.
+See [windsurf/README.md](windsurf.md) for details.
 
 ---
 
@@ -393,7 +393,7 @@ kimi --agent-file ~/.config/kimi/agents/frontend-developer/agent.yaml \
      --work-dir /your/project
 ```
 
-See [kimi/README.md](kimi/README.md) for details.
+See [kimi/README.md](kimi.md) for details.
 
 ---
 
@@ -410,7 +410,7 @@ The installer generates the Qwen files on demand; install them in the chosen sco
 cd /your/project && /path/to/agency-agents/scripts/install.sh --tool qwen --scope project
 ```
 
-See [qwen/README.md](qwen/README.md) for details.
+See [qwen/README.md](qwen.md) for details.
 
 ---
 
@@ -427,4 +427,4 @@ installer generates them on demand:
 # Project copy: ./scripts/install.sh --tool codex --scope project
 ```
 
-See [codex/README.md](codex/README.md) for details.
+See [codex/README.md](codex.md) for details.

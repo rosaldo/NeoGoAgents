@@ -1,6 +1,6 @@
 # Adapter ZCode — lookup do Maestro
 
-- **Modo:** `hook-capable` **por registro evidenciado** do SubAgent em `.zcode/agents/{slug}.md` (`adapters/README.md:49`; instalador principal, linha 1546). Alvo: `repo:.zcode/agents/maestro.md` (escopo `repo`; somente declarado).
+- **Modo:** `hook-capable` **por registro evidenciado** do SubAgent em `.zcode/agents/{slug}.md` (`docs/adapters/index.md:49`; instalador principal, linha 1546). Alvo: `repo:.zcode/agents/maestro.md` (escopo `repo`; somente declarado).
 - **Superfície:** registro de agente evidenciado no projeto. **Não há hook de escolha comprovado** (nem hook pre-tool comprovado) para o ZCode; **não se afirma paridade** com `PreToolUse` nem com `tool.execute.before`. Nenhum enforcement determinístico de runtime é reivindicado. Registro não é interceptação de escolha: classificação (a) do risco E.13.
 - **Fail-closed:** falha ou ausência do lookup = sem delegação, **por REGRA**, no ponto de interceptação declarado (carregamento do arquivo de agente no projeto); sem fallback para memória do modelo e sem sugestão inventada. Nenhum enforcement determinístico é afirmado nesse ponto.
 - **Modelo do alvo:** `registration.block` é o documento integral que o instalador genérico emenda no alvo. O bloco marcado da regra é byte idêntico a `adapters/maestro-agent-lookup.rule.md`; o arquivo não contém slugs, descrições, ferramentas, índice nem segunda cópia da regra.

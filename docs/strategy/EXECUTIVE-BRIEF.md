@@ -68,7 +68,7 @@ The Agency comprises specialized AI agents across every division — engineering
 ## File Structure
 
 ```
-strategy/
+docs/strategy/
 ├── EXECUTIVE-BRIEF.md              ← You are here
 ├── QUICKSTART.md                   ← 5-minute activation guide
 ├── nexus-strategy.md               ← Complete operational doctrine

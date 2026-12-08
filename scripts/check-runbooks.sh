@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# check-runbooks.sh — enforce that strategy/runbooks.json stays in sync with the
+# check-runbooks.sh — enforce that docs/strategy/runbooks.json stays in sync with the
 # real agent roster.
 #
-# strategy/runbooks.json is the machine-readable roster for the NEXUS scenario
+# docs/strategy/runbooks.json is the machine-readable roster for the NEXUS scenario
 # runbooks: the Agency Agents app reads it to turn a runbook into a one-click
 # team deploy, mapping each roster slug to a catalog agent. If a slug there
 # doesn't resolve to a real agent file, the app can't deploy that team — so this
@@ -31,7 +31,7 @@ command -v uvx >/dev/null 2>&1 || {
 uvx python - <<'PYEOF'
 import json, os, subprocess, sys
 
-JSON = "strategy/runbooks.json"
+JSON = "docs/strategy/runbooks.json"
 errors = []
 
 if not os.path.isfile(JSON):
@@ -72,7 +72,7 @@ for rb in runbooks:
 
 if errors:
     print(f"FAILED: {len(errors)} runbook consistency error(s). "
-          f"strategy/runbooks.json must reference real agent slugs.\n")
+          f"docs/strategy/runbooks.json must reference real agent slugs.\n")
     for e in errors:
         print(f"  ERROR {e}")
     sys.exit(1)

@@ -3,7 +3,7 @@
 **Data:** 2026-11-28/29 · **Owner:** Test Automation Engineer · **Task:** `project-tasks/neogoagents-maestro-discovery-tasklist.md:97-102` — checkbox marcado `[x]` no QA.
 **Referências lidas:** spec §5 item 6, FR-7 e FR-12 (`project-specs/neogoagents-maestro-discovery-setup.md`); arquitetura §6/§7 (`project-docs/neogoagents-maestro-discovery-architecture.md`); `hooks/opencode/`, `hooks/claude/`, `hooks/codex/`.
 
-**Limites respeitados:** nenhum harness real executado; nenhum plugin instalado; `~/.claude`, `~/.config/opencode` e `~/.codex` intocados; sem navegador/perfis, sem rede, sem `pip install`, sem `&`, sem servidor, sem git de escrita. Python apenas via `uvx python`; Node para os cenários e suítes Node. Nenhum adapter, instalador, gate, regra, índice, persona, spec, tasklist ou global foi alterado. Único arquivo criado no repo: este relatório.
+**Limites respeitados:** nenhum harness real executado; nenhum plugin instalado; `~/.claude`, `~/.config/opencode` e `~/.codex` intocados; sem navegador/perfis, sem rede, sem instalador de pacotes Python, sem `&`, sem servidor, sem git de escrita. Python apenas via `uvx python`; Node para os cenários e suítes Node. Nenhum adapter, instalador, gate, regra, índice, persona, spec, tasklist ou global foi alterado. Único arquivo criado no repo: este relatório.
 
 ## Método e fixture comum
 

@@ -124,20 +124,20 @@ Evidence Collector verifies improvements.
 
 | Document | Purpose | Location |
 |----------|---------|----------|
-| **Master Strategy** | Complete NEXUS doctrine | `strategy/nexus-strategy.md` |
-| **Phase 0 Playbook** | Discovery & intelligence | `strategy/playbooks/phase-0-discovery.md` |
-| **Phase 1 Playbook** | Strategy & architecture | `strategy/playbooks/phase-1-strategy.md` |
-| **Phase 2 Playbook** | Foundation & scaffolding | `strategy/playbooks/phase-2-foundation.md` |
-| **Phase 3 Playbook** | Build & iterate | `strategy/playbooks/phase-3-build.md` |
-| **Phase 4 Playbook** | Quality & hardening | `strategy/playbooks/phase-4-hardening.md` |
-| **Phase 5 Playbook** | Launch & growth | `strategy/playbooks/phase-5-launch.md` |
-| **Phase 6 Playbook** | Operate & evolve | `strategy/playbooks/phase-6-operate.md` |
-| **Activation Prompts** | Ready-to-use agent prompts | `strategy/coordination/agent-activation-prompts.md` |
-| **Handoff Templates** | Standardized handoff formats | `strategy/coordination/handoff-templates.md` |
-| **Startup MVP Runbook** | 4-6 week MVP build | `strategy/runbooks/scenario-startup-mvp.md` |
-| **Enterprise Feature Runbook** | Enterprise feature development | `strategy/runbooks/scenario-enterprise-feature.md` |
-| **Marketing Campaign Runbook** | Multi-channel campaign | `strategy/runbooks/scenario-marketing-campaign.md` |
-| **Incident Response Runbook** | Production incident handling | `strategy/runbooks/scenario-incident-response.md` |
+| **Master Strategy** | Complete NEXUS doctrine | `docs/strategy/nexus-strategy.md` |
+| **Phase 0 Playbook** | Discovery & intelligence | `docs/strategy/playbooks/phase-0-discovery.md` |
+| **Phase 1 Playbook** | Strategy & architecture | `docs/strategy/playbooks/phase-1-strategy.md` |
+| **Phase 2 Playbook** | Foundation & scaffolding | `docs/strategy/playbooks/phase-2-foundation.md` |
+| **Phase 3 Playbook** | Build & iterate | `docs/strategy/playbooks/phase-3-build.md` |
+| **Phase 4 Playbook** | Quality & hardening | `docs/strategy/playbooks/phase-4-hardening.md` |
+| **Phase 5 Playbook** | Launch & growth | `docs/strategy/playbooks/phase-5-launch.md` |
+| **Phase 6 Playbook** | Operate & evolve | `docs/strategy/playbooks/phase-6-operate.md` |
+| **Activation Prompts** | Ready-to-use agent prompts | `docs/strategy/coordination/agent-activation-prompts.md` |
+| **Handoff Templates** | Standardized handoff formats | `docs/strategy/coordination/handoff-templates.md` |
+| **Startup MVP Runbook** | 4-6 week MVP build | `docs/strategy/runbooks/scenario-startup-mvp.md` |
+| **Enterprise Feature Runbook** | Enterprise feature development | `docs/strategy/runbooks/scenario-enterprise-feature.md` |
+| **Marketing Campaign Runbook** | Multi-channel campaign | `docs/strategy/runbooks/scenario-marketing-campaign.md` |
+| **Incident Response Runbook** | Production incident handling | `docs/strategy/runbooks/scenario-incident-response.md` |
 
 ---
 
@@ -189,6 +189,6 @@ Exec Summary Gen.   │ Terminal Integration│ Report Distribution
 
 **Start with a mode. Follow the playbook. Trust the pipeline.**
 
-`strategy/nexus-strategy.md` — The complete doctrine
+`docs/strategy/nexus-strategy.md` — The complete doctrine
 
 </div>

@@ -1,6 +1,6 @@
 # Techniques and fallbacks — documentation only
 
-These entries were evaluated but are **not installed** and get no adapter, no binary and no credential in `agency-agents`. They are recorded as techniques or fallbacks so a future decision has a starting point. The canonical runtime stack is [`../canonical-stack/README.md`](../canonical-stack/README.md).
+These entries were evaluated but are **not installed** and get no adapter, no binary and no credential in `agency-agents`. They are recorded as techniques or fallbacks so a future decision has a starting point. The canonical runtime stack is [`../canonical-stack/README.md`](canonical-stack.md).
 
 | Entry | Kind | What it contributes | Why it stays documentation | Revisit when |
 | --- | --- | --- | --- | --- |

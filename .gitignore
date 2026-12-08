@@ -64,7 +64,7 @@ TODO.md
 NOTES.md
 
 # Generated integration files — scripts/install.sh regenerates stale output on install
-# The scripts/ and adapters/*/README.md files ARE committed; only generated
+# The adapter contract files (scripts, blocks, verifiers) ARE committed; only generated
 # agent/skill files are excluded.
 # Per-tool conversion stamp (staleness marker written by install.sh)
 adapters/*/.convert-stamp
@@ -80,7 +80,6 @@ adapters/windsurf/.windsurfrules
 adapters/openclaw/*
 adapters/qwen/agents/
 adapters/kimi/*/
-!adapters/openclaw/README.md
 # OpenClaw adapter artifacts (rollout, not generated agent files)
 !adapters/openclaw/registration.block
 !adapters/openclaw/target
@@ -96,7 +95,6 @@ adapters/kimi/*/
 !adapters/openclaw/artifacts.install-dir
 !adapters/openclaw/artifacts.resource
 !adapters/openclaw/openclaw.plugin.json
-!adapters/kimi/README.md
 adapters/codex/agents/*
 adapters/osaurus/agency-*/
 adapters/hermes/neogoagents-router/

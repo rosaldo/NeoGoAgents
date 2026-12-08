@@ -6,7 +6,7 @@
 #   1. description > 140 chars                 -> ERROR
 #   2. core (body after frontmatter) > 12.000 bytes -> WARN (ERROR with --strict-core)
 #   3. sum of the 281 descriptions > 28.000 chars -> ERROR
-#   4. CATALOG.md drift vs frontmatter          -> ERROR
+#   4. docs/CATALOG.md drift vs frontmatter          -> ERROR
 #
 # No jq, no Python, bash 3.2 + coreutils only, so it runs in CI and locally.
 #
@@ -19,7 +19,7 @@ strict=0
 [[ "${1:-}" == "--strict-core" ]] && strict=1
 
 JSON="agents/divisions.json"
-CATALOG="CATALOG.md"
+CATALOG="docs/CATALOG.md"
 
 errors=0
 warnings=0
@@ -85,7 +85,7 @@ done < <(find agents -type f -name '*.md' -print | LC_ALL=C sort)
 LC_ALL=C sort "$tmp/source" -o "$tmp/source"
 sed -n 's/^- `[^`]*` — //p' "$CATALOG" | LC_ALL=C sort > "$tmp/catalog"
 if ! diff -u "$tmp/source" "$tmp/catalog" > "$tmp/diff"; then
-  fail "CATALOG.md is out of sync with agent frontmatter"
+  fail "docs/CATALOG.md is out of sync with agent frontmatter"
   sed -n '1,20p' "$tmp/diff"
 fi
 

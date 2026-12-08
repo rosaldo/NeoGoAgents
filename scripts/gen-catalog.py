@@ -1,4 +1,4 @@
-"""Generate CATALOG.md from agent frontmatter. Run: uvx python scripts/gen-catalog.py.
+"""Generate docs/CATALOG.md from agent frontmatter. Run: uvx python scripts/gen-catalog.py.
 
 Level 1 is the 18-division index; level 2 is a short per-division roster.
 The frontmatter is the only source of names and descriptions. Deterministic:
@@ -9,7 +9,7 @@ import json, re
 
 ROOT = Path(__file__).resolve().parent.parent
 DIVISIONS = json.loads((ROOT / 'agents' / 'divisions.json').read_text(encoding='utf-8'))['divisions']
-OUT = ROOT / 'CATALOG.md'
+OUT = ROOT / 'docs/CATALOG.md'
 
 EXCLUDE = {'adapters', 'skills', 'scripts', 'dist', 'strategy', 'examples', '.claude'}
 

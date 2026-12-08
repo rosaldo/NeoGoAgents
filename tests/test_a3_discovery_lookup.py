@@ -2,7 +2,7 @@
 """A.3 — Determinism/offline tests for NeoGoAgents discovery lookup.
 
 Scope: validates build-agent-index.py and agent-lookup.py (A.1/A.2) without
-modifying source files, the real index, persona, spec, tasklist, CATALOG.md,
+modifying source files, the real index, persona, spec, tasklist, docs/CATALOG.md,
 divisions.json, tools.json, global harness files, or any other repo file.
 
 Run (from the repo root or anywhere; the clone may have any name):

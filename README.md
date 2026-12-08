@@ -660,9 +660,9 @@ Finding, evaluating, and synthesizing existing evidence rather than generating n
 
 **Your Team**: All 8 divisions working in parallel on a single mission.
 
-See the **[Nexus Spatial Discovery Exercise](examples/nexus-spatial-discovery.md)** -- a complete example where 8 agents (Product Trend Researcher, Backend Architect, Brand Guardian, Growth Hacker, Support Responder, UX Researcher, Project Shepherd, and XR Interface Architect) were deployed simultaneously to evaluate a software opportunity and produce a unified product plan covering market validation, technical architecture, brand strategy, go-to-market, support systems, UX research, project execution, and spatial UI design.
+See the **[Nexus Spatial Discovery Exercise](docs/examples/nexus-spatial-discovery.md)** -- a complete example where 8 agents (Product Trend Researcher, Backend Architect, Brand Guardian, Growth Hacker, Support Responder, UX Researcher, Project Shepherd, and XR Interface Architect) were deployed simultaneously to evaluate a software opportunity and produce a unified product plan covering market validation, technical architecture, brand strategy, go-to-market, support systems, UX research, project execution, and spatial UI design.
 
-**Result**: Comprehensive, cross-functional product blueprint produced in a single session. [More examples](examples/).
+**Result**: Comprehensive, cross-functional product blueprint produced in a single session. [More examples](docs/examples/).
 
 ---
 
@@ -686,11 +686,11 @@ See the **[Nexus Spatial Discovery Exercise](examples/nexus-spatial-discovery.md
 
 We welcome contributions! Here's how you can help:
 
-Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `install.sh` and the Hermes builder inline into every integration.
+Every commit also runs `scripts/check-context.sh --strict-core` (the same flag CI uses): it keeps agent descriptions at 140 chars or less, the 283-description total at 28.000 chars or less, and `docs/CATALOG.md` in sync with the frontmatter. Agent cores above 12.000 bytes are errors — oversized cores were split into `<agent>.reference.md`, which `install.sh` and the Hermes builder inline into every integration.
 
-Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `examples/` and the Go engine. Every commit also runs `tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
+Python examples and tooling go through `uvx` only (`uvx <tool>`, `uvx python -m …`, `uvx --with <pkg> python -c "…"`). No `pip`, `uv run/add/sync` or bare `python`/`python3`; `scripts/check-python-tooling.py` enforces this across agent sources, skills, scripts, integrations, CI, the repository root, `docs/examples/` and the Go engine. Every commit also runs `tests/test-convert-outputs.sh`: manifest drift fails locally, so regenerate `tests/fixtures/convert-outputs.sha256` with `--update` in the same commit. See `CONTRIBUTING.md`.
 
-The optional Go engine lives in [skills/quant-engine/README.md](skills/quant-engine/README.md). Release history: [CHANGELOG.md](CHANGELOG.md); generated agent catalog: [CATALOG.md](CATALOG.md).
+The optional Go engine lives in [skills/quant-engine/README.md](skills/quant-engine/README.md). Release history: [CHANGELOG.md](CHANGELOG.md); generated agent catalog: [docs/CATALOG.md](docs/CATALOG.md).
 
 ### Add a New Agent
 
@@ -769,7 +769,7 @@ Each agent is designed with:
 
 ## 📊 Stats
 
-- 🎭 **283 Specialized Agents** across 18 divisions — see [CATALOG.md](CATALOG.md)
+- 🎭 **283 Specialized Agents** across 18 divisions — see [docs/CATALOG.md](docs/CATALOG.md)
 - 📝 **10,000+ lines** of personality, process, and code examples
 - ⏱️ **Months of iteration** from real-world usage
 - 🌟 **Battle-tested** in production environments
@@ -796,11 +796,11 @@ The Agency works natively with Claude Code, and ships conversion + install scrip
 - **[Kimi Code](https://github.com/MoonshotAI/kimi-cli)** — YAML agent specs → `~/.config/kimi/agents/`
 - **[Codex](https://developers.openai.com/codex/overview)** — TOML custom agents → `~/.codex/agents/`
 - **Osaurus** -- `SKILL.md` skills -> `~/.osaurus/skills/`
-- **[Hermes](adapters/hermes/README.md)** -- lazy-router plugin -> `~/.hermes/plugins/`
-- **[Mistral Vibe](adapters/vibe/README.md)** — `.toml` agents + prompts → `~/.vibe/`
+- **[Hermes](docs/adapters/hermes.md)** -- lazy-router plugin -> `~/.hermes/plugins/`
+- **[Mistral Vibe](docs/adapters/vibe.md)** — `.toml` agents + prompts → `~/.vibe/`
 - **ZCode** — `.md` agent files → `~/.zcode/agents/`
 
-For the v2 runtime story, see the [integrations guide](adapters/README.md): the BYOK canonical stack (v2.5.0) and documented technique packs/fallbacks (v2.4.0) are detailed in [Runtime services and technique docs](adapters/README.md#runtime-services-and-technique-docs), split `.reference.md` cores (v2.1.0) in [Contributing](#-contributing), and the per-harness paths (v2.0.2) in the [location map](adapters/README.md#default-locations-per-harness). Those docs own the details; this section stays focused on choosing a tool.
+For the v2 runtime story, see the [integrations guide](docs/adapters/index.md): the BYOK canonical stack (v2.5.0) and documented technique packs/fallbacks (v2.4.0) are detailed in [Runtime services and technique docs](docs/adapters/index.md#runtime-services-and-technique-docs), split `.reference.md` cores (v2.1.0) in [Contributing](#-contributing), and the per-harness paths (v2.0.2) in the [location map](docs/adapters/index.md#default-locations-per-harness). Those docs own the details; this section stays focused on choosing a tool.
 
 ---
 
@@ -892,7 +892,7 @@ Then activate in Claude Code:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [adapters/claude-code/README.md](adapters/claude-code/README.md) for details.
+See [docs/adapters/claude-code.md](docs/adapters/claude-code.md) for details.
 </details>
 
 <details>
@@ -909,7 +909,7 @@ Then activate in GitHub Copilot:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [adapters/github-copilot/README.md](adapters/github-copilot/README.md) for details.
+See [docs/adapters/github-copilot.md](docs/adapters/github-copilot.md) for details.
 </details>
 
 <details>
@@ -926,7 +926,7 @@ Activate in Gemini with Antigravity:
 @agency-frontend-developer review this React component
 ```
 
-See [adapters/antigravity/README.md](adapters/antigravity/README.md) for details.
+See [docs/adapters/antigravity.md](docs/adapters/antigravity.md) for details.
 </details>
 
 <details>
@@ -939,7 +939,7 @@ demand, so a fresh clone needs no separate conversion step.
 ./scripts/install.sh --tool gemini-cli --scope user
 ```
 
-See [adapters/gemini-cli/README.md](adapters/gemini-cli/README.md) for details.
+See [docs/adapters/gemini-cli.md](docs/adapters/gemini-cli.md) for details.
 </details>
 
 <details>
@@ -964,7 +964,7 @@ Activate in OpenCode:
 @backend-architect design this API.
 ```
 
-See [adapters/opencode/README.md](adapters/opencode/README.md) for details.
+See [docs/adapters/opencode.md](docs/adapters/opencode.md) for details.
 </details>
 
 <details>
@@ -982,7 +982,7 @@ Rules are auto-applied when Cursor detects them in the project. Reference them e
 Use the @security-engineer rules to review this code.
 ```
 
-See [adapters/cursor/README.md](adapters/cursor/README.md) for details.
+See [docs/adapters/cursor.md](docs/adapters/cursor.md) for details.
 </details>
 
 <details>
@@ -1000,7 +1000,7 @@ Then reference agents in your Aider session:
 Use the Frontend Developer agent to refactor this component.
 ```
 
-See [adapters/aider/README.md](adapters/aider/README.md) for details.
+See [docs/adapters/aider.md](docs/adapters/aider.md) for details.
 </details>
 
 <details>
@@ -1018,7 +1018,7 @@ Reference agents in Windsurf's Cascade:
 Use the Reality Checker agent to verify this is production ready.
 ```
 
-See [adapters/windsurf/README.md](adapters/windsurf/README.md) for details.
+See [docs/adapters/windsurf.md](docs/adapters/windsurf.md) for details.
 </details>
 
 <details>
@@ -1038,7 +1038,7 @@ The Hermes router is likewise renamed: `agency-agents-router` becomes `neogoagen
 `plugins.enabled` entry in `~/.hermes/config.yaml` is renamed in place (a backup is kept first).
 Run `openclaw gateway restart` after installation so the new agents are activated.
 
-See [adapters/openclaw/README.md](adapters/openclaw/README.md) for details.
+See [docs/adapters/openclaw.md](docs/adapters/openclaw.md) for details.
 
 </details>
 
@@ -1084,7 +1084,7 @@ kimi --agent-file ~/.config/kimi/agents/frontend-developer/agent.yaml \
      "Review this React component"
 ```
 
-See [adapters/kimi/README.md](adapters/kimi/README.md) for details.
+See [docs/adapters/kimi.md](docs/adapters/kimi.md) for details.
 
 </details>
 
@@ -1102,7 +1102,7 @@ Then reference the custom agent by name in Codex:
 Use the Frontend Developer agent to review this component.
 ```
 
-See [adapters/codex/README.md](adapters/codex/README.md) for details.
+See [docs/adapters/codex.md](docs/adapters/codex.md) for details.
 </details>
 
 ---
@@ -1482,7 +1482,7 @@ Known behaviour found in those sessions:
 ## 🗺️ Roadmap
 
 - [ ] Interactive agent selector web tool
-- [x] Multi-agent workflow examples -- see [examples/](examples/)
+- [x] Multi-agent workflow examples -- see [docs/examples/](docs/examples/)
 - [x] Multi-tool integration scripts (Claude Code, GitHub Copilot, Antigravity, Gemini CLI, OpenCode, OpenClaw, Cursor, Aider, Windsurf, Qwen Code, Kimi Code, Codex, Osaurus, Hermes)
 - [ ] Video tutorials on agent design
 - [ ] Community agent marketplace

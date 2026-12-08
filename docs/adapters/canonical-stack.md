@@ -16,7 +16,7 @@ The **only** set registered as an installed integration stack for this fork. Eve
 
 ## Rules
 
-1. **One graph server.** `codebase-memory-mcp` is the canonical code-graph provider. `koon-mcp` is a bridge, and any other graph-shaped tool stays in [the technique/fallback doc](../technique-fallbacks/README.md) — never a second installed graph server.
+1. **One graph server.** `codebase-memory-mcp` is the canonical code-graph provider. `koon-mcp` is a bridge, and any other graph-shaped tool stays in [the technique/fallback doc](technique-fallbacks.md) — never a second installed graph server.
 2. **`--no-hooks` always.** The graph server must not inject instructions into every turn. Cap its output so a broad query cannot flood the context budget.
 3. **BYOK.** Keys live in the owner's environment or client config outside the repository. A config example may contain placeholder names only. Never paste a token into a prompt, an agent, a skill or a commit message.
 4. **Python goes through `uvx`.** Use `uvx <tool>`, `uvx python -m ...` or `uvx --with <pkg> python -c "..."`. Other package-manager subcommands, installers and bare interpreters are out.
@@ -24,7 +24,7 @@ The **only** set registered as an installed integration stack for this fork. Eve
 
 ## Setup
 
-See [`setup.sh`](setup.sh) for a read-only preflight that reports which components are reachable and prints the MCP config shape. It writes nothing and asks for no credentials. The owner applies the config in their own client.
+See [`setup.sh`](../../adapters/canonical-stack/setup.sh) for a read-only preflight that reports which components are reachable and prints the MCP config shape. It writes nothing and asks for no credentials. The owner applies the config in their own client.
 
 ## Provenance
 

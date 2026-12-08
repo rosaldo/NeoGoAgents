@@ -1,7 +1,7 @@
 name: Check Runbooks Consistency
 
 # Runs on every PR (no path filter on purpose): renaming or removing an agent
-# must trip this check even when nobody touched strategy/runbooks.json, since a
+# must trip this check even when nobody touched docs/strategy/runbooks.json, since a
 # dangling roster slug breaks the app's one-click team deploy.
 on:
   pull_request:

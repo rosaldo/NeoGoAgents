@@ -17,6 +17,7 @@ HERE = ROOT / "adapters" / "antigravity"
 RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
+README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 
 # Montado aos pedaços: o verificador não conterá marcadores literais do gate.
 RULE_BEGIN = "<!-- BEGIN neogo-" + "agent-lookup-rule -->"
@@ -70,7 +71,7 @@ def bad_pointers(text: str) -> list[str]:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md"):
+             README):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -127,7 +128,7 @@ if not errors:
     check(not bad_pointers(reg_text), "sem ponteiros de CLI/indice divergentes no modelo do alvo",
           "remova ponteiros invalidos: " + ", ".join(bad_pointers(reg_text)))
 
-    readme = (HERE / "README.md").read_text(encoding="utf-8")
+    readme = (README).read_text(encoding="utf-8")
     check("hook-capable" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
     check("pre-tool comprovado" in readme.lower() and "paridade" in readme.lower(),

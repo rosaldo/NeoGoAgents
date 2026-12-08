@@ -16,6 +16,7 @@ HERE = ROOT / "adapters" / "copilot"
 RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
+README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 
 # Montado aos pedaços: o verificador nao deve conter marcadores literais.
 RULE_BEGIN = "<!-- BEGIN neogo-" + "agent-lookup-rule -->"
@@ -46,7 +47,7 @@ def block_bytes(raw: bytes, begin: str, end: str) -> bytes | None:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md"):
+             README):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -79,7 +80,7 @@ if not errors:
           "sem bloco de nomes, slugs, descricoes ou ferramentas duplicados",
           "remova qualquer lista de agentes, descricao ou campo do indice do modelo")
 
-    readme = (HERE / "README.md").read_text(encoding="utf-8")
+    readme = (README).read_text(encoding="utf-8")
     check("instruction-driven" in readme and CLI in readme and EXPECTED_TARGET in readme,
           "README com modo, alvo e CLI", "documente modo, alvo e CLI no README do adapter")
 

@@ -17,6 +17,7 @@ HERE = ROOT / "adapters" / "windsurf"
 RULE = ROOT / "adapters" / "maestro-agent-lookup.rule.md"
 TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
+README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 INSTALL = ROOT / "scripts" / ("install" + chr(46) + "sh")
 
 # Marcadores montados aos pedaços: o verificador não contém marcadores literais.
@@ -82,7 +83,7 @@ def bad_pointers(text: str) -> list[str]:
 
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
-             HERE / "README.md", INSTALL):
+             README, INSTALL):
     check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
           f"crie {path.relative_to(ROOT)} antes de validar")
 
@@ -152,7 +153,7 @@ if not errors:
               f"sem copia do corpo da regra em {path.relative_to(ROOT)}",
               "remova a segunda copia do corpo da regra; mantenha apenas o bloco marcado")
 
-    readme = (HERE / "README.md").read_text(encoding="utf-8")
+    readme = (README).read_text(encoding="utf-8")
     check(readme.splitlines()[0].lower().startswith("# adapter windsurf"),
           "README rotulado como adapter Windsurf", "use o titulo do adapter na primeira linha")
     check("instruction-driven" in readme and CLI in readme and EXPECTED_TARGET in readme,
