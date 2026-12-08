@@ -141,11 +141,13 @@ run_install_at() {
 # repo_refs <path>... — lines under <path> that cite one of REPO_PATTERNS as a whole path:
 # "/x/repo" matches "/x/repo" and "/x/repo/f", never the sibling "/x/repo-scratch" (a
 # string-prefix check would, and a checkout next to its scratch dir then fails falsely).
+# A pattern ending in "/" or "-" is a prefix ("docs/adapters/" matches "docs/adapters/x.md").
 REPO_PATTERNS=()
 repo_refs() {
-  local p args=()
+  local p end args=()
   for p in "${REPO_PATTERNS[@]}"; do
-    args+=(-e "(^|[^A-Za-z0-9._-])$(printf '%s' "$p" | sed 's/[][\.*^$+?(){}|]/\\&/g')([^A-Za-z0-9._-]|\$)")
+    end='([^A-Za-z0-9._-]|$)'; [[ "$p" == */ || "$p" == *- ]] && end=''
+    args+=(-e "(^|[^A-Za-z0-9._-])$(printf '%s' "$p" | sed 's/[][\.*^$+?(){}|]/\\&/g')$end")
   done
   grep -rnE "${args[@]}" "$@" 2>/dev/null | wc -l | tr -d ' '
 }
@@ -1761,7 +1763,11 @@ for all_scope in user project; do
     "$all_repo/scripts/install.sh" --no-interactive --scope "$all_scope" 2>&1)"; RUN_STATUS=$?
   assert_eq 0 "$RUN_STATUS" "global lookup: --scope $all_scope install of every tool exits 0"
 done
-REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/agent-lookup.py" "catalog/agents.index.json" "agents/agents.index.json")
+# Repo paths, the old layout's and the current one's: none may reach an installed file.
+REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/agent-lookup.py"
+  "agents/agents.index.json" "agents/divisions.json" "adapters/maestro-" "adapters/tools.json" "docs/adapters/"
+  "docs/strategy/" "skills/quant-engine" "integrations/README.md" "quant-engine/README.md" "catalog/"
+  "templates/maestro-" "agency-agents-router" ".openclaw/agency-agents")
 all_refs="$(repo_refs "$home" "$project")"
 # Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
 # zero referencias numa instalacao parcial nao prova nada.

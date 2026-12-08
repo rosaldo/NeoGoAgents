@@ -11,6 +11,7 @@ first missing marker. (The --link mode, broken once in v2.7.8, was removed.)
 from __future__ import annotations
 
 import json
+import re
 import os
 import subprocess
 import tempfile
@@ -27,6 +28,11 @@ failures: list[str] = []
 def check(label: str, condition: bool) -> None:
     if not condition:
         failures.append(label)
+
+
+def frontmatter_name(source: Path) -> str:
+    match = re.search(r"^name:[ \t]*(.*)$", source.read_text(encoding="utf-8").split("\n---\n", 1)[0], re.M)
+    return match.group(1).strip().strip('"').strip("'") if match else ""
 
 
 def sources_with_reference() -> list[tuple[str, Path, Path]]:
@@ -103,9 +109,10 @@ def main() -> int:
                 failures.append("hermes: agents.json not generated")
             else:
                 entries = json.loads(candidates[0].read_text(encoding="utf-8"))
-                by_path = {entry.get("source_path"): entry for entry in entries}
+                # The installed data carries no repo path: an entry is found by division and name.
+                by_name = {(entry.get("division"), entry.get("name")): entry for entry in entries}
                 for division, source, reference in agents:
-                    entry = by_path.get(str(source.relative_to(ROOT)))
+                    entry = by_name.get((division, frontmatter_name(source)))
                     if not entry:
                         failures.append(f"hermes: {division}/{source.name} missing from agents.json")
                         continue

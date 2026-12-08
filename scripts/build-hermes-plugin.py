@@ -59,7 +59,6 @@ def parse_agent(path: Path, repo_root: Path) -> dict[str, str] | None:
     name = fields.get("name", "").strip()
     if not name:
         return None
-    rel = path.relative_to(repo_root)
     division = path.relative_to(repo_root / "agents").parts[0]
     return {
         "slug": slugify(name),
@@ -69,7 +68,6 @@ def parse_agent(path: Path, repo_root: Path) -> dict[str, str] | None:
         "color": fields.get("color", "").strip(),
         "emoji": fields.get("emoji", "").strip(),
         "vibe": fields.get("vibe", "").strip(),
-        "source_path": str(rel),
         "body": body,
     }
 
@@ -209,7 +207,6 @@ def _summary(agent: dict[str, Any], score: float | None = None) -> dict[str, Any
         "division": agent["division"],
         "description": agent.get("description", ""),
         "vibe": agent.get("vibe", ""),
-        "source_path": agent.get("source_path", ""),
     }
     if score is not None:
         item["score"] = round(score, 3)
@@ -225,7 +222,6 @@ def _specialist_prompt(agent: dict[str, Any], task: str = "") -> str:
         f"# {agent['name']} ({agent['slug']})\n\n"
         f"Division: {agent.get('division', '')}\n"
         f"Description: {agent.get('description', '')}\n"
-        f"Source: {agent.get('source_path', '')}\n"
         f"{task_block}\n\n"
         f"## Specialist instructions\n{agent.get('body', '')}"
     )
