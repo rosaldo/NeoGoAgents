@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # --- USAGE-START ---  (sentinel for usage(); do not remove)
-# install.sh -- Install The Agency agents into your local agentic tool(s).
+# install.sh -- Install NeoGoAgents agents into your local agentic tool(s).
 #
 # Converts the source agents into each selected tool's format on demand
 # (adapters/<tool>/, re-rendered when missing or stale) and copies the
@@ -1709,7 +1709,7 @@ screen_tools() {
     label="$(printf '%s %-13s %s' "$det" "$(tool_simple_name "$t")" "${C_DIM}${path:-not found}${C_RESET}")"
     OPT_LABEL+=("$label"); OPT_SEL+=("${TOOL_SEL[$i]:-0}")
   done
-  SEL_TITLE="The Agency · Installer  —  1/3 · Tools"
+  SEL_TITLE="NeoGoAgents · Installer  —  1/3 · Tools"
   SEL_HINT="Pick where to install.  ${GLYPH_DET} = detected on this machine."
   SEL_SUMMARY_FN=_tools_summary
   SEL_NAV="space toggle · a all · n none · / search · enter next · q quit"
@@ -1759,7 +1759,7 @@ screen_teams() {
     OPT_LABEL+=("$(printf '%s %-20s %s' "$(division_emoji "$d")" "$d" "${C_DIM}${TEAM_COUNTS[$i]} agents${C_RESET}")")
     OPT_SEL+=("${TEAM_SEL[$i]:-1}")
   done
-  SEL_TITLE="The Agency · Installer  —  2/3 · Teams"
+  SEL_TITLE="NeoGoAgents · Installer  —  2/3 · Teams"
   SEL_HINT="Pick which teams to install.  Fewer teams keeps OpenCode under its limit."
   SEL_SUMMARY_FN=_teams_summary
   SEL_NAV="space toggle · a all · n none · / search · enter next · ← back · q quit"
@@ -1797,7 +1797,7 @@ screen_review() {
   while true; do
     local buf="" m
     # pager
-    buf+="  ${C_BOLD}${C_CYAN}${BX_TL}${BX_H}${BX_H} The Agency · Installer  —  3/3 · Review $(repeat "$BX_H" 28)${BX_TR}${C_RESET}"$'\n'
+    buf+="  ${C_BOLD}${C_CYAN}${BX_TL}${BX_H}${BX_H} NeoGoAgents · Installer  —  3/3 · Review $(repeat "$BX_H" 27)${BX_TR}${C_RESET}"$'\n'
     # description
     buf+="  ${C_DIM}Confirm your selection, then install.${C_RESET}"$'\n\n'
     # content: the selections
@@ -4157,7 +4157,7 @@ main() {
   else
     # No --tool: install every tool whose tools.json scope.<SCOPE> is true.
     # Detection is a wizard convenience, not a gate — the catalog is the set.
-    header "The Agency -- Selecting tools for '$SCOPE' scope..."
+    header "NeoGoAgents -- Selecting tools for '$SCOPE' scope..."
     printf "\n"
     local t
     for t in "${CATALOG_KEYS[@]}"; do
@@ -4210,7 +4210,7 @@ main() {
   # --dry-run: print the plan and exit without writing anything.
   if $DRY_RUN; then
     local agents; agents="$(selected_agent_count)"
-    printf "\n"; header "The Agency -- Dry run (nothing written)"
+    printf "\n"; header "NeoGoAgents -- Dry run (nothing written)"
     printf "  Scope:   %s\n" "$SCOPE"
     printf "  Tools:   %s (%s)\n" "${SELECTED_TOOLS[*]}" "${#SELECTED_TOOLS[@]}"
     if $SELECTION_ACTIVE; then
@@ -4253,7 +4253,7 @@ main() {
   fi
 
   printf "\n"
-  header "The Agency -- Installing agents"
+  header "NeoGoAgents -- Installing agents"
   printf "  Repo:       %s\n" "$REPO_ROOT"
   printf "  Scope:      %s (from tools.json)\n" "$SCOPE"
   local n_selected=${#SELECTED_TOOLS[@]}
