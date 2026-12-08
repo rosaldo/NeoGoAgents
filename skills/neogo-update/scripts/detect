@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# detect — what changed in the forks-index since the provenance ledger last looked.
+#
+# Usage: detect --forks-index <dir> --ledger <forks.json> [--only a,b] [--recheck a,b] [--max-age-days N]
+#
+# Reads the forks-index (README.md, VERSION) and the ledger, asks GitHub for the current
+# commit of each upstream (GET only) and prints the candidates as JSON on stdout:
+#   new      — a fork the ledger does not know
+#   renamed  — a fork whose name changed but whose upstream the ledger knows under the old name
+#   updated  — the upstream's commit (or the upstream itself) differs from the ledger's
+#   removed  — a ledger item that left the forks-index or whose upstream no longer exists
+# An updated item the ledger marks NAO_INTEGRAR/REFERENCIA gets needs_gate=false ("changed,
+# no action") unless it is named in --recheck.
+#
+# Never writes to GitHub, never runs the forks-index routine (update.sh), never touches a
+# fork: only the upstreams are read. The one file it writes is its cache,
+# ${XDG_STATE_HOME:-$HOME/.local/state}/neogo-update/seen.json (safe to delete).
+#
+# Exit codes: 0 ok · 2 usage · 3 missing tool or gh not logged in · 4 unreadable input
+set -euo pipefail
+
+die() { echo "detect: $2" >&2; exit "$1"; }
+usage() { sed -n '4p' "$0" | sed 's/^# //' >&2; exit 2; }
+
+FORKS_INDEX="" LEDGER="" ONLY="" RECHECK="" MAX_AGE_DAYS=7
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --forks-index) FORKS_INDEX="${2:-}"; shift 2 ;;
+    --ledger) LEDGER="${2:-}"; shift 2 ;;
+    --only) ONLY="${2:-}"; shift 2 ;;
+    --recheck) RECHECK="${2:-}"; shift 2 ;;
+    --max-age-days) MAX_AGE_DAYS="${2:-}"; shift 2 ;;
+    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "detect: unknown option '$1'" >&2; usage ;;
+  esac
+done
+[[ -n "$FORKS_INDEX" && -n "$LEDGER" ]] || usage
+[[ "$MAX_AGE_DAYS" =~ ^[0-9]+$ ]] || die 2 "--max-age-days takes a whole number of days, got '$MAX_AGE_DAYS'"
+
+for tool in gh jq; do
+  command -v "$tool" > /dev/null || die 3 "$tool is not installed — install it, then rerun"
+done
+gh auth status > /dev/null 2>&1 || die 3 "gh is not logged in — run: gh auth login (read access is enough)"
+[[ -f "$FORKS_INDEX/README.md" ]] || die 4 "no README.md in $FORKS_INDEX — pass the forks-index clone with --forks-index"
+[[ -f "$FORKS_INDEX/VERSION" ]] || die 4 "no VERSION in $FORKS_INDEX — is it a forks-index clone?"
+jq -e '.schema == 1 and (.items | type == "object")' "$LEDGER" > /dev/null 2>&1 \
+  || die 4 "$LEDGER is not a provenance ledger (schema 1) — pass docs/provenance/forks.json with --ledger"
+
+# gh_get <path> — a GitHub API GET; any other method is refused here, before gh runs.
+gh_get() {
+  [[ "$1" == repos/* && "$1" != *" "* ]] || { echo "detect: refused non-GET call: $*" >&2; return 1; }
+  gh api -X GET "$1" --jq .sha 2> /dev/null
+}
+
+# 1. Inventory: name, fork (owner/name) and upstream (empty when it no longer exists).
+INDEX="$(awk '
+  /^### \[/ { if (name != "") print name "\t" fork "\t" up
+              match($0, /^### \[[^]]*\]/); name = substr($0, 6, RLENGTH - 6)
+              match($0, /\(https:\/\/github\.com\/[^)]*\)/); fork = substr($0, RSTART + 20, RLENGTH - 21); up = ""; next }
+  /^- \*\*Forked from:\*\* \[/ { match($0, /\[[^]]*\]/); up = substr($0, RSTART + 1, RLENGTH - 2) }
+  END { if (name != "") print name "\t" fork "\t" up }' "$FORKS_INDEX/README.md" \
+  | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], fork: .[1], upstream: .[2]})')"
+[[ "$(jq length <<< "$INDEX")" -gt 0 ]] || die 4 "no fork entries found in $FORKS_INDEX/README.md — has its format changed?"
+
+# 2. Current upstream commit, cached for the day so a rerun does not ask GitHub again.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/neogo-update"
+CACHE="$STATE_DIR/seen.json"
+TODAY="$(date -u +%F)"
+mkdir -p "$STATE_DIR"
+[[ -f "$CACHE" ]] && jq -e --arg d "$TODAY" '.date == $d' "$CACHE" > /dev/null 2>&1 || echo "{\"date\":\"$TODAY\",\"shas\":{}}" > "$CACHE"
+WANTED="$(jq -r --argjson only "$(jq -cn --arg o "$ONLY" '$o | split(",") | map(select(length > 0))')" \
+  '.[] | select(.upstream != "") | select(($only | length) == 0 or (.name as $n | $only | index($n))) | .upstream' <<< "$INDEX" | LC_ALL=C sort -u)"
+MISSING="$(jq -r '.shas | keys[]' "$CACHE" | LC_ALL=C comm -13 - <(printf '%s\n' "$WANTED" | grep . || true))"
+if [[ -n "$MISSING" ]]; then
+  export -f gh_get
+  FETCHED="$(printf '%s\n' "$MISSING" | xargs -P 8 -I{} bash -c 'sha="$(gh_get "repos/$1/commits/HEAD")" || sha=""; printf "%s\t%s\n" "$1" "$sha"' _ {} \
+    | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] | select(test("^[0-9a-f]{40}$")) // null)}) | add // {}')"
+  tmp="$(mktemp "$STATE_DIR/seen.XXXXXX")"
+  jq --argjson f "$FETCHED" '.shas += ($f | with_entries(select(.value != null)))' "$CACHE" > "$tmp" && mv "$tmp" "$CACHE"
+fi
+
+# 3. Diff with the ledger and cheap triage.
+VERSION="$(tr -d '[:space:]' < "$FORKS_INDEX/VERSION")"
+AGE_DAYS=-1
+if [[ "$VERSION" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})- ]]; then
+  stamp="$(date -u -d "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}" +%s)"
+  AGE_DAYS=$(( ($(date -u +%s) - stamp) / 86400 ))
+fi
+jq -n --argjson index "$INDEX" --slurpfile ledger "$LEDGER" --slurpfile cache "$CACHE" \
+  --arg only "$ONLY" --arg recheck "$RECHECK" --arg version "$VERSION" \
+  --argjson age "$AGE_DAYS" --argjson max "$MAX_AGE_DAYS" '
+  ($ledger[0].items) as $L | ($cache[0].shas) as $S
+  | ($only | split(",") | map(select(length > 0))) as $only
+  | ($recheck | split(",") | map(select(length > 0))) as $recheck
+  | ($index | map({(.name): .}) | add // {}) as $I
+  | ([$L | to_entries[] | select($I[.key] == null) | {(.value.upstream): .key}] | add // {}) as $gone_by_up
+  | def keep: ($only | length) == 0 or (.name as $n | $only | index($n));
+  [ $index[] | . as $f | $L[$f.name] as $l | ($S[$f.upstream] // null) as $sha
+    | if $l == null then
+        ($gone_by_up[$f.upstream] // null) as $old
+        | if $old != null and $f.upstream != "" then
+            {name: $f.name, kind: "renamed", previous_name: $old, upstream: $f.upstream, fork: $f.fork,
+             sha: $sha, previous_sha: $L[$old].upstream_sha, needs_gate: false}
+          else
+            {name: $f.name, kind: "new", upstream: $f.upstream, fork: $f.fork, sha: $sha,
+             previous_sha: null, needs_gate: ($f.upstream != "" and $sha != null)}
+          end
+      elif $f.upstream == "" then
+        {name: $f.name, kind: "removed", reason: "upstream no longer exists", upstream: $l.upstream,
+         fork: $f.fork, sha: null, previous_sha: $l.upstream_sha, needs_gate: false}
+      elif $f.upstream != $l.upstream or ($sha != null and $sha != $l.upstream_sha) or ($recheck | index($f.name)) then
+        {name: $f.name, kind: "updated", upstream: $f.upstream, previous_upstream: $l.upstream, fork: $f.fork,
+         sha: $sha, previous_sha: $l.upstream_sha,
+         needs_gate: (($recheck | index($f.name)) != null
+                      or ($l.decision != "NAO_INTEGRAR" or $l.destination != "REFERENCIA"))}
+      else empty end
+    | . + {ledger: ($L[.previous_name // .name] // null)} ]
+  + [ $L | to_entries[] | select($I[.key] == null) | .value.upstream as $u
+      | select([$index[] | select(.upstream == $u)] | length == 0)
+      | {name: .key, kind: "removed", reason: "left the forks-index", upstream: $u,
+         fork: .value.fork, sha: null, previous_sha: .value.upstream_sha, needs_gate: false, ledger: .value} ]
+  | map(select(keep))
+  | {forks_index: {version: $version, age_days: $age, max_age_days: $max, stale: ($age < 0 or $age > $max)},
+     fork_owners: ([$index[].fork | split("/")[0]] | unique),
+     counts: (group_by(.kind) | map({(.[0].kind): length}) | add // {}),
+     candidates: .}'
