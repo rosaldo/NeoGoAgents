@@ -12,18 +12,50 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 1. The race is real: the writer is killed by SIGPIPE once grep -q has exited.
+# 1. The race is real: `yes` never stops writing, so it is always killed by SIGPIPE
+#    once grep -q has matched and exited — deterministic, no timing involved.
 rc=0
-( set -o pipefail; { echo 'match'; sleep 0.2; echo 'late line'; } | grep -q match ) || rc=$?
+( set -o pipefail; yes | grep -q y ) || rc=$?
 [[ $rc -eq 141 ]] || { echo "FAIL expected SIGPIPE (141) from a pipe into grep -q, got $rc"; exit 1; }
 
 # 2. No git-tracked shell script that sets pipefail pipes any producer into grep -q.
 #    (A file without pipefail ignores the producer's status, so it is safe.)
-mapfile -t files < <(git ls-files -- '*.sh' | grep -vx 'tests/test-no-pipe-into-grep-q.sh')
+#    Shell scripts = *.sh plus extensionless files with a bash/sh shebang.
+is_shell() {
+  [[ "$1" == *.sh ]] && return 0
+  [[ "$(basename "$1")" != *.* ]] && head -1 "$1" 2> /dev/null | grep -qE '^#!.*[/ ](ba)?sh([[:space:]]|$)'
+}
+# Joins a line ending in `|` (or `\`) with the next, so a pipe split across lines is
+# seen whole; prints "<first line number>:<joined text>".
+joined() {
+  awk '{ if (buf == "") start = FNR; buf = buf $0 " "
+         if ($0 ~ /(\||\\)[[:space:]]*$/) next
+         print start ":" buf; buf = "" }
+       END { if (buf != "") print start ":" buf }' "$1"
+}
+# `|` or `|&` (not `||`), optional `command`, grep/egrep/fgrep, any separate flags, a quiet flag.
+PIPE_INTO_GREP_Q='(^|[^|])\|&?[[:space:]]*(command[[:space:]]+)?[ef]?grep([[:space:]]+-[A-Za-z]+)*[[:space:]]+(-[A-Za-z]*q|--quiet)'
+files=()
+while IFS= read -r f; do
+  [[ -f "$f" && "$f" != tests/test-no-pipe-into-grep-q.sh ]] && is_shell "$f" && files+=("$f")
+done < <(git ls-files)
+
+# 3. The detector itself: each racy form is caught, each safe form is not.
+probe="$(mktemp)"; trap 'rm -f "$probe"' EXIT
+detects() { printf '%s
+' "$1" > "$probe"; joined "$probe" | grep -qE "$PIPE_INTO_GREP_Q"; }
+for racy in 'x | grep -q y' 'x |grep -qE y' 'x | grep -E -q y' 'x | grep -i -Fxq y' 'x | grep --quiet y'   'x | egrep -q y' 'x | fgrep -q y' 'x | command grep -q y' 'x |& grep -q y' $'x |
+  grep -q y' $'x \
+  | grep -q y'; do
+  detects "$racy" || { echo "FAIL the detector misses: $racy"; exit 1; }
+done
+for safe in 'x || grep -q y' 'grep -q y <<< "$x"' 'grep -q y < <(x)' 'x | grep y' 'x | grep -c y'; do
+  ! detects "$safe" || { echo "FAIL the detector flags a safe form: $safe"; exit 1; }
+done
 hits=""
 for f in "${files[@]}"; do
   grep -q 'pipefail' "$f" || continue
-  h="$(grep -nE '(^|[^|])\|[[:space:]]*grep[[:space:]]+(-[A-Za-z]*q|--quiet)' "$f" || true)"
+  h="$(joined "$f" | grep -E "$PIPE_INTO_GREP_Q" || true)"
   [[ -z "$h" ]] || hits+="$(sed "s|^|$f:|" <<< "$h")"$'\n'
 done
 if [[ -n "$hits" ]]; then
