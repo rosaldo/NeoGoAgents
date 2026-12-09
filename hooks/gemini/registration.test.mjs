@@ -53,7 +53,8 @@ test("install registers SessionStart, BeforeTool(run_shell_command) and SessionE
     assert.equal(h.command, `node "${join(copy, "artifacts.mjs")}" "$PPID"`, ev)
     assert.ok(h.timeout > 3000, `${ev} timeout ${h.timeout} ms is above the 3 s policy cap`)
   }
-  assert.doesNotMatch(readFileSync(settings, "utf8"), new RegExp(REPO.replace(/\/$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+  // the repo path as a whole path, not as the prefix of a sibling such as <repo>-tmp (a TMPDIR)
+  assert.doesNotMatch(readFileSync(settings, "utf8"), new RegExp(REPO.replace(/\/$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w.-])"))
 })
 
 test("the registered command runs the installed hook end to end (core from the installer in HOME/bin)", () => {

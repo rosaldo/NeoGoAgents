@@ -9,6 +9,7 @@ Run: uvx --with pyyaml python -m unittest hooks/hermes/registration_test.py
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -61,7 +62,8 @@ class Registration(unittest.TestCase):
         text = config.decode()
         self.assertEqual(text.count(BEGIN), 1)
         self.assertIn(str(self.plugin), text)
-        self.assertNotIn(str(REPO), text)
+        # the repo path as a whole path, not as the prefix of a sibling such as <repo>-tmp (a TMPDIR)
+        self.assertNotRegex(text, re.escape(str(REPO)) + r"(?![\w.-])")
         self.assertEqual(self.enabled().count("neogo-artifacts"), 1)
         self.assertIn("mine", self.enabled())
 

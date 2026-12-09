@@ -61,7 +61,8 @@ test("install registers one artifacts entry per covered event, next to the user'
   assert.deepEqual(h.hooks.sessionStart.filter((e) => !("neogo" in e)), [user])
   assert.equal(readFileSync(MINE, "utf8"), mine)
   assert.ok(existsSync(COPY) && existsSync(LOOKUP))
-  assert.equal(readFileSync(HOOKS, "utf8").includes(REPO.replace(/\/$/, "")), false, "no repo path")
+  // the repo path as a whole path, not as the prefix of a sibling such as <repo>-tmp (a TMPDIR)
+  assert.doesNotMatch(readFileSync(HOOKS, "utf8"), new RegExp(REPO.replace(/\/$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w.-])"), "no repo path")
 })
 
 test("a second and third install change no byte", () => {
