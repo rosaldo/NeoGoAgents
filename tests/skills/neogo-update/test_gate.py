@@ -79,7 +79,10 @@ class GateTest(unittest.TestCase):
         work.mkdir(parents=True)
         for rel, text in files.items():
             (work / rel).write_text(text)
-        git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        # maintenance.auto=false: commit would spawn a detached `git maintenance run --auto` that writes
+        # .git/objects (maintenance.lock, packs) while the test still looks at or removes the tree
+        git = ["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+               "-c", "maintenance.auto=false"]
         subprocess.run(["git", "init", "-q", str(work)], check=True)
         subprocess.run(git + ["add", "."], check=True)
         subprocess.run(git + ["commit", "-qm", "x"], check=True)

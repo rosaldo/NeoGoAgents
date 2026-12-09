@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.7.3** (2026-12-08) · `fix` — disable auto maintenance in the neogo-update tests' throwaway repos so a detached git maintenance cannot write into the compared tree
 - **v3.7.2** (2026-12-08) · `fix` — rename the agency-agents ledger key to NeoGoAgents and record the FFmpeg and omarchy upstream SHAs from the 2026-12-05 round
 - **v3.7.1** (2026-12-08) · `chore` — record delivered_in for the 12 forks distilled in v3.7.0 and document the two-commit ledger flow in neogo-update
 - **v3.7.0** (2026-12-08) · `feat` — distil 12 forks from the 2026-12-05 neogo-update round into ten agents and motion-studio, and record all 36 owner decisions in the provenance ledger

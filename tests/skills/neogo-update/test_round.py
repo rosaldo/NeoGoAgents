@@ -38,7 +38,10 @@ class RoundTest(unittest.TestCase):
         repo = tmp / "NeoGoAgents"
         (repo / "docs" / "provenance").mkdir(parents=True)
         (repo / "docs" / "provenance" / "forks.json").write_text(json.dumps({"schema": 1, "ports": {}, "items": {}}))
-        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        # maintenance.auto=false: commit would spawn a detached `git maintenance run --auto` that writes
+        # .git/objects (maintenance.lock, packs) while the test still looks at or removes the tree
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+               "-c", "maintenance.auto=false"]
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         subprocess.run(git + ["add", "."], check=True)
         subprocess.run(git + ["commit", "-qm", "x"], check=True)
