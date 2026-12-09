@@ -50,6 +50,15 @@ class SkillMdTest(unittest.TestCase):
         for needle in ("mirror", "more than 3 major", "more than 10 feature", "more than 200 commits", "fork_sha"):
             self.assertIn(needle, text)
 
+    def test_the_licence_rule_names_the_snapshot_and_subdirs(self):
+        # canary (round 2): the licence came only from the API, so NOASSERTION repos and subdir licences went unseen
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for needle in ("`NOASSERTION`", "`Cargo.toml`", "`licence.subdirs`", "`licence.effective_class`", "`licence.warning`",
+                       "Elastic, BUSL, SSPL", "canonical text", "modified licence text", "no root licence", "`font`",
+                       "`LICENSES/`"):
+            self.assertIn(needle, text)
+        self.assertIn("- Licence warning:", (SKILL / "references" / "proposal-format.md").read_text(encoding="utf-8"))
+
     def test_no_repo_path_is_built_in(self):
         for f in SKILL.rglob("*"):
             if f.is_file():

@@ -55,7 +55,13 @@ a proposal that fails it is not delivered.
   `gate` for a reverified item). One line each, ending with what is recorded.
 - A removed item (`### <name> — removed`) has nothing left to scan: it carries no
   `- Gate:` line; it proposes whether the technique stays, never deleting it unasked.
-- The `Upstream` line names the upstream (origin and credit) and the fork commit evaluated.
+- The `Upstream` line names the upstream (origin and credit), the fork commit evaluated and
+  the licence with its source (`fork`, `snapshot`, `upstream`). When `licence.warning` is set
+  (a subdir under a stricter licence than the root, `licence.subdirs`), the item carries a
+  `- Licence warning:` line under `- Upstream:` with the paths and their class, and the
+  options keep those paths to what that class allows. The same line carries the other
+  licence warnings: "modified licence text" (a free licence's wording was changed: restricted
+  until the owner reads it), "no root licence", and `font` (OFL: font files only).
 - A candidate with a `warning` (its rosaldo branch was too far behind, so the mirror was
   evaluated) carries it as a `- Warning:` line under `- Upstream:`, with the criterion
   and the lag; for a "Changed, no action" line, the warning goes at the end of the line.
@@ -163,7 +169,7 @@ Applied to the ledger by the pipeline without an owner decision (this is not "do
 
 | Line | From |
 |---|---|
-| Upstream | detect (`upstream`, `fork`, `branch`, `sha`, `previous_sha`, `previous_sha_of`), gate (`licence.spdx`, `licence.source`) |
+| Upstream | detect (`upstream`, `fork`, `branch`, `sha`, `previous_sha`, `previous_sha_of`), gate (`licence.spdx`, `licence.source`, `licence.effective_class`, `licence.subdirs`, `licence.warning`) |
 | What it is | `forks-index/data/descriptions.tsv`, or the release notes for an update |
 | Gate | the Skill Spector verdict, with file:line evidence from `gate/<name>.json`; `(semantic-only)` when no static scan ran; none for a removed item |
 | Fit | the rubric in SKILL.md; the deciding criterion is the first rule that decided |

@@ -21,7 +21,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[3] / "skills" / "neogo-update" / "scripts" / "gate"
 TOOLS = ("bash", "env", "git", "jq", "date", "sed", "awk", "grep", "sort", "comm", "cut", "head", "wc", "find",
          "rm", "mkdir", "timeout", "tail", "tr", "cat", "dirname", "basename", "printf", "ls", "cp", "mv",
-         "ps", "mktemp", "sleep", "xargs", "rmdir", "chmod")
+         "ps", "mktemp", "sleep", "xargs", "rmdir", "chmod", "sha256sum")
 # Installers the gate must never call; the leading "never" is how the repo's no-pip lint reads a prohibition.
 INSTALLERS = "never pip pip3 uv curl wget".split()[1:]
 COPIED = "This sentence is long enough to count as a verbatim copied line of text."
@@ -62,6 +62,27 @@ mkdir -p "$GOMODCACHE/m@v1" && echo x > "$GOMODCACHE/m@v1/f.go" && chmod 0444 "$
 echo '{\"config\"""", 1)
 
 
+CANON = {p.stem: p.read_text() for p in (Path(__file__).parent / "fixtures" / "licences").glob("*.txt")}
+MIT_TEXT = CANON["MIT"].replace("<year> <copyright holders>", "2026 Example Corp")
+ELASTIC_TEXT = "Elastic License 2.0\n\nURL: https://www.elastic.co/licensing/elastic-license\n"
+GPL3_TEXT = "                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n"
+# like rosaldo/context-mode fonts/LICENSE-IBM-Plex.txt: a header, then the OFL, whose body also says "free of charge"
+OFL_TEXT = ("Copyright 2019 IBM Corp. All rights reserved.\n\nThis Font Software is licensed under the SIL Open Font License, "
+            "Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n"
+            + CANON["OFL-1.1"])
+# the three modified texts of the QA (2026-12-09): each reads like a free licence and is not one
+COMMONS_CLAUSE = ('"Commons Clause" License Condition v1.0\n\nThe Software is provided to you by the Licensor under the License, '
+                  "as defined below, subject to the following condition.\nWithout limiting other conditions in the License, the grant "
+                  "of rights under the License will not include, and the License does not grant to you, the right to Sell the Software.\n\n"
+                  + CANON["Apache-2.0"])
+MIT_NON_COMMERCIAL = MIT_TEXT.replace("THE SOFTWARE IS PROVIDED", "The Software may be used for non-commercial purposes only.\n\nTHE SOFTWARE IS PROVIDED")
+BSD_4 = CANON["BSD-3-Clause"].replace("3. Neither the name", "3. All advertising materials mentioning features or use of this "
+                                      "software must display the following acknowledgement: This product includes software "
+                                      "developed by the organization.\n\n4. Neither the name")
+assert "non-commercial" in MIT_NON_COMMERCIAL and "advertising" in BSD_4  # the fixtures really changed the texts
+PROPRIETARY_TEXT = "Example Enterprise License\n\nAll rights reserved. Use requires a paid subscription.\n"
+
+
 class GateTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
@@ -94,6 +115,7 @@ class GateTest(unittest.TestCase):
         work = self.tmp / "work" / name
         work.mkdir(parents=True)
         for rel, text in files.items():
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
             (work / rel).write_text(text)
         # maintenance.auto=false: commit would spawn a detached `git maintenance run --auto` that writes
         # .git/objects (maintenance.lock, packs) while the test still looks at or removes the tree
@@ -204,6 +226,101 @@ class GateTest(unittest.TestCase):
         self.assertEqual(("restricted", ["doc", "reference"]), (self.report("agpl")["licence"]["class"], self.report("agpl")["licence"]["allowed"]))
         self.assertEqual(("none", ["reference"]), (self.report("nolicence")["licence"]["class"], self.report("nolicence")["licence"]["allowed"]))
         self.assertIn("code", self.report("mit")["licence"]["allowed"])
+
+    # canary (round 2, 2026-12-09): the gate read only GET repos/<fork>/license; NOASSERTION repos with the
+    # licence in a manifest or a non-SPDX LICENSE text, and subdirs under another licence, went unseen
+    def test_without_an_api_licence_the_snapshot_files_and_manifests_decide(self):
+        self.upstream("cargo", {"Cargo.toml": '[package]\nname = "x"\nlicense = "MIT OR Apache-2.0"\n'}, licence="NOASSERTION")
+        self.upstream("elastic", {"LICENSE": ELASTIC_TEXT, "package.json": '{"license": "MIT"}'}, licence="NOASSERTION")
+        self.upstream("npm", {"package.json": '{"name": "x", "license": "MIT"}'}, licence="")
+        self.upstream("py", {"pyproject.toml": '[project]\nclassifiers = ["License :: OSI Approved :: Apache Software License"]\n'},
+                      licence="NOASSERTION")
+        self.assertEqual(0, self.run_gate().returncode)
+        lic = {n: self.report(n)["licence"] for n in ("cargo", "elastic", "npm", "py")}
+        self.assertEqual(("MIT OR Apache-2.0", "permissive", "snapshot"), (lic["cargo"]["spdx"], lic["cargo"]["class"], lic["cargo"]["source"]))
+        self.assertIn("code", lic["cargo"]["allowed"])
+        # a stale manifest never hides a stricter LICENSE: the most restrictive root evidence wins
+        self.assertEqual(("Elastic-2.0", "restricted", ["doc", "reference"]),
+                         (lic["elastic"]["spdx"], lic["elastic"]["class"], lic["elastic"]["allowed"]))
+        self.assertEqual({"LICENSE", "package.json"}, {f["path"] for f in lic["elastic"]["found"]})
+        self.assertEqual(("MIT", "permissive"), (lic["npm"]["spdx"], lic["npm"]["class"]))
+        self.assertEqual(("Apache-2.0", "permissive"), (lic["py"]["spdx"], lic["py"]["class"]))
+
+    def test_only_the_canonical_text_of_a_free_licence_is_free(self):
+        # canary (QA 2026-12-09): with NOASSERTION, Apache + Commons Clause read as Apache-2.0, MIT "non-commercial"
+        # as MIT and BSD-4 as BSD-3, all permissive; GitHub says NOASSERTION precisely because a text was changed
+        for name, text in (("commons", COMMONS_CLAUSE), ("noncommercial", MIT_NON_COMMERCIAL), ("bsd4", BSD_4)):
+            self.upstream(name, {"LICENSE": text}, licence="NOASSERTION")
+        for name, text in (("mitok", MIT_TEXT), ("apacheok", CANON["Apache-2.0"]), ("bsd3ok", CANON["BSD-3-Clause"]),
+                           ("cran", "YEAR: 2025\nCOPYRIGHT HOLDER: Example Author\n")):
+            self.upstream(name, {"LICENSE": text}, licence="NOASSERTION")
+        self.assertEqual(0, self.run_gate().returncode)
+        for name in ("commons", "noncommercial", "bsd4"):
+            with self.subTest(name=name):
+                lic = self.report(name)["licence"]
+                self.assertEqual(("restricted", True), (lic["class"], lic["found"][0]["modified"]))
+                self.assertIn("modified licence text: LICENSE", lic["warning"])
+        for name, spdx in (("mitok", "MIT"), ("apacheok", "Apache-2.0"), ("bsd3ok", "BSD-3-Clause"), ("cran", "MIT")):
+            with self.subTest(name=name):
+                lic = self.report(name)["licence"]
+                self.assertEqual((spdx, "permissive", "snapshot", None), (lic["spdx"], lic["class"], lic["source"], lic["warning"]))
+
+    def test_licence_texts_outside_license_files_are_found(self):
+        # canary (QA 2026-12-09): ghidra's GPL/licenses/GPL_2.txt and REUSE's LICENSES/ were not seen
+        self.upstream("ghidra", {"LICENSE": MIT_TEXT, "GPL/licenses/GPL_2.txt": GPL3_TEXT.replace("Version 3", "Version 2"),
+                                 "LICENSES/Elastic-2.0.txt": ELASTIC_TEXT, "docs/terms.md": "# GNU Affero General Public License\n",
+                                 "docs/README.md": "Licensed under the GNU General Public License\n",
+                                 "docs/guide.md": "Intro\n\nThis project uses the Apache License, Version 2.0\n"}, licence="MIT")
+        self.assertEqual(0, self.run_gate().returncode)
+        self.assertEqual({"GPL/licenses/GPL_2.txt": "GPL-2.0", "LICENSES/Elastic-2.0.txt": "Elastic-2.0", "docs/terms.md": "AGPL-3.0"},
+                         {e["path"]: e["spdx"] for e in self.report("ghidra")["licence"]["subdirs"]})
+
+    def test_real_round_misreadings_are_fixed(self):
+        # canaries from the real gate on ghidra and pdf_oxide (2026-12-09): GPL-2 read as LGPL-2.1 (its preamble names
+        # the Library GPL), EPL-2.0 as GPL-2.0 (it names the GPL), and LICENSE-fallback-fonts was skipped because
+        # awk -v ate the backslash of the code-extension regex (any name ending in "ts", "sh", "c"… was dropped)
+        gpl2 = ("GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n\nPreamble\n(Some other Free Software Foundation software "
+                "is covered by the GNU Library General Public License instead.)\n")
+        epl = "Eclipse Public License - v 2.0\n\nSecondary Licenses: GNU General Public License, Version 2.0\n"
+        self.upstream("realrnd", {"GPL/licenses/GPL_2.txt": gpl2, "licenses/EPL.txt": epl,
+                                  "fonts/LICENSE-fallback-fonts": ELASTIC_TEXT}, licence="MIT")
+        self.assertEqual(0, self.run_gate().returncode)
+        self.assertEqual({"GPL/licenses/GPL_2.txt": "GPL-2.0", "licenses/EPL.txt": "EPL-2.0", "fonts/LICENSE-fallback-fonts": "Elastic-2.0"},
+                         {e["path"]: e["spdx"] for e in self.report("realrnd")["licence"]["subdirs"]})
+
+    def test_the_api_licence_of_the_fork_still_wins_at_the_root(self):
+        self.upstream("apimit", {"LICENSE": GPL3_TEXT}, licence="MIT")
+        self.assertEqual(0, self.run_gate().returncode)
+        self.assertEqual(("MIT", "fork", "permissive"), tuple(self.report("apimit")["licence"][k] for k in ("spdx", "source", "class")))
+
+    def test_subdirs_under_a_stricter_licence_are_listed_and_warned(self):
+        self.upstream("ee", {"a.txt": "x\n", "ee/LICENSE": PROPRIETARY_TEXT, "third_party/gpl/COPYING": GPL3_TEXT,
+                             "vendor/ok/LICENSE.md": MIT_TEXT, "src/license.go": "package license\n"}, licence="Apache-2.0")
+        self.assertEqual(0, self.run_gate().returncode)
+        lic = self.report("ee")["licence"]
+        self.assertEqual(("Apache-2.0", "permissive", "restricted"), (lic["spdx"], lic["class"], lic["effective_class"]))
+        self.assertEqual([{"path": "ee/LICENSE", "raw": "Example Enterprise License", "class": "restricted"},
+                          {"path": "third_party/gpl/COPYING", "spdx": "GPL-3.0", "class": "restricted"}], lic["subdirs"])
+        self.assertIn("ee/LICENSE", lic["warning"])
+        self.assertIn("doc/reference", lic["warning"])
+
+    def test_a_font_licence_is_not_mistaken_for_mit(self):
+        # canary: the real IBM Plex OFL text was classified MIT by its "free of charge" sentence; the QA then
+        # asked for its own class, font: free for the font files, with a warning
+        self.upstream("fonts", {"fonts/LICENSE-IBM-Plex.txt": OFL_TEXT}, licence="MIT")
+        self.assertEqual(0, self.run_gate().returncode)
+        lic = self.report("fonts")["licence"]
+        self.assertEqual([{"path": "fonts/LICENSE-IBM-Plex.txt", "spdx": "OFL-1.1", "class": "font"}], lic["subdirs"])
+        self.assertEqual("font", lic["effective_class"])
+        self.assertIn("font files/doc/reference", lic["warning"])
+
+    def test_no_root_licence_but_a_licensed_subdir(self):
+        self.upstream("skills", {"stageshow/LICENSE": MIT_TEXT, "README.md": "x\n"}, licence="")
+        self.assertEqual(0, self.run_gate().returncode)
+        lic = self.report("skills")["licence"]
+        self.assertEqual(("none", "none"), (lic["class"], lic["effective_class"]))
+        self.assertEqual([{"path": "stageshow/LICENSE", "spdx": "MIT", "class": "permissive"}], lic["subdirs"])
+        self.assertIn("no root licence: only stageshow/LICENSE", lic["warning"])  # canary (QA): the warning was null
 
     def test_a_copied_long_line_is_flagged(self):
         self.upstream("src", {"README.md": f"intro\n   {COPIED}   \nshort line\n{BOILERPLATE}"})
