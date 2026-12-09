@@ -8,7 +8,8 @@ who pays, and a source with its date; a number is a number ("0" included). A cos
 no source is written "not verified", and such an option can never be the recommended
 one. "n/a" as a source, and "—" as who pays, are allowed only when both costs are 0.
 A REJECT gate leaves only NAO_INTEGRAR options. ETH or gas amounts carry their USDC
-equivalent. Every item offers "Other". Format: references/proposal-format.md.
+equivalent. Every item offers "Other". A removed item ("### <name> — removed": nothing
+left to scan) needs no "- Gate:" line. Format: references/proposal-format.md.
 
 Exit codes: 0 the proposal passes · 1 it does not (each problem is listed with its
 line) · 2 usage or unreadable file.
@@ -56,7 +57,10 @@ def check_row(row, problems, at):
 
 def check_item(title, lines, start, problems):
     body = "\n".join(lines)
+    removed = title.endswith("— removed")
     for prefix in ITEM_LINES:
+        if removed and prefix == "- Gate:":
+            continue
         if not any(line.startswith(prefix) for line in lines):
             problems.append(f"line {start}: {title}: missing '{prefix}' line")
     gate = next((l for l in lines if l.startswith("- Gate:")), "")
@@ -125,6 +129,9 @@ def lint(text):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     if len(sys.argv) != 2:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2

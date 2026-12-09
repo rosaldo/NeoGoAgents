@@ -24,6 +24,21 @@ class SkillMdTest(unittest.TestCase):
             self.assertTrue(os.access(SKILL / "scripts" / name, os.X_OK), name)
         self.assertTrue((SKILL / "references" / "proposal-format.md").is_file())
 
+    def test_verbatim_targets_are_known_when_the_gate_runs(self):
+        # canary: step 2 asked for the files "an option would change", which only exist after step 6
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        step2 = text.split("2. **Gate**")[1].split("3. **Verdict**")[0]
+        self.assertNotIn("an option would change", step2)
+        self.assertIn("`target` already names", step2)
+        stop = text.split("7. **Stop**")[1]
+        self.assertIn("--verbatim-against <each changed file>", stop)
+
+    def test_the_fork_rule_replaces_the_upstream_only_rule(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("never touch a fork", text)
+        for needle in ("mirror", "more than 3 major", "more than 10 feature", "more than 200 commits", "fork_sha"):
+            self.assertIn(needle, text)
+
     def test_no_repo_path_is_built_in(self):
         for f in SKILL.rglob("*"):
             if f.is_file():

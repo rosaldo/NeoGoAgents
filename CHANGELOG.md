@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.8.2** (2026-12-09) · `docs` — neogo-update documents the fork rule, its lag criteria, unevaluated forks, Changed-no-action and removed items without a gate
 - **v3.8.1** (2026-12-09) · `fix` — neogo-update gate scans the fork at the detected commit, reads licences in parallel, keeps its scratch under TMPDIR and removes it on any exit, read-only Go module cache included
 - **v3.8.0** (2026-12-09) · `feat` — neogo-update reads the owner fork: rosaldo branch unless too far behind the mirror by upstream semver tags or commits, owner/reverify/ledger routes, read errors reported and never cached, ledger schema 2
 - **v3.7.4** (2026-12-08) · `fix` — disable auto maintenance on the neogo-update gate fetch so no detached git maintenance outlives the removed scratch

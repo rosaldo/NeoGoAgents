@@ -63,6 +63,19 @@ class CheckProposalTest(unittest.TestCase):
     def test_eth_needs_usdc(self):
         self.assertFails(ROW_B, ROW_B.replace("| 0.40 / 1M tokens |", "| 0.001 / tx (0.0004 ETH gas) |"), "USDC equivalent")
 
+    def test_a_removed_item_needs_no_gate_but_others_do(self):
+        # canary: a removed item (nothing left to scan) used to need an invented gate verdict
+        self.assertIn("### example-gone — removed", EXAMPLE)
+        self.assertNotIn("- Gate:", EXAMPLE.split("### example-gone — removed")[1].split("## Changed")[0])
+        self.assertFails("- Gate: APPROVE — skillspector@02894ec: 0 issues · guardrails: pin the version in the doc\n", "",
+                         "missing '- Gate:' line")
+
+    def test_help(self):
+        # canary: --help used to be read as the proposal path and fail with exit 2
+        run = subprocess.run([str(SCRIPT), "--help"], capture_output=True, text=True)
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertIn("Usage: check-proposal", run.stdout)
+
     def test_missing_cost_section_fails(self):
         run = self.lint(EXAMPLE.replace("## Cost of this round", "## Notes"))
         self.assertEqual(1, run.returncode)

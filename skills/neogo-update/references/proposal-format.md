@@ -17,8 +17,27 @@ a proposal that fails it is not delivered.
 - Gate `REJECT` ⇒ the only option is `NAO_INTEGRAR`; the item shows why.
 - Every item ends with the owner's decision line, and it always offers `Other`.
 - Labels below are fixed (the lint reads them); free text may be in the owner's language.
-- Updated items whose ledger decision is `NAO_INTEGRAR`/`REFERENCIA`, and renamed forks,
-  go to "Changed, no action" as one line each.
+- Where an item goes follows its `route` from detect:
+  - `owner` (new, `--recheck`, removed after being integrated) ⇒ `## Items`.
+  - `reverify` (already `ADOTAR`/`COMPLEMENTAR`/`FUNDIR`, changed) ⇒ `## Items` only if the
+    Skill Spector verdict is worse than the ledger's (`APPROVE` ⇒ `CAUTION`/`REJECT`,
+    `CAUTION` ⇒ `REJECT`; no recorded verdict counts as `APPROVE`) or the licence class
+    changed (`gate/<name>.json` → `reverify`); otherwise "Changed, no action".
+  - `ledger` (updated `NAO_INTEGRAR` item of any destination, renamed fork, removed item
+    never integrated) ⇒ "Changed, no action".
+- "Changed, no action" means **apply to the ledger without asking the owner**, not "do
+  nothing": after the proposal, the pipeline records each line in
+  `docs/provenance/forks.json` (`fork_sha`, `fork_branch`, a new key for a rename, the new
+  `gate` for a reverified item). One line each, ending with what is recorded.
+- A removed item (`### <name> — removed`) has nothing left to scan: it carries no
+  `- Gate:` line; it proposes whether the technique stays, never deleting it unasked.
+- The `Upstream` line names the upstream (origin and credit) and the fork commit evaluated.
+- A candidate with a `warning` (its rosaldo branch was too far behind, so the mirror was
+  evaluated) carries it as a `- Warning:` line under `- Upstream:`, with the criterion
+  and the lag; for a "Changed, no action" line, the warning goes at the end of the line.
+- Every entry of detect's `not_evaluated` (a fork with neither rosaldo nor the mirror
+  branch, or one GitHub could not be read for after a rerun) is a `- Not evaluated:` line in
+  `## Summary`, with the fork and the reason: nothing is dropped silently.
 
 ## Skeleton
 
@@ -29,14 +48,14 @@ The block below is an EXAMPLE of the format, not real output.
 
 ## Summary
 
-- 2 new, 1 updated, 0 removed, 1 renamed; 2 need a decision.
+- 2 new, 2 updated, 1 removed, 1 renamed; 3 need a decision.
 - forks-index 20261205-023742 (0 days old).
-- Recommended: A for example-tool; C for example-agpl.
+- Recommended: A for example-tool; C for example-agpl; A for example-gone.
 
 ## Items
 
 ### example-tool — new
-- Upstream: example/example-tool @ 1a2b3c4 (before: —) · licence MIT
+- Upstream: example/example-tool · fork rosaldo/example-tool @ 1a2b3c4 (main; before: —) · licence MIT (fork)
 - What it is: CLI that renders a dependency graph for an agent to read.
 - Gate: APPROVE — skillspector@02894ec: 0 issues · guardrails: pin the version in the doc
 - Fit: port CODE (current primary: codebase-memory-mcp) · deciding criterion R5 (distinct sub-gap ⇒ COMPLEMENTAR)
@@ -51,7 +70,8 @@ The block below is an EXAMPLE of the format, not real output.
 Owner decision: [ ] A  [ ] B  [ ] C  [ ] Other: ____
 
 ### example-agpl — new
-- Upstream: example/example-agpl @ 5d6e7f8 (before: —) · licence AGPL-3.0
+- Upstream: example/example-agpl · fork rosaldo/example-agpl @ 5d6e7f8 (main; before: —) · licence AGPL-3.0 (fork)
+- Warning: the rosaldo branch is 4 majors behind the mirror main (semver): your changes were not evaluated; update rosaldo if you want them to be.
 - What it is: self-hosted transcription server.
 - Gate: CAUTION (semantic-only) — no static scan ran · guardrails: doc only, never linked or copied (R3)
 - Fit: port MEDIA (current primary: moonshine) · deciding criterion R3 (AGPL ⇒ idea/doc only)
@@ -64,10 +84,26 @@ Owner decision: [ ] A  [ ] B  [ ] C  [ ] Other: ____
 
 Owner decision: [ ] A  [ ] C  [ ] Other: ____
 
+### example-gone — removed
+- Upstream: example/example-gone (no longer exists) · fork rosaldo/example-gone · last evaluated 9a8b7c6 (upstream, schema 1)
+- What it is: a voice-cloning server whose technique is in skills/voice since v2.2.0.
+- Fit: port MEDIA · deciding criterion R11 (upstream gone ⇒ keep the distilled technique, attribution stays)
+- Recommendation: option A — the technique is ours and attributed; nothing to remove.
+
+| Option | What enters | Fixed cost/month (USD) | Usage cost (USD) | Who pays | Source + date | Effort | Context |
+|---|---|---|---|---|---|---|---|
+| A keep | nothing changes; the ledger notes the upstream is gone | 0 | 0 | — | n/a | — | 0 |
+| B remove the technique | delete it from skills/voice | 0 | 0 | — | n/a | medium | -~200 tokens |
+
+Owner decision: [ ] A  [ ] B  [ ] Other: ____
+
 ## Changed, no action
 
-- omarchy — omacom/omarchy 0bf2df8 → ac7ea1e (NAO_INTEGRAR/REFERENCIA)
-- NeoGoAgents — renamed from agency-agents (same upstream); ledger key to be renamed
+Applied to the ledger by the pipeline without an owner decision (this is not "do nothing"):
+
+- omarchy — rosaldo/omarchy 0bf2df8 → ac7ea1e (main) · NAO_INTEGRAR/REFERENCIA · record fork_sha, fork_branch
+- example-decided — rosaldo/example-decided 3c4d5e6 → 7f8a9b0 (main) · ADOTAR · reverified APPROVE, was APPROVE, licence class permissive unchanged · record fork_sha, fork_branch, gate
+- NeoGoAgents — renamed from agency-agents (same upstream) · rename the ledger key
 
 ## Cost of this round
 
@@ -80,8 +116,8 @@ Owner decision: [ ] A  [ ] C  [ ] Other: ____
 
 | Line | From |
 |---|---|
-| Upstream | detect (`sha`, `previous_sha`), gate (`licence.spdx`) |
+| Upstream | detect (`upstream`, `fork`, `branch`, `sha`, `previous_sha`, `previous_sha_of`), gate (`licence.spdx`, `licence.source`) |
 | What it is | `forks-index/data/descriptions.tsv`, or the release notes for an update |
-| Gate | the Skill Spector verdict, with file:line evidence from `gate/<name>.json`; `(semantic-only)` when no static scan ran |
+| Gate | the Skill Spector verdict, with file:line evidence from `gate/<name>.json`; `(semantic-only)` when no static scan ran; none for a removed item |
 | Fit | the rubric in SKILL.md; the deciding criterion is the first rule that decided |
 | Recommendation | the excellent-and-economical option; never one with a `not verified` cost |
