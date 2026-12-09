@@ -25,7 +25,9 @@ def fork(main, rosaldo=None, default="main"):
 
 FORKS = {"rosaldo/alpha": fork(OLD), "rosaldo/beta": fork(NEW), "rosaldo/gamma": fork(NEW),
          "rosaldo/integ": fork(NEW), "rosaldo/planted": fork(NEW, default="master"), "rosaldo/mine": fork(OLD, MINE),
-         "rosaldo/recorded": fork(NEW), "rosaldo/newname": fork(OLD), "o/planted": {"default": "master"}}
+         "rosaldo/recorded": fork(NEW), "rosaldo/newname": fork(OLD), "o/planted": {"default": "master"},
+         "rosaldo/pend": fork(OLD), "rosaldo/pendgated": fork(NEW), "rosaldo/pendchanged": fork(NEW),
+         "rosaldo/pendnew": fork(OLD)}
 # Repos under $GIT_REMOTES (bare git repos) answer from git; the others from the $GH_FORKS table.
 FAKE_GH = r"""#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
@@ -107,9 +109,15 @@ def entry(name, up):
             f"- **Forked from:** {origin}\n- **Details:** no README\n\n")
 
 
-def item(up, sha, decision="ADOTAR", destination="EXPANSAO", fork_sha=None, fork_branch=None, name=None):
+GATED = {"verdict": "CAUTION", "semantic_only": True, "tool": None, "date": "2026-12-05",
+         "licence_class": "permissive: code, doc, reference", "guardrails": "doc only"}
+
+
+def item(up, sha, decision="ADOTAR", destination="EXPANSAO", fork_sha=None, fork_branch=None, name=None,
+         delivered_in="v1.0.0 abc1234", gate=None):
     return {"upstream": up, "fork": "rosaldo/" + (name or up.split("/")[1]), "upstream_sha": sha, "fork_sha": fork_sha,
-            "fork_branch": fork_branch, "decision": decision, "destination": destination}
+            "fork_branch": fork_branch, "decision": decision, "destination": destination,
+            "delivered_in": None if decision == "NAO_INTEGRAR" else delivered_in, "gate": gate}
 
 
 class DetectTest(unittest.TestCase):
@@ -126,7 +134,8 @@ class DetectTest(unittest.TestCase):
         (self.index / "README.md").write_text("# forks-index\n\n## A\n\n" + "".join(entry(*e) for e in [
             ("alpha", "o/alpha"), ("beta", "o/beta"), ("gamma", "o/gamma"), ("integ", "o/integ"),
             ("planted", "o/planted"), ("mine", "o/mine"), ("recorded", "o/recorded"), ("delta", ""),
-            ("newname", "o/oldname")]))
+            ("newname", "o/oldname"), ("pend", "o/pend"), ("pendgated", "o/pendgated"), ("pendchanged", "o/pendchanged"),
+            ("pendnew", "o/pendold")]))
         self.ledger = self.tmp / "forks.json"
         self.ledger.write_text(json.dumps({"schema": 2, "ports": {}, "items": {
             "alpha": item("o/alpha", OLD), "beta": item("o/beta", OLD),
@@ -134,7 +143,12 @@ class DetectTest(unittest.TestCase):
             "integ": item("o/integ", OLD, "NAO_INTEGRAR", "INTEGRACAO"), "mine": item("o/mine", OLD),
             "recorded": item("o/recorded", OLD, fork_sha=NEW, fork_branch="main"),
             "delta": item("o/delta", OLD), "epsilon": item("o/epsilon", OLD, "NAO_INTEGRAR", "REFERENCIA"),
-            "oldname": item("o/oldname", OLD)}}))
+            "oldname": item("o/oldname", OLD),
+            # decided, never delivered: unchanged and never gated · unchanged and gated · changed since its gate
+            "pend": item("o/pend", OLD, delivered_in=None),
+            "pendgated": item("o/pendgated", OLD, "FUNDIR", "SKILL", fork_sha=NEW, fork_branch="main", delivered_in=None, gate=GATED),
+            "pendchanged": item("o/pendchanged", OLD, "COMPLEMENTAR", delivered_in=None, gate=GATED),
+            "pendold": item("o/pendold", OLD, delivered_in=None, gate=GATED)}}))
         (self.tmp / "gh-forks.json").write_text(json.dumps(FORKS))
         self.log = self.tmp / "gh.log"
         self.env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"),
@@ -154,7 +168,9 @@ class DetectTest(unittest.TestCase):
     def test_classifies_new_updated_renamed_and_removed(self):
         c = self.candidates()
         self.assertEqual({"beta": "updated", "gamma": "updated", "integ": "updated", "planted": "new", "mine": "updated",
-                          "delta": "removed", "epsilon": "removed", "newname": "renamed"}, {n: v["kind"] for n, v in c.items()})
+                          "delta": "removed", "epsilon": "removed", "newname": "renamed", "pend": "pending",
+                          "pendgated": "pending", "pendchanged": "updated",
+                          "pendnew": "renamed"}, {n: v["kind"] for n, v in c.items()})
         self.assertEqual((NEW, "master"), (c["planted"]["sha"], c["planted"]["branch"]))
         self.assertTrue(c["planted"]["needs_gate"])
         self.assertEqual((NEW, OLD, "upstream (schema 1)"), (c["beta"]["sha"], c["beta"]["previous_sha"], c["beta"]["previous_sha_of"]))
@@ -176,8 +192,29 @@ class DetectTest(unittest.TestCase):
     def test_routes_follow_the_ledger_decision(self):
         c = self.candidates()
         self.assertEqual({"beta": "reverify", "mine": "reverify", "gamma": "ledger", "integ": "ledger", "planted": "owner",
-                          "delta": "owner", "epsilon": "ledger", "newname": "ledger"}, {n: v["route"] for n, v in c.items()})
-        self.assertEqual({"beta", "mine", "planted"}, {n for n, v in c.items() if v["needs_gate"]})
+                          "delta": "owner", "epsilon": "ledger", "newname": "ledger", "pend": "pending",
+                          "pendgated": "pending", "pendchanged": "pending",
+                          "pendnew": "pending"}, {n: v["route"] for n, v in c.items()})
+        self.assertEqual({"beta", "mine", "planted", "pend", "pendchanged"}, {n for n, v in c.items() if v["needs_gate"]})
+
+    def test_decided_items_not_delivered_come_back_every_round(self):
+        # canary: an ADOTAR/COMPLEMENTAR/FUNDIR item with delivered_in null was listed only when its fork changed,
+        # then closed as "Changed, no action"; unchanged it never came back (69 stuck in the real ledger, 2026-12-09)
+        c = self.candidates()
+        self.assertEqual(("pending", "pending", True), (c["pend"]["kind"], c["pend"]["route"], c["pend"]["needs_gate"]))
+        # gated and unchanged: the recorded verdict is reused, no new gate
+        self.assertEqual(("pending", False, "CAUTION"),
+                         (c["pendgated"]["route"], c["pendgated"]["needs_gate"], c["pendgated"]["ledger"]["gate"]["verdict"]))
+        # changed since its gate: still pending (never "reverify" ⇒ "Changed, no action"), gated again
+        self.assertEqual(("updated", "pending", True, NEW, OLD), tuple(c["pendchanged"][k] for k in
+                         ("kind", "route", "needs_gate", "sha", "previous_sha")))
+        # a second run the same day (cache) lists them again, no --recheck needed
+        self.assertTrue({"pend", "pendgated", "pendchanged"} <= set(self.candidates()))
+        # once delivered, an unchanged item leaves the round
+        ledger = json.loads(self.ledger.read_text())
+        ledger["items"]["pend"]["delivered_in"] = "v1.1.0 def5678"
+        self.ledger.write_text(json.dumps(ledger))
+        self.assertNotIn("pend", self.candidates())
 
     def test_nao_integrar_items_of_any_destination_skip_the_gate_unless_rechecked(self):
         # canary: an updated NAO_INTEGRAR/INTEGRACAO item used to be sent to the gate
@@ -186,6 +223,23 @@ class DetectTest(unittest.TestCase):
                 self.assertFalse(self.candidates()[name]["needs_gate"])
                 rechecked = self.candidates("--recheck", name)[name]
                 self.assertEqual((True, "owner"), (rechecked["needs_gate"], rechecked["route"]))
+
+    def test_a_renamed_pending_item_stays_pending_under_its_new_name(self):
+        # canary: a pending item whose fork was renamed fell to route "ledger" ("Changed, no action")
+        new = self.candidates()["pendnew"]
+        self.assertEqual(("renamed", "pending", "pendold", False, "CAUTION"),
+                         tuple(new[k] for k in ("kind", "route", "previous_name", "needs_gate", "previous_verdict")))
+        self.assertNotIn("pendold", self.candidates())
+
+    def test_keep_pending_records_the_gate_so_the_next_round_does_not_gate_again(self):
+        # step 7: "keep pending" records gate, fork_sha and fork_branch; the item stays pending, unchanged, not gated
+        self.assertTrue(self.candidates()["pendchanged"]["needs_gate"])
+        ledger = json.loads(self.ledger.read_text())
+        ledger["items"]["pendchanged"].update(fork_sha=NEW, fork_branch="main", gate={**GATED, "verdict": "APPROVE"})
+        self.ledger.write_text(json.dumps(ledger))
+        c = self.candidates()["pendchanged"]
+        self.assertEqual(("pending", "pending", False, "APPROVE"),
+                         tuple(c[k] for k in ("kind", "route", "needs_gate", "previous_verdict")))
 
     def test_only_limits_the_round(self):
         self.assertEqual({"planted"}, set(self.candidates("--only", "planted,alpha")))

@@ -16,6 +16,10 @@ a proposal that fails it is not delivered.
 - An amount in ETH or gas carries its USDC equivalent beside it, with source and date.
 - Gate `REJECT` ⇒ the only option is `NAO_INTEGRAR`; the item shows why.
 - Every item ends with the owner's decision line, and it always offers `Other`.
+- The owner decides on the pt-BR copy, `<name>.pt-BR.md` beside the proposal. It must
+  exist and keep the same `###` items in the same order (the name before ` — ` untranslated),
+  the same option letters and decision boxes, and `## Decididos e não entregues` with the
+  same items as `## Decided, not delivered`; check-proposal checks it.
 - Labels below are fixed (the lint reads them); free text may be in the owner's language.
 - Where an item goes follows its `route` from detect:
   - `owner` (new, `--recheck`, removed after being integrated) ⇒ `## Items`.
@@ -25,6 +29,26 @@ a proposal that fails it is not delivered.
     changed (`gate/<name>.json` → `reverify`); otherwise "Changed, no action".
   - `ledger` (updated `NAO_INTEGRAR` item of any destination, renamed fork, removed item
     never integrated) ⇒ "Changed, no action".
+  - `pending` (already `ADOTAR`/`COMPLEMENTAR`/`FUNDIR`, `delivered_in` null; changed or not)
+    ⇒ `## Decided, not delivered`, every round until delivered; never "Changed, no action".
+- `## Decided, not delivered` (in the pt-BR copy for the owner: `## Decididos e não
+  entregues`) is always present (`None.` when empty). One `### <name> — pending` block per
+  item, listed in the recommended order (priority P0 first, then lower effort), each with:
+  - `- Ledger:` the recorded decision, destination and `target`.
+  - `- Gate:` the verdict: the new one when detect set `needs_gate` (never gated, or the fork
+    changed since), else the ledger's `gate`, saying so. An item whose fork changed (detect
+    `kind` `updated` or `renamed`) is headed `### <name> — pending, changed` and its gate line
+    shows the verdict before and now: `- Gate: REJECT, was CAUTION — …` (`was none` when never
+    gated; `previous_verdict` from detect, `reverify.previous_verdict` in `gate/<name>.json`).
+  - `- Licence:` SPDX id and R3 class.
+  - `- Cost:` `fixed <USD>/month · usage <USD> · who pays <who> · source <URL, date>`, the
+    same rules as an option (`not verified`, `n/a` and `—` included).
+  - `- Order:` `<n> — <priority> · effort <effort>`, from the ledger; `n` runs 1, 2, 3…
+  - `Owner decision:` `deliver now`, `keep pending` or `change decision`. Gate `REJECT` ⇒
+    the only choice is to change the decision to `NAO_INTEGRAR` (R1); nothing is delivered.
+  - Whatever the owner chooses, the pipeline records in the ledger the `gate`, `fork_sha`,
+    `fork_branch` and `rosaldo_check` of every pending item gated in the round: "keep
+    pending" then costs no new gate next round unless the fork changes.
 - "Changed, no action" means **apply to the ledger without asking the owner**, not "do
   nothing": after the proposal, the pipeline records each line in
   `docs/provenance/forks.json` (`fork_sha`, `fork_branch`, a new key for a rename, the new
@@ -48,7 +72,7 @@ The block below is an EXAMPLE of the format, not real output.
 
 ## Summary
 
-- 2 new, 2 updated, 1 removed, 1 renamed; 3 need a decision.
+- 2 new, 2 updated, 1 removed, 1 renamed; 3 need a decision; 2 decided, not delivered.
 - forks-index 20261205-023742 (0 days old).
 - Recommended: A for example-tool; C for example-agpl; A for example-gone.
 
@@ -97,6 +121,29 @@ Owner decision: [ ] A  [ ] C  [ ] Other: ____
 
 Owner decision: [ ] A  [ ] B  [ ] Other: ____
 
+## Decided, not delivered
+
+Decided and never delivered (`delivered_in` null): they come back every round until the owner
+has them delivered or changes the decision. In the recommended order.
+
+### example-pending — pending
+- Ledger: ADOTAR/SKILL → skills/example-forge (new) · port MEDIA · decided 2026-12-05
+- Gate: CAUTION (semantic-only) — recorded 2026-12-05, fork unchanged since · guardrails: distil prose only
+- Licence: MIT (permissive: code, doc, reference)
+- Cost: fixed 0/month · usage 0 · who pays — · source n/a
+- Order: 1 — P2 · effort medium
+
+Owner decision: [ ] deliver now  [ ] keep pending  [ ] change decision: ____
+
+### example-rejected — pending, changed
+- Ledger: FUNDIR/EXPANSAO → agents/engineering/engineering-developer-tooling-engineer.md · port CODE
+- Gate: REJECT, was CAUTION — skillspector@02894ec: HIGH, install.sh:12 pipes curl into sh · guardrails: none, R1
+- Licence: Apache-2.0 (permissive: code, doc, reference)
+- Cost: fixed 0/month · usage 0 · who pays — · source n/a
+- Order: 2 — P3 · effort low
+
+Owner decision: [ ] change decision to NAO_INTEGRAR  [ ] Other: ____
+
 ## Changed, no action
 
 Applied to the ledger by the pipeline without an owner decision (this is not "do nothing"):
@@ -121,3 +168,5 @@ Applied to the ledger by the pipeline without an owner decision (this is not "do
 | Gate | the Skill Spector verdict, with file:line evidence from `gate/<name>.json`; `(semantic-only)` when no static scan ran; none for a removed item |
 | Fit | the rubric in SKILL.md; the deciding criterion is the first rule that decided |
 | Recommendation | the excellent-and-economical option; never one with a `not verified` cost |
+| Ledger, Order (pending) | the ledger item detect attaches (`ledger.decision`, `destination`, `target`, `priority`, `effort`) |
+| Gate (pending) | `gate/<name>.json` when `needs_gate`, else `ledger.gate` |

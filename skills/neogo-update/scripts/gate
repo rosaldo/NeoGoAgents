@@ -11,8 +11,9 @@
 # the fork's API reports none (licence.source says which); (c) prose lines (over 50
 # characters, 6+ plain words) of each --verbatim-against path found verbatim in the
 # snapshot; (d) govulncheck, pinned, when the snapshot is a Go module. Licences are read 8
-# at a time with progress on stderr. A "reverify" candidate also gets the ledger's previous
-# verdict and licence class, to tell whether it goes back to the owner.
+# at a time with progress on stderr. A "reverify" or "pending" candidate also gets the ledger's
+# previous verdict and licence class (reverify: whether it goes back to the owner; pending: the
+# proposal shows "was X, now Y").
 # Writes <out>/gate/<name>.json per item plus <out>/gate/summary.json, and deletes the
 # scratch dir at the end, also when interrupted (INT, TERM, HUP), after stopping its
 # children. The scratch dir defaults to a new dir under ${TMPDIR:-/var/tmp}. The posture it
@@ -215,7 +216,7 @@ reverify() {
   jq -cn --argjson it "$1" --argjson lic "$2" --arg perm "$PERMISSIVE" '
     def class_of: if . == null or . == "" or . == "none" then "none" elif . == "NOASSERTION" then "unknown"
                   elif (. as $s | $perm | contains(" \($s) ")) then "permissive" else "restricted" end;
-    if $it.route != "reverify" then null else
+    if ($it.route | IN("reverify", "pending") | not) then null else
       (($it.ledger.gate.licence_class // "" | split(":")[0]) | if . == null or . == "" then ($it.ledger.licence | class_of) else . end) as $prev
       | {previous_verdict: ($it.ledger.gate.verdict // null), previous_licence_class: $prev,
          licence_class_changed: ($prev != $lic.class)} end'

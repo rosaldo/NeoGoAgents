@@ -9,7 +9,15 @@ no source is written "not verified", and such an option can never be the recomme
 one. "n/a" as a source, and "—" as who pays, are allowed only when both costs are 0.
 A REJECT gate leaves only NAO_INTEGRAR options. ETH or gas amounts carry their USDC
 equivalent. Every item offers "Other". A removed item ("### <name> — removed": nothing
-left to scan) needs no "- Gate:" line. Format: references/proposal-format.md.
+left to scan) needs no "- Gate:" line. "## Decided, not delivered" lists every decided item
+never delivered ("### <name> — pending"): decision and target, gate verdict, licence, cost
+(same rules as an option), order (priority and effort) and the owner's choice: deliver now,
+keep pending or change decision; a REJECT gate allows only a change to NAO_INTEGRAR; a
+changed one ("— pending, changed") shows the verdict before and now ("REJECT, was CAUTION").
+The owner's pt-BR copy (<name>.pt-BR.md beside it) must exist and match it: the same
+"###" items in the same order, the same option letters and decision boxes per item, and
+"## Decididos e não entregues" holding the same items as "## Decided, not delivered".
+Format: references/proposal-format.md.
 
 Exit codes: 0 the proposal passes · 1 it does not (each problem is listed with its
 line) · 2 usage or unreadable file.
@@ -25,6 +33,11 @@ DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 URL = re.compile(r"https?://\S+")
 NOT_VERIFIED = "not verified"
 ITEM_LINES = ("- Upstream:", "- What it is:", "- Gate:", "- Fit:", "- Recommendation:")
+PENDING = "## Decided, not delivered"
+PENDING_LINES = ("- Ledger:", "- Gate:", "- Licence:", "- Cost:", "- Order:")
+PENDING_CHOICES = ("deliver now", "keep pending", "change decision")
+COST = re.compile(r"- Cost: fixed (?P<fixed>.+?) · usage (?P<usage>.+?) · who pays (?P<payer>.*?) · source (?P<source>.+)$")
+ORDER = re.compile(r"- Order: (\d+) — P[0-3] · effort (?:low|medium|high)\b")
 
 
 def cells(line):
@@ -106,25 +119,112 @@ def check_item(title, lines, start, problems):
         problems.append(f"line {start}: {title}: the owner decision must offer 'Other'")
 
 
-def lint(text):
-    problems = []
-    lines = text.splitlines()
-    for heading in ("## Summary", "## Items", "## Cost of this round"):
-        if heading not in lines:
-            problems.append(f"missing section '{heading}'")
-    if "## Items" not in lines:
-        return problems
-    start = lines.index("## Items") + 1
+def check_pending(title, lines, start, problems, orders):
+    for prefix in PENDING_LINES:
+        if not any(line.startswith(prefix) for line in lines):
+            problems.append(f"line {start}: {title}: missing '{prefix}' line")
+    first = lambda prefix: next((l for l in lines if l.startswith(prefix)), "")
+    ledger = first("- Ledger:")
+    if ledger and not re.match(r"- Ledger: (ADOTAR|COMPLEMENTAR|FUNDIR)\b", ledger):
+        problems.append(f"line {start}: {title}: the ledger decision must be ADOTAR, COMPLEMENTAR or FUNDIR")
+    gate = first("- Gate:")
+    verdict = re.match(r"- Gate: (APPROVE|CAUTION|REJECT)\b", gate)
+    if gate and not verdict:
+        problems.append(f"line {start}: {title}: the gate verdict must be APPROVE, CAUTION or REJECT")
+    if verdict and title.endswith("— pending, changed") and not re.match(r"- Gate: \w+, was (APPROVE|CAUTION|REJECT|none)\b", gate):
+        problems.append(f"line {start}: {title}: a changed pending item shows its verdict before and now ('- Gate: REJECT, was CAUTION')")
+    cost = first("- Cost:")
+    if cost:
+        m = COST.match(cost)
+        if not m:
+            problems.append(f"line {start}: {title}: cost must read '- Cost: fixed <USD>/month · usage <USD> · who pays <who> · source <URL, date>'")
+        else:
+            check_row(["pending", "", m["fixed"].removesuffix("/month").strip(), m["usage"], m["payer"].strip(), m["source"]],
+                      problems, f"line {start}")
+    order = first("- Order:")
+    if order:
+        m = ORDER.match(order)
+        if not m:
+            problems.append(f"line {start}: {title}: order must read '- Order: <n> — P0..P3 · effort low|medium|high'")
+        else:
+            orders.append(int(m.group(1)))
+    decision = first("Owner decision:")
+    if not decision:
+        problems.append(f"line {start}: {title}: missing 'Owner decision:' line")
+    elif verdict and verdict.group(1) == "REJECT":
+        if "NAO_INTEGRAR" not in decision or any(c in decision for c in PENDING_CHOICES[:2]):
+            problems.append(f"line {start}: {title}: gate is REJECT, so the only choice is to change the decision to NAO_INTEGRAR (R1)")
+    else:
+        for choice in PENDING_CHOICES:
+            if choice not in decision:
+                problems.append(f"line {start}: {title}: the owner decision must offer '{choice}'")
+
+
+def items_of(lines, heading, check, problems, *extra):
+    start = lines.index(heading) + 1
     end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
     current, item_start, item_lines = None, 0, []
     for i in range(start, end + 1):
         line = lines[i] if i < end else "### <end>"
         if line.startswith("### "):
             if current:
-                check_item(current, item_lines, item_start, problems)
+                check(current, item_lines, item_start, problems, *extra)
             current, item_start, item_lines = line[4:].strip(), i + 1, []
         elif current:
             item_lines.append(line)
+
+
+def lint(text):
+    problems = []
+    lines = text.splitlines()
+    for heading in ("## Summary", "## Items", PENDING, "## Cost of this round"):
+        if heading not in lines:
+            problems.append(f"missing section '{heading}'")
+    if "## Items" in lines:
+        items_of(lines, "## Items", check_item, problems)
+    if PENDING in lines:
+        orders = []
+        items_of(lines, PENDING, check_pending, problems, orders)
+        if orders != list(range(1, len(orders) + 1)):
+            problems.append(f"'{PENDING}': items must be listed in their recommended order 1..n, got {orders}")
+    return problems
+
+
+PENDING_PT = "## Decididos e não entregues"
+
+
+def structure(lines):
+    """[(section, item name, option letters, decision boxes)] — what a translation must keep."""
+    out, section = [], None
+    for line in lines:
+        if line.startswith("## "):
+            section = line.strip()
+        elif line.startswith("### "):
+            out.append([section, line[4:].split(" — ")[0].strip(), [], 0])
+        elif out and line.startswith("|") and not set(line) <= set("|-: "):
+            out[-1][2].append(cells(line)[0].split()[0] if cells(line)[0] else "")
+        elif out:
+            out[-1][3] += line.count("[ ]")
+    for item in out:
+        item[2] = item[2][1:]  # the first table row is the header
+    return out
+
+
+def lint_pt(text, pt):
+    if pt is None:
+        return ["missing the owner's pt-BR copy (<name>.pt-BR.md beside the proposal) — write it, same items and options"]
+    problems = []
+    en, br = structure(text.splitlines()), structure(pt.splitlines())
+    if PENDING_PT not in pt.splitlines():
+        problems.append(f"pt-BR copy: missing section '{PENDING_PT}'")
+    if [i[1] for i in en] != [i[1] for i in br]:
+        problems.append(f"pt-BR copy: items differ from the proposal: {[i[1] for i in en]} vs {[i[1] for i in br]}")
+    else:
+        for e, b in zip(en, br):
+            if (e[2], e[3]) != (b[2], b[3]):
+                problems.append(f"pt-BR copy: {e[1]}: options {b[2]} / {b[3]} boxes, the proposal has {e[2]} / {e[3]}")
+            if (e[0] == PENDING) != (b[0] == PENDING_PT):
+                problems.append(f"pt-BR copy: {e[1]}: must be under '{PENDING_PT}' exactly when it is under '{PENDING}'")
     return problems
 
 
@@ -141,6 +241,15 @@ def main():
         print(f"check-proposal: cannot read {sys.argv[1]}: {e.strerror}", file=sys.stderr)
         return 2
     problems = lint(text)
+    copy = Path(sys.argv[1]).with_name(Path(sys.argv[1]).name.removesuffix(".md") + ".pt-BR.md")
+    try:
+        pt = copy.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        pt = None
+    except OSError as e:
+        print(f"check-proposal: cannot read {copy}: {e.strerror}", file=sys.stderr)
+        return 2
+    problems += lint_pt(text, pt)
     for p in problems:
         print(f"check-proposal: {p}", file=sys.stderr)
     if problems:

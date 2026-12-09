@@ -30,8 +30,19 @@ class SkillMdTest(unittest.TestCase):
         step2 = text.split("2. **Gate**")[1].split("3. **Verdict**")[0]
         self.assertNotIn("an option would change", step2)
         self.assertIn("`target` already names", step2)
-        stop = text.split("7. **Stop**")[1]
+        stop = text.split("7. **Stop, then deliver**")[1]
         self.assertIn("--verbatim-against <each changed file>", stop)
+
+    def test_decided_items_not_delivered_have_a_route_and_a_delivery_step(self):
+        # canary (2026-12-09): ADOTAR/COMPLEMENTAR/FUNDIR items with delivered_in null were never delivered
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        step1 = text.split("1. **Detect**")[1].split("2. **Gate**")[0]
+        self.assertIn("`pending`", step1)
+        self.assertIn("every round", step1)
+        deliver = text.split("7. **Stop, then deliver**")[1].split("## ")[0]
+        for needle in ("deliver now", "`delivered_in`", "Keep pending", "change decision",
+                       "gets its `gate`, `fork_sha`, `fork_branch`", "whatever the owner chose"):
+            self.assertIn(needle, deliver)
 
     def test_the_fork_rule_replaces_the_upstream_only_rule(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")

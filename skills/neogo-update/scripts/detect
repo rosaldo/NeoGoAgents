@@ -18,9 +18,15 @@
 # schema-1 data) is compared with its upstream_sha, the upstream commit evaluated then.
 # Each candidate has a route: "owner" (needs the owner's decision), "reverify" (already
 # ADOTAR/COMPLEMENTAR/FUNDIR: gated again, back to the owner only if the verdict worsens
-# or the licence class changes) or "ledger" (recorded without a decision: an updated
-# NAO_INTEGRAR item, a rename, a removed item never integrated). needs_gate is true for
-# "owner" and "reverify" items that have a commit; --recheck a,b forces "owner" + gate.
+# or the licence class changes), "pending" (decided ADOTAR/COMPLEMENTAR/FUNDIR but delivered_in
+# null: listed EVERY round, changed or not, until delivered — kind "pending" when unchanged,
+# "updated" when changed) or "ledger" (recorded without a decision: an updated NAO_INTEGRAR
+# item, a rename of an item not pending, a removed item never integrated; a pending item
+# renamed stays "pending" under its new name). needs_gate is true for "owner" and
+# "reverify" items that have a commit, and for "pending" ones never gated (ledger gate null)
+# or changed since; an unchanged gated "pending" item reuses the ledger's gate. A "pending"
+# candidate carries previous_verdict, the ledger's gate verdict (null when never gated).
+# --recheck a,b forces "owner" + gate.
 #
 # Never writes to GitHub, never runs the forks-index routine (update.sh), never pushes to a
 # fork or to its rosaldo branch: GitHub is only read. The one file it writes is its cache,
@@ -221,12 +227,17 @@ jq -n --argjson index "$INDEX" --slurpfile ledger "$LEDGER" --slurpfile cache "$
     def baseline: if .fork_sha then {previous_sha: .fork_sha, previous_branch: .fork_branch, previous_sha_of: "fork"}
                   else {previous_sha: .upstream_sha, previous_branch: null, previous_sha_of: "upstream (schema 1)"} end;
     def decided: .decision != "NAO_INTEGRAR";
+    def pending: decided and .delivered_in == null;
+    def moved($sha; $branch): $sha != null and ($sha != .previous_sha or (.previous_branch != null and $branch != .previous_branch));
   [ $index[] | . as $f | $L[$f.name] as $l | ($F[$f.fork] // {}) as $h | ($h.sha // null) as $sha
     | if $l == null then
         ($gone_by_up[$f.upstream] // null) as $old
         | if $old != null and $f.upstream != "" then
-            {name: $f.name, kind: "renamed", previous_name: $old, upstream: $f.upstream, fork: $f.fork,
-             branch: $h.branch, sha: $sha} + ($L[$old] | baseline) + {route: "ledger", needs_gate: false}
+            $L[$old] as $o | ($o | baseline) as $b
+            | {name: $f.name, kind: "renamed", previous_name: $old, upstream: $f.upstream, fork: $f.fork,
+               branch: $h.branch, sha: $sha} + $b
+            + if $o | pending then {route: "pending", needs_gate: (($b | moved($sha; $h.branch)) or ($sha != null and $o.gate == null))}
+              else {route: "ledger", needs_gate: false} end
           else
             {name: $f.name, kind: "new", upstream: $f.upstream, fork: $f.fork, branch: $h.branch, sha: $sha,
              previous_sha: null, previous_branch: null, previous_sha_of: null,
@@ -238,14 +249,18 @@ jq -n --argjson index "$INDEX" --slurpfile ledger "$LEDGER" --slurpfile cache "$
         + {route: (if $l | decided then "owner" else "ledger" end), needs_gate: false}
       else
         ($l | baseline) as $b | (($recheck | index($f.name)) != null) as $re
-        | if $f.upstream != $l.upstream or $re
-             or ($sha != null and ($sha != $b.previous_sha or ($b.previous_branch != null and $h.branch != $b.previous_branch))) then
-            (if $re then "owner" elif ($l | decided) then "reverify" else "ledger" end) as $route
-            | {name: $f.name, kind: "updated", upstream: $f.upstream, previous_upstream: $l.upstream, fork: $f.fork,
-               branch: $h.branch, sha: $sha} + $b + {route: $route, needs_gate: ($route != "ledger" and $sha != null)}
+        | ($f.upstream != $l.upstream
+           or ($b | moved($sha; $h.branch))) as $changed
+        | if $changed or $re or ($l | pending) then
+            (if $re then "owner" elif ($l | pending) then "pending" elif ($l | decided) then "reverify" else "ledger" end) as $route
+            | {name: $f.name, kind: (if $changed or $re then "updated" else "pending" end), upstream: $f.upstream,
+               previous_upstream: $l.upstream, fork: $f.fork, branch: $h.branch, sha: $sha} + $b
+            + {route: $route, needs_gate: ($sha != null and if $route == "pending" then $changed or $l.gate == null
+                                                            else $route != "ledger" end)}
           else empty end
       end
     | . + {ledger: ($L[.previous_name // .name] // null)}
+    | if .route == "pending" then . + {previous_verdict: (.ledger.gate.verdict // null)} else . end
     | if .kind == "removed" then . else
         ($F[.fork].rosaldo_check // null) as $c
         | . + {mirror_branch: ($F[.fork].mirror_branch // null), rosaldo_check: $c,

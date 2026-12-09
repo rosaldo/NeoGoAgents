@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.9.0** (2026-12-09) · `feat` — neogo-update lists decided items never delivered every round: pending route (renamed items stay pending, previous verdict shown), a Decided, not delivered section in the proposal, and a required pt-BR copy checked by check-proposal
 - **v3.8.2** (2026-12-09) · `docs` — neogo-update documents the fork rule, its lag criteria, unevaluated forks, Changed-no-action and removed items without a gate
 - **v3.8.1** (2026-12-09) · `fix` — neogo-update gate scans the fork at the detected commit, reads licences in parallel, keeps its scratch under TMPDIR and removes it on any exit, read-only Go module cache included
 - **v3.8.0** (2026-12-09) · `feat` — neogo-update reads the owner fork: rosaldo branch unless too far behind the mirror by upstream semver tags or commits, owner/reverify/ledger routes, read errors reported and never cached, ledger schema 2

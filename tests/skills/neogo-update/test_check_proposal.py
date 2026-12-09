@@ -16,6 +16,15 @@ SKILL = Path(__file__).resolve().parents[3] / "skills" / "neogo-update"
 SCRIPT = SKILL / "scripts" / "check-proposal"
 EXAMPLE = re.search(r"<!-- example:start -->\n(.*?)<!-- example:end -->",
                     (SKILL / "references" / "proposal-format.md").read_text(encoding="utf-8"), re.S).group(1)
+PT_HEADINGS = {"## Summary": "## Resumo", "## Items": "## Itens", "## Decided, not delivered": "## Decididos e não entregues",
+               "## Changed, no action": "## Mudou, sem ação", "## Cost of this round": "## Custo desta rodada"}
+
+
+def pt_br(text):
+    """A stand-in for the owner's copy: the headings translated, the rest as is."""
+    return "\n".join(PT_HEADINGS.get(line, line) for line in text.split("\n"))
+
+
 ROW_B = "| B INTEGRACAO BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |"
 
 
@@ -24,9 +33,13 @@ class CheckProposalTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or "/var/tmp"))
         self.addCleanup(shutil.rmtree, self.tmp)
 
-    def lint(self, text):
+    def lint(self, text, pt=None):
         path = self.tmp / "proposal.md"
         path.write_text(text, encoding="utf-8")
+        copy = self.tmp / "proposal.pt-BR.md"
+        copy.unlink(missing_ok=True)
+        if pt is not False:
+            copy.write_text(pt_br(text) if pt is None else pt, encoding="utf-8")
         return subprocess.run([str(SCRIPT), str(path)], capture_output=True, text=True)
 
     def assertFails(self, old, new, why):
@@ -66,9 +79,56 @@ class CheckProposalTest(unittest.TestCase):
     def test_a_removed_item_needs_no_gate_but_others_do(self):
         # canary: a removed item (nothing left to scan) used to need an invented gate verdict
         self.assertIn("### example-gone — removed", EXAMPLE)
-        self.assertNotIn("- Gate:", EXAMPLE.split("### example-gone — removed")[1].split("## Changed")[0])
+        self.assertNotIn("- Gate:", EXAMPLE.split("### example-gone — removed")[1].split("\n## ")[0])
         self.assertFails("- Gate: APPROVE — skillspector@02894ec: 0 issues · guardrails: pin the version in the doc\n", "",
                          "missing '- Gate:' line")
+
+    # canary (2026-12-09): decided items never delivered had no place in the proposal, so they stayed stuck
+    def test_decided_not_delivered_section_is_required(self):
+        run = self.lint(EXAMPLE.replace("## Decided, not delivered", "## Pending"))
+        self.assertEqual(1, run.returncode)
+        self.assertIn("missing section '## Decided, not delivered'", run.stderr)
+
+    def test_a_pending_item_offers_deliver_keep_and_change(self):
+        self.assertFails("[ ] deliver now  [ ] keep pending  [ ] change decision: ____", "[ ] deliver now",
+                         "must offer 'keep pending'")
+
+    def test_a_rejected_pending_item_can_only_become_nao_integrar(self):
+        self.assertFails("[ ] change decision to NAO_INTEGRAR  [ ] Other: ____",
+                         "[ ] deliver now  [ ] change decision to NAO_INTEGRAR  [ ] Other: ____", "R1")
+
+    def test_a_pending_item_carries_its_ledger_gate_licence_cost_and_order(self):
+        for line in ("- Ledger: ADOTAR/SKILL", "- Licence: MIT", "- Order: 1 — P2"):
+            with self.subTest(line=line):
+                self.assertFails(line, "- Note:", f"missing '{line.split(':')[0]}:' line")
+        self.assertFails("- Cost: fixed 0/month · usage 0 · who pays — · source n/a",
+                         "- Cost: fixed 20/month · usage 0 · who pays owner · source n/a", "only for an option that costs 0")
+        self.assertFails("- Ledger: ADOTAR/SKILL", "- Ledger: NAO_INTEGRAR/SKILL", "must be ADOTAR, COMPLEMENTAR or FUNDIR")
+
+    def test_a_changed_pending_item_shows_the_verdict_before_and_now(self):
+        # canary: a pending item whose fork changed showed only the new verdict
+        self.assertFails("- Gate: REJECT, was CAUTION — skillspector", "- Gate: REJECT — skillspector", "before and now")
+
+    def test_pending_items_are_in_recommended_order(self):
+        self.assertFails("- Order: 2 — P3", "- Order: 3 — P3", "recommended order")
+
+    # canary: the owner decides on the pt-BR copy, which was never checked
+    def test_the_pt_br_copy_is_required(self):
+        run = self.lint(EXAMPLE, pt=False)
+        self.assertEqual(1, run.returncode)
+        self.assertIn("pt-BR copy", run.stderr)
+
+    def test_the_pt_br_copy_keeps_items_options_and_the_pending_heading(self):
+        pt = pt_br(EXAMPLE)
+        for old, new, why in (("## Decididos e não entregues", "## Pendentes", "missing section '## Decididos e não entregues'"),
+                              (ROW_B + "\n", "", "options"),
+                              ("[ ] keep pending", "", "boxes"),
+                              ("### example-rejected — pending, changed", "### example-rejeitado — pendente", "items differ")):
+            with self.subTest(why=why):
+                self.assertIn(old, pt)
+                run = self.lint(EXAMPLE, pt=pt.replace(old, new, 1))
+                self.assertEqual(1, run.returncode, why)
+                self.assertIn(why, run.stderr)
 
     def test_help(self):
         # canary: --help used to be read as the proposal path and fail with exit 2

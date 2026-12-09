@@ -282,6 +282,16 @@ class GateTest(unittest.TestCase):
         self.assertEqual({"previous_verdict": None, "previous_licence_class": "permissive", "licence_class_changed": False},
                          self.report("ungated")["reverify"])
 
+    def test_a_changed_pending_item_carries_its_previous_verdict(self):
+        # canary: the gate gave the ledger's verdict only to "reverify", so a changed pending item could not show
+        # "was CAUTION, now REJECT"
+        self.upstream("pend", {"a.txt": "x\n"}, licence="MIT")
+        self.items[-1].update(kind="updated", route="pending",
+                              ledger={"licence": "MIT", "gate": {"verdict": "CAUTION", "licence_class": "permissive: code, doc, reference"}})
+        self.assertEqual(0, self.run_gate().returncode)
+        self.assertEqual({"previous_verdict": "CAUTION", "previous_licence_class": "permissive", "licence_class_changed": False},
+                         self.report("pend")["reverify"])
+
     def test_default_scratch_lives_under_tmpdir_and_tools_get_their_own(self):
         # canary: without --scratch the gate used /var/tmp/neogo-update-runs whatever TMPDIR said
         self.fake("uvx", FAKE_UVX.replace("printf 'uvx %s\\n' \"$*\"", "printf 'uvx TMPDIR=%s %s\\n' \"$TMPDIR\" \"$*\""))
