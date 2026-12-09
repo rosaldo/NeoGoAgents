@@ -4,24 +4,31 @@
 # Usage: gate --candidates <candidates.json> --out <dir> [--scratch <dir>]
 #             [--verbatim-against <path>]... [--only a,b] [--jobs N] [--scan-timeout S]
 #
-# For every candidate with needs_gate=true: a depth-1 snapshot of the upstream at the
-# detected commit, in a scratch dir with a fake HOME/XDG/git/uv config; nothing in it is
-# executed. Then (a) SkillSpector, pinned, static only (--no-llm); (b) the licence from
-# GitHub (GET); (c) prose lines (over 50 characters, 6+ plain words) of each --verbatim-against path found
-# verbatim in the snapshot; (d) govulncheck, pinned, when the snapshot is a Go module.
+# For every candidate with needs_gate=true: a depth-1 snapshot of the owner's FORK at the
+# commit detect found on its evaluated branch, in a scratch dir with a fake HOME/XDG/TMPDIR/
+# git/uv config; nothing in it is executed. Then (a) SkillSpector, pinned, static only
+# (--no-llm); (b) the licence (GET) of the fork at that commit, or of the upstream only when
+# the fork's API reports none (licence.source says which); (c) prose lines (over 50
+# characters, 6+ plain words) of each --verbatim-against path found verbatim in the
+# snapshot; (d) govulncheck, pinned, when the snapshot is a Go module. Licences are read 8
+# at a time with progress on stderr. A "reverify" candidate also gets the ledger's previous
+# verdict and licence class, to tell whether it goes back to the owner.
 # Writes <out>/gate/<name>.json per item plus <out>/gate/summary.json, and deletes the
-# scratch dir at the end. The posture it records is a starting point: the verdict
-# (APPROVE, CAUTION, REJECT) is the Skill Spector agent's, after reading the findings.
+# scratch dir at the end, also when interrupted (INT, TERM, HUP), after stopping its
+# children. The scratch dir defaults to a new dir under ${TMPDIR:-/var/tmp}. The posture it
+# records is a starting point: the verdict (APPROVE, CAUTION, REJECT) is the Skill Spector
+# agent's, after reading the findings.
 #
 # SkillSpector missing (no uvx) or failing => the item says no static scan ran and the
 # posture is semantic-only. Nothing is ever installed outside the scratch dir.
 #
 # Exit codes: 0 ok · 2 usage · 3 missing tool · 5 SkillSpector not pinned to a commit
-#             · 6 a candidate points at a fork instead of its upstream (nothing done)
+#             · 6 a candidate names an invalid fork or upstream (nothing done)
+#             · 129/130/143 interrupted (HUP/INT/TERM), scratch removed
 set -euo pipefail
 
-# Pinned to a full commit of the official upstream (on its main; read 2026-12-07): a tag
-# or branch can move under the gate, and a fork can be rewritten by its owner.
+# Pinned to a full commit of SkillSpector's official repo (on its main; read 2026-12-07): a
+# tag or branch can move under the gate.
 SKILLSPECTOR_SPEC="git+https://github.com/NVIDIA/SkillSpector.git@02894ec5b8a0a70637df5a6b45763de92940cedd"
 GOVULNCHECK="golang.org/x/vuln/cmd/govulncheck@v1.10.0"
 # NEOGO_UPDATE_GIT_BASE (tests only) replaces https://github.com as the clone base.
@@ -40,7 +47,7 @@ while [[ $# -gt 0 ]]; do
     --only) ONLY="${2:-}"; shift 2 ;;
     --jobs) JOBS="${2:-}"; shift 2 ;;
     --scan-timeout) SCAN_TIMEOUT="${2:-}"; shift 2 ;;
-    -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "gate: unknown option '$1'" >&2; usage ;;
   esac
 done
@@ -60,49 +67,84 @@ ITEMS="$(jq -c --arg only "$ONLY" '($only | split(",") | map(select(length > 0))
   | .candidates[] | select(.needs_gate and .sha != null)
   | select(($o | length) == 0 or (.name as $n | $o | index($n)))' "$CANDIDATES")"
 
-# A fork, or anything owned by a fork owner, is never cloned: only upstreams are read.
-OWNERS="$(jq -r '.fork_owners[]?' "$CANDIDATES")"
 while IFS= read -r it; do
   [[ -n "$it" ]] || continue
-  up="$(jq -r .upstream <<< "$it")" fork="$(jq -r .fork <<< "$it")" sha="$(jq -r .sha <<< "$it")"
+  name="$(jq -r .name <<< "$it")" up="$(jq -r .upstream <<< "$it")" fork="$(jq -r .fork <<< "$it")" sha="$(jq -r .sha <<< "$it")"
   # The sha goes to git fetch: only a full commit id, never a ref or an option.
-  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die 2 "candidate $(jq -r .name <<< "$it") has sha '$sha', not a 40-hex commit — rerun scripts/detect; nothing was scanned"
-  [[ "$up" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die 6 "candidate $(jq -r .name <<< "$it") has an invalid upstream '$up' — nothing was scanned"
-  if [[ "$up" == "$fork" ]] || grep -qxF -- "${up%%/*}" <<< "$OWNERS"; then
-    die 6 "candidate $(jq -r .name <<< "$it") points at $up, a fork owner's repo — only upstreams are scanned; nothing was scanned"
-  fi
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die 2 "candidate $name has sha '$sha', not a 40-hex commit — rerun scripts/detect; nothing was scanned"
+  [[ "$name" =~ ^[A-Za-z0-9_.-]+$ ]] || die 6 "candidate has an invalid name '$name' — nothing was scanned"
+  [[ "$fork" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die 6 "candidate $name has an invalid fork '$fork' — nothing was scanned"
+  [[ "$up" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die 6 "candidate $name has an invalid upstream '$up' — nothing was scanned"
 done <<< "$ITEMS"
 
-licence() {  # <upstream>
-  local spdx class allowed
-  spdx="$(gh api -X GET "repos/$1/license" --jq .license.spdx_id 2> /dev/null)" || spdx=""
-  if [[ -z "$spdx" || "$spdx" == null ]]; then class=none allowed='["reference"]'
+# Scratch and cleanup come first, so an interruption at any point stops the children and
+# leaves nothing behind.
+SCRATCH="${SCRATCH:-$(mktemp -d "${TMPDIR:-/var/tmp}/neogo-update-run.XXXXXX")}"
+descendants() {  # every process under this script, except the subshell asking (and its ps/awk)
+  local self="$BASHPID"  # read here: inside the pipeline each side is its own subshell
+  ps -e -o pid= -o ppid= | awk -v root=$$ -v self="$self" '{ up[$1] = $2 }
+    END { for (p in up) { q = p; while (q in up && q != root && q != self && q > 1) q = up[q]; if (q == root && p != root && p != self) print p } }'
+}
+cleanup() {
+  local rc=$? pids i
+  trap - EXIT INT TERM HUP
+  pids="$(descendants)"
+  if [[ -n "$pids" ]]; then
+    kill -TERM $pids 2> /dev/null || true
+    for i in {1..50}; do [[ -z "$(descendants)" ]] && break; sleep 0.1; done
+  fi
+  # Go writes its module cache read-only (0444 files in 0555 dirs): rm alone fails on it.
+  chmod -R u+w -- "$SCRATCH" 2> /dev/null || true
+  rm -rf -- "$SCRATCH"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+licence() {  # <name> <fork> <sha> <upstream> — prints "<name>\t<licence JSON>"
+  local spdx source=fork class allowed
+  spdx="$(gh api -X GET "repos/$2/license?ref=$3" --jq .license.spdx_id 2> /dev/null)" || spdx=""
+  if [[ -z "$spdx" || "$spdx" == null ]]; then
+    source=upstream
+    spdx="$(gh api -X GET "repos/$4/license" --jq .license.spdx_id 2> /dev/null)" || spdx=""
+    [[ -z "$spdx" || "$spdx" == null ]] && spdx="" source=none
+  fi
+  if [[ -z "$spdx" ]]; then class=none allowed='["reference"]'
   elif [[ "$PERMISSIVE" == *" $spdx "* ]]; then class=permissive allowed='["code","doc","reference"]'
   else class=restricted allowed='["doc","reference"]'; fi
   [[ "$spdx" == NOASSERTION ]] && class=unknown
-  jq -n --arg s "${spdx:-none}" --arg c "$class" --argjson a "$allowed" '{spdx: $s, class: $c, allowed: $a}'
+  printf '%s\t%s\n' "$1" "$(jq -cn --arg s "${spdx:-none}" --arg c "$class" --arg src "$source" --argjson a "$allowed" \
+    '{spdx: $s, class: $c, allowed: $a, source: $src}')"
 }
 
-# Licences first, with the user's gh login: the isolated environment below has none.
+# Licences first, with the user's gh login (the isolated environment below has none), 8 at a time.
 declare -A LICENCE
-while IFS= read -r it; do
-  [[ -n "$it" ]] || continue
-  LICENCE["$(jq -r .name <<< "$it")"]="$(licence "$(jq -r .upstream <<< "$it")")"
-done <<< "$ITEMS"
+TOTAL="$(grep -c . <<< "$ITEMS" || true)"
+if [[ "$TOTAL" -gt 0 ]]; then
+  echo "gate: reading $TOTAL licence(s), 8 at a time" >&2
+  export -f licence
+  export PERMISSIVE
+  n=0
+  while IFS=$'\t' read -r name lic; do
+    n=$((n + 1))
+    LICENCE["$name"]="$lic"
+    echo "gate: licence $n/$TOTAL $name: $(jq -r '"\(.spdx) (\(.source))"' <<< "$lic")" >&2
+  done < <(jq -r '[.name, .fork, .sha, .upstream] | join(" ")' <<< "$ITEMS" | xargs -P 8 -n 4 bash -c 'licence "$@"' _)
+fi
 
-SCRATCH="${SCRATCH:-/var/tmp/neogo-update-runs/run-$(date -u +%Y%m%dT%H%M%S)-$$}"
-mkdir -p "$SCRATCH" "$OUT/gate"
-trap 'rm -rf -- "$SCRATCH"' EXIT
+mkdir -p "$SCRATCH/tmp" "$OUT/gate"
 # Isolation: nothing the snapshot or the tools read comes from the user's config.
 export HOME="$SCRATCH/home" XDG_CONFIG_HOME="$SCRATCH/home/.config" XDG_CACHE_HOME="$SCRATCH/home/.cache" \
   XDG_DATA_HOME="$SCRATCH/home/.local/share" XDG_STATE_HOME="$SCRATCH/home/.local/state" \
   GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1 \
   UV_CACHE_DIR="$SCRATCH/uv-cache" UV_TOOL_DIR="$SCRATCH/uv-tools" UV_PYTHON_INSTALL_DIR="$SCRATCH/uv-python" \
-  GOPATH="$SCRATCH/go" GOMODCACHE="$SCRATCH/go/mod" GOCACHE="$SCRATCH/go/cache" GOTOOLCHAIN=local \
-  CGO_ENABLED=0  # go list must not process the upstream's cgo
+  GOPATH="$SCRATCH/go" GOMODCACHE="$SCRATCH/go/mod" GOCACHE="$SCRATCH/go/cache" GOTOOLCHAIN=local GOFLAGS=-modcacherw \
+  TMPDIR="$SCRATCH/tmp" CGO_ENABLED=0  # go list must not process the upstream's cgo
 mkdir -p "$HOME"
 
-snapshot() {  # <upstream> <sha> <dir>
+snapshot() {  # <fork> <sha> <dir>
   # maintenance.auto=false: fetch would leave a detached `git maintenance run` writing in the scratch after it is removed
   git init -q "$3" && git -C "$3" -c core.hooksPath=/dev/null -c maintenance.auto=false fetch -q --depth 1 --no-tags "${NEOGO_UPDATE_GIT_BASE:-https://github.com}/$1.git" "$2" \
     && git -C "$3" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
@@ -137,10 +179,13 @@ long_lines() {
     | LC_ALL=C sort -u
 }
 
+# The --verbatim-against side is the same for every item: read it once.
+[[ ${#VERBATIM[@]} -gt 0 ]] && long_lines "${VERBATIM[@]}" > "$SCRATCH/verbatim-against.txt"
+
 verbatim() {  # <snapshot> — prose lines of the --verbatim-against paths found in the snapshot
   [[ ${#VERBATIM[@]} -gt 0 ]] || { jq -n '{checked: false}'; return; }
   local shared="$1.shared.txt"
-  LC_ALL=C comm -12 <(long_lines "${VERBATIM[@]}") <(long_lines "$1") > "$shared"
+  LC_ALL=C comm -12 "$SCRATCH/verbatim-against.txt" <(long_lines "$1") > "$shared"
   if [[ -s "$shared" ]]; then
     grep -rnIF --exclude-dir=.git -f "$shared" "${VERBATIM[@]}" | cut -c1-200 | head -50
   fi | jq -R -s --argjson n "$(wc -l < "$shared")" '{checked: true, lines: $n, matches: (split("\n") | map(select(length > 0)))}'
@@ -165,23 +210,37 @@ posture() {  # <static_scan JSON>
          elif .max_severity == "MEDIUM" then "CAUTION" else "APPROVE" end' <<< "$1"
 }
 
+# reverify <candidate JSON> <licence JSON> — what an already decided item had before, or null
+reverify() {
+  jq -cn --argjson it "$1" --argjson lic "$2" --arg perm "$PERMISSIVE" '
+    def class_of: if . == null or . == "" or . == "none" then "none" elif . == "NOASSERTION" then "unknown"
+                  elif (. as $s | $perm | contains(" \($s) ")) then "permissive" else "restricted" end;
+    if $it.route != "reverify" then null else
+      (($it.ledger.gate.licence_class // "" | split(":")[0]) | if . == null or . == "" then ($it.ledger.licence | class_of) else . end) as $prev
+      | {previous_verdict: ($it.ledger.gate.verdict // null), previous_licence_class: $prev,
+         licence_class_changed: ($prev != $lic.class)} end'
+}
+
 gate_item() {  # <candidate JSON>
-  local it="$1" name up sha safe dir scan lic verb vuln
-  name="$(jq -r .name <<< "$it")" up="$(jq -r .upstream <<< "$it")" sha="$(jq -r .sha <<< "$it")"
+  local it="$1" name fork sha safe dir scan lic verb vuln rev
+  name="$(jq -r .name <<< "$it")" fork="$(jq -r .fork <<< "$it")" sha="$(jq -r .sha <<< "$it")"
   safe="${name//[^A-Za-z0-9_.-]/_}"
   dir="$SCRATCH/src/$safe"
-  echo "gate: $name ($up@${sha:0:7})" >&2
-  if snapshot "$up" "$sha" "$dir" > /dev/null 2>&1; then
+  lic="${LICENCE[$name]}" rev="$(reverify "$it" "${LICENCE[$name]}")"
+  echo "gate: $name ($fork@${sha:0:7} $(jq -r '.branch // "?"' <<< "$it"))" >&2
+  if snapshot "$fork" "$sha" "$dir" > /dev/null 2>&1; then
     scan="$(skillspector "$dir" "$OUT/gate/$safe.skillspector.json")"
-    lic="${LICENCE[$name]}" verb="$(verbatim "$dir")" vuln="$(govuln "$dir")"
+    verb="$(verbatim "$dir")" vuln="$(govuln "$dir")"
     jq -n --argjson it "$it" --argjson scan "$scan" --argjson lic "$lic" --argjson verb "$verb" --argjson vuln "$vuln" \
-      --arg posture "$(posture "$scan")" --arg date "$(date -u +%F)" \
-      '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha, date: $date, snapshot: "ok",
-        static_scan: $scan, posture: $posture, licence: $lic, verbatim: $verb, govulncheck: $vuln}' > "$OUT/gate/$safe.json"
+      --argjson rev "$rev" --arg posture "$(posture "$scan")" --arg date "$(date -u +%F)" \
+      '{name: $it.name, kind: $it.kind, route: $it.route, upstream: $it.upstream, fork: $it.fork, branch: $it.branch,
+        sha: $it.sha, date: $date, snapshot: "ok", static_scan: $scan, posture: $posture, licence: $lic,
+        reverify: $rev, verbatim: $verb, govulncheck: $vuln}' > "$OUT/gate/$safe.json"
   else
-    jq -n --argjson it "$it" --argjson lic "${LICENCE[$name]}" '{name: $it.name, kind: $it.kind, upstream: $it.upstream, sha: $it.sha,
-      snapshot: "failed", posture: "semantic-only", licence: $lic,
-      static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched"}}' \
+    jq -n --argjson it "$it" --argjson lic "$lic" --argjson rev "$rev" '{name: $it.name, kind: $it.kind, route: $it.route,
+      upstream: $it.upstream, fork: $it.fork, branch: $it.branch, sha: $it.sha,
+      snapshot: "failed", posture: "semantic-only", licence: $lic, reverify: $rev,
+      static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched from the fork"}}' \
       > "$OUT/gate/$safe.json"
   fi
   rm -rf -- "$dir" "$dir".*
