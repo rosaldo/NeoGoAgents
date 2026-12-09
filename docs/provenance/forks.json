@@ -102,25 +102,6 @@
       "delivered_in": null,
       "evaluated": "2026-12-05"
     },
-    "agency-agents": {
-      "upstream": "msitarzewski/agency-agents",
-      "fork": "rosaldo/agency-agents",
-      "upstream_sha": "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1",
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
-      "target": "The target repository itself",
-      "ports": [
-        "ORCH"
-      ],
-      "priority": "P0",
-      "effort": "low",
-      "technique": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
-      "rationale": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
-      "licence": "MIT",
-      "gate": null,
-      "delivered_in": null,
-      "evaluated": "baseline"
-    },
     "agent-browser": {
       "upstream": "vercel-labs/agent-browser",
       "fork": "rosaldo/agent-browser",
@@ -1382,7 +1363,7 @@
     "FFmpeg": {
       "upstream": "FFmpeg/FFmpeg",
       "fork": "rosaldo/FFmpeg",
-      "upstream_sha": "93b67ff937bc93154721071259c5d936e4d07e32",
+      "upstream_sha": "ef43c05ce34f46b061598f385589f9b68d39f747",
       "decision": "NAO_INTEGRAR",
       "destination": "REFERENCIA",
       "target": "Reference catalog",
@@ -1396,7 +1377,7 @@
       "licence": "NOASSERTION",
       "gate": null,
       "delivered_in": null,
-      "evaluated": "baseline"
+      "evaluated": "2026-12-05"
     },
     "ffmpeg-skill": {
       "upstream": "kajisho5/ffmpeg-skill",
@@ -2603,6 +2584,25 @@
       "delivered_in": null,
       "evaluated": "2026-12-05"
     },
+    "NeoGoAgents": {
+      "upstream": "msitarzewski/agency-agents",
+      "fork": "rosaldo/NeoGoAgents",
+      "upstream_sha": "dca2ec4dfad654e7e0b355786aa79566ecdeb7d1",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "The target repository itself",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P0",
+      "effort": "low",
+      "technique": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
+      "rationale": "It is the consolidation target; works as the baseline and does not enter as a skill or agent.",
+      "licence": "MIT",
+      "gate": null,
+      "delivered_in": null,
+      "evaluated": "baseline"
+    },
     "next-forge": {
       "upstream": "vercel/next-forge",
       "fork": "rosaldo/next-forge",
@@ -2663,7 +2663,7 @@
     "omarchy": {
       "upstream": "omacom/omarchy",
       "fork": "rosaldo/omarchy",
-      "upstream_sha": "0bf2df860eea9c5f87a257795ee09c64c62fa1b7",
+      "upstream_sha": "ac7ea1ea12feaaa77a281d6e1aa79fe29b60b258",
       "decision": "NAO_INTEGRAR",
       "destination": "REFERENCIA",
       "target": "Not-AI",
@@ -2677,7 +2677,7 @@
       "licence": "MIT",
       "gate": null,
       "delivered_in": null,
-      "evaluated": "baseline"
+      "evaluated": "2026-12-05"
     },
     "omniget": {
       "upstream": "tonhowtf/omniget",
