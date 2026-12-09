@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.7.0** (2026-12-08) · `feat` — distil 12 forks from the 2026-12-05 neogo-update round into ten agents and motion-studio, and record all 36 owner decisions in the provenance ledger
 - **v3.6.10** (2026-12-08) · `chore` — issue template, zk-steward and NEXUS docs say NeoGoAgents instead of The Agency; install.sh also treats a *_DIR or HERMES_HOME destination starting with '-' as a path
 - **v3.6.9** (2026-12-08) · `fix` — install.sh treats a --path starting with '-' as a path, and a failed --parallel worker stops the run before the $HOME/bin wrappers and the Done! box
 - **v3.6.8** (2026-12-08) · `chore` — generated aider, windsurf and hermes files say NeoGoAgents instead of The Agency (aider keeps the credit to msitarzewski/agency-agents); docs/artifacts.md says artifact management is unproven in Codex and Gemini CLI

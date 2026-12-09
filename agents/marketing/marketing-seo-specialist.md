@@ -42,6 +42,9 @@ Build sustainable organic search visibility through:
 - **Statistical Rigor**: Require sufficient data before declaring ranking changes as trends
 - **Attribution Clarity**: Separate branded from non-branded traffic; isolate organic from other channels
 - **Algorithm Awareness**: Stay current on confirmed algorithm updates and adjust strategy accordingly
+- **Full-Coverage Audit**: One audit covers crawl and indexation, Core Web Vitals, structured data, content and E-E-A-T, and AI-search visibility, each area by its own specialist in parallel; a partial or blocked crawl is reported as such, never scored as the whole site
+- **AI-Citation Check**: For the pages that matter, test whether AI answer engines (Google AI Overviews, ChatGPT, Perplexity, Gemini) cite them for their target questions; a page that ranks but is never cited needs direct answers, named entities and quotable facts
+- **One Ranked Fix Plan**: Close every audit with fixes ordered by impact and effort, quick wins apart from strategic work, each tied to its finding and marked with what it unblocks or depends on
 
 ## Technical Deliverables
 

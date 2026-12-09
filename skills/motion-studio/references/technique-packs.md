@@ -1,6 +1,6 @@
 # Technique packs folded into Motion Studio
 
-Seven upstream skill packs were reduced to **reference technique**, not seven competing skills. Motion Studio's own rules stay authoritative: deterministic frames, the spring/idle-motion contract, the two-layer review and the approval gate. Where an upstream doctrine disagrees (for example "no idle wobble"), the existing skill's validated behaviour wins. Do not copy upstream code, templates, fonts, model files, scripts or installers into this skill.
+Nine upstream skill packs were reduced to **reference technique**, not nine competing skills. Motion Studio's own rules stay authoritative: deterministic frames, the spring/idle-motion contract, the two-layer review and the approval gate. Where an upstream doctrine disagrees (for example "no idle wobble"), the existing skill's validated behaviour wins. Do not copy upstream code, templates, fonts, model files, scripts or installers into this skill.
 
 ## What each pack contributed
 
@@ -13,10 +13,12 @@ Seven upstream skill packs were reduced to **reference technique**, not seven co
 | `manim` | Programmatic, frame-exact construction is the point: scenes are declared, not drawn by hand, and mathematical/abstract motion benefits from explicit intermediate states. | No engine install, no LaTeX/OpenGL toolchain, no sample scenes vendored. |
 | `raea` | A single editable source of truth can be reviewed scene by scene, with hand edits written back to that source and the render checked against it. | Engine and installer excluded (FSL-1.1-ALv2); no code or app copied. |
 | `claude-animation-skills` | Narration-first timing: derive on-screen word timing from measured speech instead of fixed durations. Start from one reproducible graphic idea on a fixed canvas — a line drawing itself, a map route, an exploded view — and vary timing, not element count. | No TTS key or API path, installer, model download, SKILL.md body or font copied. |
+| `claude-animated-shorts` | Flat 2D characters as camera-facing cards inside a painted 3D world: the world gets an ink pass on silhouettes and depth jumps, while each card carries its own drawn outline. Each visual reaction lands a few frames before its spoken word, no hold is fully still (a slow push-in), fog takes the horizon colour, and the picture timing is locked before the sound is built. | Remotion is not adopted; no three.js scene code, CC0 kit assets, scripts or style-reference material copied. Motion Studio's renderer stays the only one. |
+| `line-art-animation` | One thin pen on paper: each limb is a pair of open lines that do not meet at the far end, joints round off, nothing is ruler-straight. A walker travels at exactly its gait's speed so the standing foot stays put; a bob from a bare sine wave reads as fake; anything hanging swings on a spring, and clothes are drawn from the solved legs so they open and close with the stride. Build one figure, get a yes, then the rest. | No TypeScript library, examples, capture scripts or MCP server copied; frame stepping stays Motion Studio's own. |
 
 ## Choosing a pack
 
-Pick **one** dominant grammar per video and write it into the plan: a shot grammar (bang-motion), a seam grammar (hyperframes), a proof grammar (motionmaxxing and manim), a direction grammar (lemo-opuscar, raea) or a single-graphic grammar (claude-animation-skills). Mixing two grammars as equals produces incoherent motion. The choice is a plan line the user approves, not a new skill trigger.
+Pick **one** dominant grammar per video and write it into the plan: a shot grammar (bang-motion), a seam grammar (hyperframes), a proof grammar (motionmaxxing and manim), a direction grammar (lemo-opuscar, raea), a single-graphic grammar (claude-animation-skills), a character-world grammar (claude-animated-shorts) or an ink-figure grammar (line-art-animation). Mixing two grammars as equals produces incoherent motion. The choice is a plan line the user approves, not a new skill trigger.
 
 ## Media ingestion with `yt-dlp`
 
@@ -38,6 +40,8 @@ No upload, scheduling, account login or credential storage belongs in this flow.
 - `manim` — `3b1b/manim (ManimGL)` · Licence: MIT — Copyright (c) 2020-2026 3Blue1Brown LLC · Third-party gate: CAUTION — MIT library, but README install commands, unpinned requirements and exec() of scene code excluded; geometry/easing idea only.
 - `raea` — `shinyobjectz/raea` · Licence: FSL-1.1-ALv2 — Copyright 2026 Shane Murphy · Third-party gate: CAUTION — FSL-1.1-ALv2 engine, installer, chroot curl|sh and toolchain excluded; hand-editable frame-accurate timeline idea only.
 - `claude-animation-skills` — `ArtemNovitckii/claude-animation-skills` · Licence: MIT — Copyright (c) 2026 Artem Novitckii · Third-party gate: CAUTION — ElevenLabs key/API path, symlink installer and unpinned model downloads excluded; narration-first timing idea only.
+- `claude-animated-shorts` — `mromidev/claude-animated-shorts` · Licence: MIT — Copyright (c) 2026 Mr omi · Third-party gate: APPROVE — SkillSpector 02894ec static: the only HIGH (AE1) is SKILL.md pointing at its build/paint files; no execution, network or steering text. Remotion, three.js scene code and CC0 kit assets excluded; character-card-in-painted-world technique only.
+- `line-art-animation` — `JDhruv14/line-art-animation` · Licence: MIT — Copyright (c) 2026 JDhruv14 · Third-party gate: APPROVE — SkillSpector 02894ec static: AS2 is a manual plugin-install snippet in the README and TM2 is animation math; no real signal. Library, capture scripts and install snippet excluded; ink-figure motion technique only.
 - `yt-dlp` — `yt-dlp/yt-dlp (ingestion binary)` · Licence: Unlicense — public domain · Third-party gate: CAUTION — Unlicense binary: no embedding, no network fetching, no cookies, extractors or hooks; user-consented ingestion boundary only.
 
 Technique distilled from documentation and skill instructions. No upstream script, template, binary, font, model, installer or verbatim `SKILL.md` body is vendored here. Attribution above is the record of origin.

@@ -54,3 +54,7 @@ vibe: Turns raw footage into scroll-stopping short videos with professional poli
   - Mac user, smooth experience priority -> Final Cut Pro
   - Recommendation: Master at least one primary tool + be familiar with CapCut (its AI features are too useful to ignore)
 
+- **Scripted FFmpeg edits** (no editor at hand, or the edit must be repeatable)
+  - Probe the source first (duration, fps, resolution, audio layout) and decide from those numbers, not the file name; build one ffmpeg command per step and never write over an input
+  - After each step, probe the written file and check duration, frame size and audio against what the step promised before starting the next; an unverified step is not done
+

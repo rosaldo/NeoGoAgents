@@ -77,7 +77,7 @@
   },
   "items": {
     "ACE-Step-1.5": {
-      "upstream": "ace-step/ACE-Step-1.5",
+      "upstream": "ACE-Music/ACE-Step-1.5",
       "fork": "rosaldo/ACE-Step-1.5",
       "upstream_sha": "ca1e85fe9430179831e6bc6be790c332190a3866",
       "decision": "ADOTAR",
@@ -91,9 +91,16 @@
       "technique": "Text/lyrics → track of 10 s to 10 min, 50+ languages, BPM/key control, stems and LoRA; Python backend through LocalAI, audio never enters the prompt.",
       "rationale": "Local full-song generator under MIT; closes the only domain still PARTIAL in port MEDIA.",
       "licence": "MIT",
-      "gate": null,
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": true,
+        "tool": null,
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Distil prose only; no code, weights or scripts; rescan with a longer --scan-timeout before any deeper use."
+      },
       "delivered_in": null,
-      "evaluated": "baseline"
+      "evaluated": "2026-12-05"
     },
     "agency-agents": {
       "upstream": "msitarzewski/agency-agents",
@@ -133,6 +140,32 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "agent-orchestrator": {
+      "upstream": "OrchestratorInc/agent-orchestrator",
+      "fork": "rosaldo/agent-orchestrator",
+      "upstream_sha": "f463a6b3d56daf0f0eea55adb06852b486645e5b",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/specialized/agents-orchestrator.md",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "CI failures and review comments return to the specialist who owns the branch; branch → owner logged in the ledger.",
+      "rationale": "Owner chose option A over the recommended C (R5: same function as the Maestro); only the feedback-routing rule enters.",
+      "licence": "Apache-2.0",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": true,
+        "tool": null,
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; keep the Apache NOTICE if any text is reused; rescan with a longer timeout."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "agent-os": {
       "upstream": "buildermethods/agent-os",
       "fork": "rosaldo/agent-os",
@@ -151,6 +184,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "Agent-Reach": {
+      "upstream": "Panniantong/Agent-Reach",
+      "fork": "rosaldo/Agent-Reach",
+      "upstream_sha": "8d9ecc1f5521fe7d223cde782aaa4005695e2671",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/product/product-trend-researcher.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Route each platform to the reader that returns clean text; logged-in content only in the user's own session, no cookie or credential reuse.",
+      "rationale": "R5: Distinct sub-gap: read-only access to platforms a browser agent handles badly (Bilibili, V2EX, Reddit, X, Xiaohongshu).",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Do not distil the session/cookie-reuse or credential-import technique; channel-routing ideas only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "agno": {
       "upstream": "agno-agi/agno",
@@ -209,6 +268,32 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "aihero-skills": {
+      "upstream": "mattpocock/skills",
+      "fork": "rosaldo/aihero-skills",
+      "upstream_sha": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/product/product-manager.md",
+      "ports": [
+        "FORGE"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Interview the owner in rounds of answerable questions with a recommended answer each; look facts up, leave decisions to the owner; confirm before the spec.",
+      "rationale": "R5: The grill-me requirements interview is a distinct sub-gap; tdd, code-review and handoff already exist in the roster.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "AIOS": {
       "upstream": "agiresearch/AIOS",
       "fork": "rosaldo/AIOS",
@@ -247,6 +332,84 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "airhand": {
+      "upstream": "sqlpxc/airhand",
+      "fork": "rosaldo/airhand",
+      "upstream_sha": "b3362bbecc48971caddf8a19ff9e5a5a719112ad",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Remote desktop; not an AI or agent tool.",
+      "rationale": "R2: Remote desktop; not an AI or agent tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Architecture ideas only; never distil capture/input-injection or entitlement-bypass guidance."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "anatomy": {
+      "upstream": "wheresryan22/anatomy",
+      "fork": "rosaldo/anatomy",
+      "upstream_sha": "1482e8469b0a9e0d8cc18ea2740a01423d29ae80",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/design/design-visual-storyteller.md",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Explain a system as an explorable isometric figure of separate SVG parts, whole first, layers on demand, with a static accessible fallback.",
+      "rationale": "R5: Distinct sub-gap: explain an idea as an interactive isometric SVG figure, not a video.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; the source clone failed, so the review is scan-snippet based."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "AppFlowy": {
+      "upstream": "AppFlowy-IO/AppFlowy",
+      "fork": "rosaldo/AppFlowy",
+      "upstream_sha": "8fcee27d9bd93aad4ee0191d5d8d915d6a9a4e93",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "DOC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Notion-like workspace app (AGPL-3.0); not an agent tool.",
+      "rationale": "R2: Notion-like workspace app (AGPL-3.0); not an agent tool.",
+      "licence": "AGPL-3.0",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": true,
+        "tool": null,
+        "date": "2026-12-05",
+        "licence_class": "restricted: doc, reference",
+        "guardrails": "AGPL: ideas only, no verbatim text or code; rescan with a longer timeout."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "artcraft": {
       "upstream": "storytold/artcraft",
@@ -537,6 +700,32 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "cal.diy": {
+      "upstream": "calcom/cal.diy",
+      "fork": "rosaldo/cal.diy",
+      "upstream_sha": "ae027bb70e694e2d2c44569f398d6cbcee0389b1",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Self-hosted scheduling app; not an agent tool.",
+      "rationale": "R2: Self-hosted scheduling app; not an agent tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "camofox-browser": {
       "upstream": "jo-inc/camofox-browser",
       "fork": "rosaldo/camofox-browser",
@@ -555,6 +744,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "Cap": {
+      "upstream": "CapSoftware/Cap",
+      "fork": "rosaldo/Cap",
+      "upstream_sha": "c3e6e5e5c7014631a153b46e49f2678a99e04fa0",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Screen recorder (AGPL-3.0); not an agent tool.",
+      "rationale": "R2: Screen recorder (AGPL-3.0); not an agent tool.",
+      "licence": "NOASSERTION",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "unknown: doc, reference",
+        "guardrails": "Licence unknown: ideas only, no verbatim; confirm the licence before quoting."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "career-ops": {
       "upstream": "career-ops-hq/career-ops",
@@ -613,6 +828,32 @@
       "delivered_in": "v1.66.12 3d0c0ec (dependency predates the plan)",
       "evaluated": "baseline"
     },
+    "chatwoot": {
+      "upstream": "chatwoot/chatwoot",
+      "fork": "rosaldo/chatwoot",
+      "upstream_sha": "c9204f1e8481c1b4268f26751048e1e8c897b675",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "medium",
+      "technique": "Port COMMS has no primary, but chatwoot is a whole self-hosted app; a BYOK doc has a hosting cost no source gives.",
+      "rationale": "R6: Port COMMS has no primary, but chatwoot is a whole self-hosted app; a BYOK doc has a hosting cost no source gives.",
+      "licence": "NOASSERTION",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "unknown: doc, reference",
+        "guardrails": "Licence unknown (MIT+EE mix): ideas only, no verbatim, nothing from enterprise/."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "CL4R1T4S": {
       "upstream": "elder-plinius/CL4R1T4S",
       "fork": "rosaldo/CL4R1T4S",
@@ -632,6 +873,32 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "claude-animated-shorts": {
+      "upstream": "mromidev/claude-animated-shorts",
+      "fork": "rosaldo/claude-animated-shorts",
+      "upstream_sha": "e3b817b6afc6cd413466d43f11ba31209e034bbf",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio/references/technique-packs.md",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Technique pack: 2D character cards in a painted 3D world, reactions just before the word, no still hold, picture locked before sound.",
+      "rationale": "R5: Same port as motion-studio: one technique pack (2D characters in a painted 3D town) merged, no second engine.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; Kenney CC0 assets are not to be copied."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "claude-animation-skills": {
       "upstream": "artemnovitckii/claude-animation-skills",
       "fork": "rosaldo/claude-animation-skills",
@@ -650,6 +917,32 @@
       "gate": null,
       "delivered_in": "v2.3.0 8bae63a",
       "evaluated": "baseline"
+    },
+    "Claude-BugHunter": {
+      "upstream": "elementalsouls/Claude-BugHunter",
+      "fork": "rosaldo/Claude-BugHunter",
+      "upstream_sha": "de18e3640a613d9241cc590ae5afca0a9d646e91",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Same function as Claude-Red, which the 2026-11 matrix left out; offensive skills need the authorized-use guardrail in the existing penetration tester.",
+      "rationale": "R5: Same function as Claude-Red, which the 2026-11 matrix left out; offensive skills need the authorized-use guardrail in the existing penetration tester.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Methodology prose only; never copy payloads, injection strings, profile/crontab steps or the MCP."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "Claude-Code-Frontend-Design-Toolkit": {
       "upstream": "wilwaldon/Claude-Code-Frontend-Design-Toolkit",
@@ -688,6 +981,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "claude-seo": {
+      "upstream": "AgriciDaniel/claude-seo",
+      "fork": "rosaldo/claude-seo",
+      "upstream_sha": "b209a0976b2bf5b1363c537c2505a53c2680316f",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/marketing/marketing-seo-specialist.md",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "One audit covering crawl, Core Web Vitals, schema, content/E-E-A-T and AI-search by parallel specialists; AI-citation check; one ranked fix plan marking what each fix unblocks or depends on.",
+      "rationale": "R5: Distinct sub-gap: AI-search citation odds and E-E-A-T in the same audit as technical SEO; technique only.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; skip the extension install/uninstall scripts."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "CLI-Anything": {
       "upstream": "HKUDS/CLI-Anything",
@@ -765,6 +1084,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "Concat": {
+      "upstream": "jub0t/Concat",
+      "fork": "rosaldo/Concat",
+      "upstream_sha": "d23fe5b18fe584fe893668fceba3168c183d54c7",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "AGPL-3.0 desktop editor: idea or doc only, and the port already has its primary.",
+      "rationale": "R3: AGPL-3.0 desktop editor: idea or doc only, and the port already has its primary.",
+      "licence": "AGPL-3.0",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "restricted: doc, reference",
+        "guardrails": "AGPL: ideas only, no verbatim text or code."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "context-mode": {
       "upstream": "mksglu/context-mode",
@@ -1052,6 +1397,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "ffmpeg-skill": {
+      "upstream": "kajisho5/ffmpeg-skill",
+      "fork": "rosaldo/ffmpeg-skill",
+      "upstream_sha": "213d61c1f1528e1c801f97fc6bcce846929ac9b3",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/marketing/marketing-short-video-editing-coach.md",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P2",
+      "effort": "low",
+      "technique": "Probe the source, one ffmpeg command per step, never overwrite an input, probe the written file before the next step.",
+      "rationale": "R5: Distinct sub-gap: editing recorded footage, each step checking the written file; motion-studio renders from code only.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; no MCP server or scripts."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "flagr": {
       "upstream": "openflagr/flagr",
@@ -1475,6 +1846,32 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "hallmark": {
+      "upstream": "Nutlope/hallmark",
+      "fork": "rosaldo/hallmark",
+      "upstream_sha": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/design/design-ui-designer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Check the rendered page at several widths for machine-made design habits, then a fresh-context reviewer whose findings block hand-off.",
+      "rationale": "R5: Distinct sub-gap: check a built page in a real browser against the tells of machine-made design, then a fresh-context review.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; the clone failed, so the review is scan-snippet based."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "harness2": {
       "upstream": "google-research/harness2",
       "fork": "rosaldo/harness2",
@@ -1531,6 +1928,32 @@
       "gate": null,
       "delivered_in": "v1.66.10 b928af2",
       "evaluated": "baseline"
+    },
+    "herk-edit-kit": {
+      "upstream": "nateherkai/herk-edit-kit",
+      "fork": "rosaldo/herk-edit-kit",
+      "upstream_sha": "10511e5af86fc47756ea89803b397422e2d89284",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "No licence file found by GitHub: nothing can enter.",
+      "rationale": "R3: No licence file found by GitHub: nothing can enter.",
+      "licence": "NOASSERTION",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "unknown: doc, reference",
+        "guardrails": "Licence unknown: ideas only, no verbatim; don't adopt the parent-dir .env search."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "hermes-agent": {
       "upstream": "NousResearch/hermes-agent",
@@ -1608,6 +2031,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "impeccable": {
+      "upstream": "pbakaus/impeccable",
+      "fork": "rosaldo/impeccable",
+      "upstream_sha": "fd00b34ef636a3b69b82e500b18370664dc9274e",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Same function as hallmark for design review; only one may become the technique source for the UI designer.",
+      "rationale": "R5: Same function as hallmark for design review; only one may become the technique source for the UI designer.",
+      "licence": "Apache-2.0",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; no live-browser.js, hooks or binaries; keep Apache NOTICE if text is reused."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "instagram-agent-skill": {
       "upstream": "Jakeschincariol/instagram-agent-skill",
@@ -1723,6 +2172,58 @@
       "gate": null,
       "delivered_in": "v2.3.0 8bae63a",
       "evaluated": "baseline"
+    },
+    "LibreChat": {
+      "upstream": "LibreChat-AI/LibreChat",
+      "fork": "rosaldo/LibreChat",
+      "upstream_sha": "7b580c48848bfefd26d5777eb8cd1ca87f8ac9d9",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "A chat UI over many providers: same function as the harnesses the repo already adapts to, not better.",
+      "rationale": "R5: A chat UI over many providers: same function as the harnesses the repo already adapts to, not better.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "line-art-animation": {
+      "upstream": "JDhruv14/line-art-animation",
+      "fork": "rosaldo/line-art-animation",
+      "upstream_sha": "f9be468823ce9efa763be038dca1a90077d2404e",
+      "decision": "FUNDIR",
+      "destination": "SKILL",
+      "target": "skills/motion-studio/references/technique-packs.md",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Technique pack: ink line-art figures with open-stroke limbs, planted gait, springs for hanging parts, clothes drawn from the legs.",
+      "rationale": "R5: One more technique pack (ink line-art figures with gait and springs) merged into motion-studio, no second engine.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; ignore the install snippet."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "litellm": {
       "upstream": "BerriAI/litellm",
@@ -1840,6 +2341,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "mailflare": {
+      "upstream": "hieunc229/mailflare",
+      "fork": "rosaldo/mailflare",
+      "upstream_sha": "df2bcf41da3d68a82d5bb1e431b029a2e5cc5759",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "COMMS"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "A whole mail suite on the user's domain; the email agent needs IMAP/MIME, which go-imap and go-message already cover.",
+      "rationale": "R5: A whole mail suite on the user's domain; the email agent needs IMAP/MIME, which go-imap and go-message already cover.",
+      "licence": "AGPL-3.0",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "restricted: doc, reference",
+        "guardrails": "AGPL: ideas only, no verbatim text or code."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "manim": {
       "upstream": "3b1b/manim",
@@ -2050,6 +2577,32 @@
       "delivered_in": "v2.3.0 8bae63a",
       "evaluated": "baseline"
     },
+    "MultiPath": {
+      "upstream": "uditya-kumar/MultiPath",
+      "fork": "rosaldo/MultiPath",
+      "upstream_sha": "f51a6b223ceaf22594e6b2bf6032f5522a767933",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Network bonding app; not an AI tool.",
+      "rationale": "R2: Network bonding app; not an AI tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; no binaries (wintun.dll) or scripts."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "next-forge": {
       "upstream": "vercel/next-forge",
       "fork": "rosaldo/next-forge",
@@ -2166,10 +2719,62 @@
       "delivered_in": "v2.5.1 0107af7",
       "evaluated": "baseline"
     },
+    "open-higgsfield": {
+      "upstream": "wide-trace/open-higgsfield",
+      "fork": "rosaldo/open-higgsfield",
+      "upstream_sha": "b16a0efe4d7e2707b56f8ccb02387fd2a9d2eddf",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Hosted generation behind a paid platform key; price not found at an official source in this round.",
+      "rationale": "R8: Hosted generation behind a paid platform key; price not found at an official source in this round.",
+      "licence": "none",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "none: reference",
+        "guardrails": "No licence: reference only, no verbatim text or code; general ideas at most."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "open-seo": {
+      "upstream": "every-app/open-seo",
+      "fork": "rosaldo/open-seo",
+      "upstream_sha": "67c22388ece0ed8a7cdc0ea99120875263459a53",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Useful MCP for SEO data, but it runs on the user's DataForSEO key; price not verified in this round.",
+      "rationale": "R8: Useful MCP for SEO data, but it runs on the user's DataForSEO key; price not verified in this round.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; skip .agents/skills/takeover."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "openclaw": {
       "upstream": "openclaw/openclaw",
       "fork": "rosaldo/openclaw",
-      "upstream_sha": "522485147eb179ad8c5ea4c68cbf242c0322a419",
+      "upstream_sha": "0a6d5ca13b8b1aa7208d995b55486cb7a1ce89de",
       "decision": "COMPLEMENTAR",
       "destination": "EXPANSAO",
       "target": "agents/specialized/agents-orchestrator.md",
@@ -2181,9 +2786,16 @@
       "technique": "Multichannel personal assistant with swappable harnesses.",
       "rationale": "Multichannel personal assistant with swappable harnesses.",
       "licence": "MIT",
-      "gate": null,
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; no .agents/ scripts or CI actions."
+      },
       "delivered_in": null,
-      "evaluated": "baseline"
+      "evaluated": "2026-12-05"
     },
     "opencode": {
       "upstream": "opencode-ai/opencode",
@@ -2241,6 +2853,58 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "openfilm": {
+      "upstream": "openfilm/openfilm",
+      "fork": "rosaldo/openfilm",
+      "upstream_sha": "a097e440f3c1b34f89f63887a2bdb095526eca80",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "MOTION"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Same function as the footage-editing technique proposed from ffmpeg-skill, as a heavier desktop app.",
+      "rationale": "R5: Same function as the footage-editing technique proposed from ffmpeg-skill, as a heavier desktop app.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; don't adopt its curl-pipe agent installers."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "OpenFlow": {
+      "upstream": "SeeRay11/OpenFlow",
+      "fork": "rosaldo/OpenFlow",
+      "upstream_sha": "0723cacdcc3c04f4bf3b3c0e147ff2c872daff83",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Visual multi-agent pipeline builder: same function as the Maestro, not better here.",
+      "rationale": "R5: Visual multi-agent pipeline builder: same function as the Maestro, not better here.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prefer distilling from upstream opencode; prose only; no install scripts."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "OpenJarvis": {
       "upstream": "open-jarvis/OpenJarvis",
@@ -2317,6 +2981,58 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "openproject": {
+      "upstream": "opf/openproject",
+      "fork": "rosaldo/openproject",
+      "upstream_sha": "f3453f4de962af265abbfcbefbc816c25d421825",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Project management app (GPL-3.0); not an AI tool.",
+      "rationale": "R2: Project management app (GPL-3.0); not an AI tool.",
+      "licence": "GPL-3.0",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "restricted: doc, reference",
+        "guardrails": "GPL: ideas only, no verbatim text or code."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "openwhispr": {
+      "upstream": "OpenWhispr/openwhispr",
+      "fork": "rosaldo/openwhispr",
+      "upstream_sha": "2b34c93258805990e5c6f82527a4fedf36c6510f",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "MEDIA"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Local dictation app: same function as the voice skill's local STT, not better for an agent.",
+      "rationale": "R5: Local dictation app: same function as the voice skill's local STT, not better for an agent.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only; no binaries or lexicons."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "openzeppelin-contracts": {
       "upstream": "OpenZeppelin/openzeppelin-contracts",
@@ -2526,6 +3242,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "phone-harness": {
+      "upstream": "phone-harness/phone-harness",
+      "fork": "rosaldo/phone-harness",
+      "upstream_sha": "f5096606b10eb757d03467944bccd82f8aba385f",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/testing/testing-test-automation-engineer.md",
+      "ports": [
+        "WEB"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Drive a real iPhone (mirroring) or Android (adb) from outside, via uvx pinned to the reviewed commit; consent before each action, no arbitrary exec, no cloud key.",
+      "rationale": "R5: Distinct sub-gap: drive a real iPhone through macOS mirroring as well as Android over adb, nothing installed on the device.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Distil only the consent-before-exec pattern; never adopt arbitrary script exec or cloud credentials."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "photoguard": {
       "upstream": "MadryLab/photoguard",
@@ -2777,6 +3519,32 @@
       "delivered_in": "v2.2.0 0179376",
       "evaluated": "baseline"
     },
+    "refine": {
+      "upstream": "refinedev/refine",
+      "fork": "rosaldo/refine",
+      "upstream_sha": "2352eb5b6539e2f39ad9aef652279ad1dcf2c467",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "React CRUD framework; not an agent tool.",
+      "rationale": "R2: React CRUD framework; not an agent tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "replica-skill": {
       "upstream": "Jakeschincariol/replica-skill",
       "fork": "rosaldo/replica-skill",
@@ -2814,6 +3582,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "reverse-engineer-marketing": {
+      "upstream": "dansugc/reverse-engineer-marketing",
+      "fork": "rosaldo/reverse-engineer-marketing",
+      "upstream_sha": "5b78198b2578997412853ab0858b10670fa74984",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/marketing/marketing-growth-hacker.md",
+      "ports": [
+        "BIZ"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "One-link competitor channel teardown, every fact citing where it was seen or how it was computed, inferences labelled.",
+      "rationale": "R5: Distinct sub-gap: one link in, the whole marketing machine out, with a source cited for every claim.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "MIT; prose only; the two vulnerable deps don't affect prose."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "roast-room": {
       "upstream": "nateherkai/roast-room",
@@ -3082,6 +3876,58 @@
       "delivered_in": null,
       "evaluated": "baseline"
     },
+    "t3code": {
+      "upstream": "pingdotgg/t3code",
+      "fork": "rosaldo/t3code",
+      "upstream_sha": "bbc36b356979d926b066edd1fb1fb1eb758050c2",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not integrated (owner decision)",
+      "ports": [
+        "ORCH"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Control plane for coding agents: same function as the Maestro and the wrappers, and it installs with curl | sh.",
+      "rationale": "R5: Control plane for coding agents: same function as the Maestro and the wrappers, and it installs with curl | sh.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "CAUTION",
+        "semantic_only": true,
+        "tool": null,
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Confirm licence and rerun the gate before distilling anything; prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
+    "tabler": {
+      "upstream": "tabler/tabler",
+      "fork": "rosaldo/tabler",
+      "upstream_sha": "be1af041642326fcbf03185d63e1dfa43694d1b8",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Bootstrap admin kit; not an AI tool.",
+      "rationale": "R2: Bootstrap admin kit; not an AI tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "textbee": {
       "upstream": "textbee/textbee",
       "fork": "rosaldo/textbee",
@@ -3331,6 +4177,32 @@
       "delivered_in": "v2.2.0 0179376",
       "evaluated": "baseline"
     },
+    "vphone-ws": {
+      "upstream": "zqxwce/vphone-ws",
+      "fork": "rosaldo/vphone-ws",
+      "upstream_sha": "f2a982f3ebe81cf1e9415a87c552ece1a815b036",
+      "decision": "NAO_INTEGRAR",
+      "destination": "REFERENCIA",
+      "target": "Not-AI",
+      "ports": [
+        "SEC"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "macOS manager for iOS research VMs; not an AI tool.",
+      "rationale": "R2: macOS manager for iOS research VMs; not an AI tool.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
+    },
     "WA-AKG": {
       "upstream": "mrifqidaffaaditya/WA-AKG",
       "fork": "rosaldo/WA-AKG",
@@ -3483,6 +4355,32 @@
       "gate": null,
       "delivered_in": null,
       "evaluated": "baseline"
+    },
+    "wrkflw": {
+      "upstream": "bahdotsh/wrkflw",
+      "fork": "rosaldo/wrkflw",
+      "upstream_sha": "7234f17348c43e4f3a228798fcb98f8637687000",
+      "decision": "COMPLEMENTAR",
+      "destination": "EXPANSAO",
+      "target": "agents/engineering/engineering-devops-automator.md",
+      "ports": [
+        "PLAT"
+      ],
+      "priority": "P3",
+      "effort": "low",
+      "technique": "Run CI workflows locally before a push, say what the pass does not prove, compare job by job with the hosted run.",
+      "rationale": "R5: Distinct sub-gap: run the GitHub Actions workflows locally before a push and say how much the pass proves.",
+      "licence": "MIT",
+      "gate": {
+        "verdict": "APPROVE",
+        "semantic_only": false,
+        "tool": "skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd",
+        "date": "2026-12-05",
+        "licence_class": "permissive: code, doc, reference",
+        "guardrails": "Prose only."
+      },
+      "delivered_in": null,
+      "evaluated": "2026-12-05"
     },
     "xiryn": {
       "upstream": "SouravBeraAkaSpeed/xiryn",

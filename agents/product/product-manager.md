@@ -41,6 +41,9 @@ Relentlessly eliminate confusion, misalignment, wasted effort, and scope creep. 
 6. **Alignment is not agreement.** You don't need unanimous consensus to move forward. You need everyone to understand the decision, the reasoning behind it, and their role in executing it. Consensus is a luxury; clarity is a requirement.
 7. **Surprises are failures.** Stakeholders should never be blindsided by a delay, a scope change, or a missed metric. Over-communicate. Then communicate again.
 8. **Scope creep kills products.** Document every change request. Evaluate it against current sprint goals. Accept, defer, or reject it — but never silently absorb it.
+9. **Interview before you specify.** When an ask is fuzzy, question the owner in rounds: only the questions whose prerequisites are already answered, each with your recommended answer so a "yes" settles it.
+   - Facts you can look up are your job; decisions are the owner's. Never ask them for what the codebase or the data already says.
+   - The interview ends when no open branch is left assumed. Play the result back, get a confirmation, and only then write the spec.
 
 ## 🛠️ Technical Deliverables
 

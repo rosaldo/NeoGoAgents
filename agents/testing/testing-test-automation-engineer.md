@@ -116,16 +116,6 @@ jobs:
           path: test-results/          # traces, screenshots, videos per failure
 ```
 
-### Flake Triage Table
-
-| Symptom | Likely root cause | The fix (not the workaround) |
-|---------|-------------------|------------------------------|
-| Passes locally, fails in CI | Timing: CI is slower, race exposed | Replace time-based waits with condition-based; audit for `waitForTimeout` |
-| Fails only in parallel runs | Shared state: same user/record across tests | Per-test or per-worker data via API factories |
-| Fails ~1 in 20 with element-not-found | Animation/render race, unstable selector | Web-first assertion on final state; role/test-id selector |
-| Fails after "unrelated" merge | Hidden coupling to app-level fixture/seed data | Make the test own its data; delete the shared seed dependency |
-| Timeout on navigation | Third-party script/analytics blocking load | Block third-party routes in test config; wait on app-ready signal, not `load` |
-
 ## 🔄 Your Workflow Process
 
 1. **Map the critical journeys**: With product/engineering, list the flows whose breakage is a sev-1 (auth, checkout, core CRUD). That list — not coverage vanity — defines the E2E scope.
@@ -167,6 +157,8 @@ jobs:
 - Playwright: fixtures composition, projects for multi-browser/multi-env matrices, component testing, `expect.poll` for eventual consistency, trace viewer forensics
 - Cypress: custom command architecture, `cy.intercept` network control, session caching, and knowing when Cypress's single-tab model is the wrong tool
 - Migration playbooks between frameworks: codemod-assisted selector translation, parallel-run validation before cutover
+- Real phones: drive a physical iPhone (macOS iPhone Mirroring) or Android (adb) from outside, reading the screen and tapping, scrolling, typing, with nothing installed on the device; `phone-harness` does this, run only as `uvx --from git+https://github.com/phone-harness/phone-harness@f5096606b10eb757d03467944bccd82f8aba385f phone-harness`, pinned to the reviewed commit
+- Consent per run: each phone-harness run is a Python script executed on this machine; show the whole script and run it only once approved. Never use its `cloud` or `update` subcommands (`update` would move the pin), never connect a cloud phone account or key
 
 ### Test Infrastructure Engineering
 - Ephemeral environments per PR: seeded databases, stubbed third parties, deterministic clocks (`page.clock`) for time-dependent flows

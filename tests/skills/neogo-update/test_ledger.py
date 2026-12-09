@@ -1,9 +1,12 @@
 #!/usr/bin/env -S uvx python
 """The provenance ledger (docs/provenance/forks.json) keeps every row of the
-2026-11 consolidation matrix it was migrated from, with the same classification.
+2026-11 consolidation matrix it was migrated from, with the same classification,
+plus the items each applied neogo-update round added.
 
-The expected counts are the matrix's own totals (184 rows); a migration that
-drops, duplicates or reclassifies a row changes one of them.
+The expected counts are the matrix's own totals (184 rows) plus the 2026-12-05
+round (34 new items: 10 COMPLEMENTAR/EXPANSAO, 2 FUNDIR/SKILL, 22
+NAO_INTEGRAR/REFERENCIA); a change that drops, duplicates or reclassifies an
+item changes one of them, so each applied round updates them on purpose.
 """
 import collections
 import json
@@ -12,8 +15,8 @@ import unittest
 from pathlib import Path
 
 LEDGER = Path(__file__).resolve().parents[3] / "docs" / "provenance" / "forks.json"
-DECISIONS = {"ADOTAR": 66, "FUNDIR": 34, "COMPLEMENTAR": 17, "NAO_INTEGRAR": 67}
-DESTINATIONS = {"REFERENCIA": 62, "EXPANSAO": 55, "SKILL": 34, "INTEGRACAO": 31, "AGENTE": 2}
+DECISIONS = {"ADOTAR": 66, "FUNDIR": 36, "COMPLEMENTAR": 27, "NAO_INTEGRAR": 89}
+DESTINATIONS = {"REFERENCIA": 84, "EXPANSAO": 65, "SKILL": 36, "INTEGRACAO": 31, "AGENTE": 2}
 KEYS = {"upstream", "fork", "upstream_sha", "decision", "destination", "target", "ports", "priority",
         "effort", "technique", "rationale", "licence", "gate", "delivered_in", "evaluated"}
 
@@ -25,7 +28,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_every_matrix_row_is_an_item(self):
         self.assertEqual(1, self.ledger["schema"])
-        self.assertEqual(184, len(self.items))
+        self.assertEqual(218, len(self.items))
 
     def test_classification_counts_match_the_matrix(self):
         self.assertEqual(DECISIONS, dict(collections.Counter(i["decision"] for i in self.items.values())))
@@ -41,6 +44,20 @@ class LedgerTest(unittest.TestCase):
             self.assertRegex(item["upstream_sha"] or "", r"^[0-9a-f]{40}$", name)
             self.assertIn(item["priority"], {"P0", "P1", "P2", "P3"}, name)
             self.assertIn(item["effort"], {"low", "medium", "high"}, name)
+
+    def test_gate_is_null_or_a_recorded_verdict(self):
+        keys = {"verdict", "semantic_only", "tool", "date", "licence_class", "guardrails"}
+        for name, item in self.items.items():
+            gate = item["gate"]
+            if gate is None:
+                continue
+            self.assertEqual(keys, set(gate), name)
+            self.assertIn(gate["verdict"], {"APPROVE", "CAUTION", "REJECT"}, name)
+            self.assertIsInstance(gate["semantic_only"], bool, name)
+            self.assertRegex(gate["date"], r"^\d{4}-\d{2}-\d{2}$", name)
+            self.assertRegex(gate["licence_class"], r"^[a-z-]+: ", name)
+            if gate["tool"] is not None:
+                self.assertRegex(gate["tool"], r"^\S+@[0-9a-f]{7,40}$", name)
 
     def test_descriptions_are_not_copied(self):
         # en/pt live in forks-index/data/descriptions.tsv; the ledger never duplicates them
