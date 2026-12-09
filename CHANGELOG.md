@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.7.4** (2026-12-08) · `fix` — disable auto maintenance on the neogo-update gate fetch so no detached git maintenance outlives the removed scratch
 - **v3.7.3** (2026-12-08) · `fix` — disable auto maintenance in the neogo-update tests' throwaway repos so a detached git maintenance cannot write into the compared tree
 - **v3.7.2** (2026-12-08) · `fix` — rename the agency-agents ledger key to NeoGoAgents and record the FFmpeg and omarchy upstream SHAs from the 2026-12-05 round
 - **v3.7.1** (2026-12-08) · `chore` — record delivered_in for the 12 forks distilled in v3.7.0 and document the two-commit ledger flow in neogo-update

@@ -103,7 +103,8 @@ export HOME="$SCRATCH/home" XDG_CONFIG_HOME="$SCRATCH/home/.config" XDG_CACHE_HO
 mkdir -p "$HOME"
 
 snapshot() {  # <upstream> <sha> <dir>
-  git init -q "$3" && git -C "$3" -c core.hooksPath=/dev/null fetch -q --depth 1 --no-tags "${NEOGO_UPDATE_GIT_BASE:-https://github.com}/$1.git" "$2" \
+  # maintenance.auto=false: fetch would leave a detached `git maintenance run` writing in the scratch after it is removed
+  git init -q "$3" && git -C "$3" -c core.hooksPath=/dev/null -c maintenance.auto=false fetch -q --depth 1 --no-tags "${NEOGO_UPDATE_GIT_BASE:-https://github.com}/$1.git" "$2" \
     && git -C "$3" -c core.hooksPath=/dev/null -c advice.detachedHead=false checkout -q FETCH_HEAD
 }
 
