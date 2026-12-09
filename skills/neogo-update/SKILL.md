@@ -16,7 +16,7 @@ forks-index ⇒ detect what is new or changed ⇒ security gate ⇒ fit ⇒ **a 
 - Never execute upstream code: snapshots are scanned statically in a scratch dir that is deleted at the end.
 - Never install a tool silently: no `uvx` ⇒ no static scan, and the verdict is marked semantic-only.
 - Never vendor upstream code, binaries or SKILL.md bodies: integration is distilled technique.
-- Never write the ledger. After the owner decides, the pipeline applies the decision and updates `docs/provenance/forks.json` (`decision`, `upstream_sha`, `gate`, `delivered_in`) in the same commit.
+- Never write the ledger. After the owner decides, the pipeline applies the decision and updates `docs/provenance/forks.json` (`decision`, `upstream_sha`, `gate`) in the same commit; a follow-up commit then sets `delivered_in` to that commit's version and short SHA (`v3.7.0 870f77b`), since no commit can name its own SHA.
 - Ledger `gate` is `null` (never gated) or `{verdict, semantic_only, tool, date, licence_class, guardrails}`: the Skill Spector verdict, whether it was semantic-only, the pinned scanner (`null` when none ran), the round date, the R3 licence class with what may enter (`permissive: code, doc, reference`), and the guardrails.
 
 ## Inputs

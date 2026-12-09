@@ -66,7 +66,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_delivered_in_names_a_version_and_commit(self):
         delivered = [i["delivered_in"] for i in self.items.values() if i["delivered_in"]]
-        self.assertEqual(53, len(delivered))
+        self.assertEqual(65, len(delivered))
         for d in delivered:
             self.assertRegex(d, r"^(v\d+\.\d+\.\d+ [0-9a-f]{7}|pre-existing)")
 

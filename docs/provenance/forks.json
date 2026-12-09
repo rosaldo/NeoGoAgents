@@ -163,7 +163,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Prose only; keep the Apache NOTICE if any text is reused; rescan with a longer timeout."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "agent-os": {
@@ -208,7 +208,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Do not distil the session/cookie-reuse or credential-import technique; channel-routing ideas only."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "agno": {
@@ -291,7 +291,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "AIOS": {
@@ -382,7 +382,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; the source clone failed, so the review is scan-snippet based."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "AppFlowy": {
@@ -896,7 +896,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; Kenney CC0 assets are not to be copied."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "claude-animation-skills": {
@@ -1005,7 +1005,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; skip the extension install/uninstall scripts."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "CLI-Anything": {
@@ -1421,7 +1421,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; no MCP server or scripts."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "flagr": {
@@ -1869,7 +1869,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; the clone failed, so the review is scan-snippet based."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "harness2": {
@@ -2222,7 +2222,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; ignore the install snippet."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "litellm": {
@@ -3266,7 +3266,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Distil only the consent-before-exec pattern; never adopt arbitrary script exec or cloud credentials."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "photoguard": {
@@ -3606,7 +3606,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MIT; prose only; the two vulnerable deps don't affect prose."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "roast-room": {
@@ -4379,7 +4379,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Prose only."
       },
-      "delivered_in": null,
+      "delivered_in": "v3.7.0 870f77b",
       "evaluated": "2026-12-05"
     },
     "xiryn": {
