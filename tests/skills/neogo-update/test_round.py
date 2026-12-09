@@ -37,7 +37,7 @@ class RoundTest(unittest.TestCase):
 
         repo = tmp / "NeoGoAgents"
         (repo / "docs" / "provenance").mkdir(parents=True)
-        (repo / "docs" / "provenance" / "forks.json").write_text(json.dumps({"schema": 1, "ports": {}, "items": {}}))
+        (repo / "docs" / "provenance" / "forks.json").write_text(json.dumps({"schema": 2, "ports": {}, "items": {}}))
         # maintenance.auto=false: commit would spawn a detached `git maintenance run --auto` that writes
         # .git/objects (maintenance.lock, packs) while the test still looks at or removes the tree
         git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
@@ -50,11 +50,11 @@ class RoundTest(unittest.TestCase):
         (index / "VERSION").write_text("20991231-000000\n")
         (index / "README.md").write_text("# forks-index\n\n" + test_detect.entry("planted", "up/planted"))
         (gate.bin / "gh").write_text(test_detect.FAKE_GH + "")
-        (tmp / "shas.json").write_text(json.dumps({"up/planted": sha}))
-        (tmp / "licences.json").write_text(json.dumps({"up/planted": "MIT"}))
+        (tmp / "gh-forks.json").write_text(json.dumps({"rosaldo/planted": {"default": "main", "branches": {"main": sha}}}))
+        (tmp / "licences.json").write_text(json.dumps({"rosaldo/planted": "MIT"}))
         out, state, scratch = tmp / "out", tmp / "state", tmp / "scratch"
         env = {"PATH": f"{gate.bin}:{os.environ['PATH']}", "HOME": str(tmp / "home"), "XDG_STATE_HOME": str(state),
-               "GH_LOG": str(tmp / "gh.log"), "GH_SHAS": str(tmp / "shas.json"), "LOG": str(tmp / "gh.log"),
+               "GH_LOG": str(tmp / "gh.log"), "GH_FORKS": str(tmp / "gh-forks.json"), "LOG": str(tmp / "gh.log"),
                "LICENCES": str(tmp / "licences.json"), "NEOGO_UPDATE_GIT_BASE": f"file://{gate.remotes}"}
         (tmp / "home").mkdir()
         before = tree(tmp, [out, state])

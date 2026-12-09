@@ -17,7 +17,7 @@ from pathlib import Path
 LEDGER = Path(__file__).resolve().parents[3] / "docs" / "provenance" / "forks.json"
 DECISIONS = {"ADOTAR": 66, "FUNDIR": 36, "COMPLEMENTAR": 27, "NAO_INTEGRAR": 89}
 DESTINATIONS = {"REFERENCIA": 84, "EXPANSAO": 65, "SKILL": 36, "INTEGRACAO": 31, "AGENTE": 2}
-KEYS = {"upstream", "fork", "upstream_sha", "decision", "destination", "target", "ports", "priority",
+KEYS = {"upstream", "fork", "upstream_sha", "fork_sha", "fork_branch", "rosaldo_check", "decision", "destination", "target", "ports", "priority",
         "effort", "technique", "rationale", "licence", "gate", "delivered_in", "evaluated"}
 
 
@@ -27,7 +27,7 @@ class LedgerTest(unittest.TestCase):
         self.items = self.ledger["items"]
 
     def test_every_matrix_row_is_an_item(self):
-        self.assertEqual(1, self.ledger["schema"])
+        self.assertEqual(2, self.ledger["schema"])
         self.assertEqual(218, len(self.items))
 
     def test_classification_counts_match_the_matrix(self):
@@ -41,9 +41,20 @@ class LedgerTest(unittest.TestCase):
             self.assertEqual(KEYS, set(item), name)
             self.assertTrue(item["ports"] and set(item["ports"]) <= ports, name)
             self.assertRegex(item["upstream"], r"^[\w.-]+/[\w.-]+$", name)
-            self.assertRegex(item["upstream_sha"] or "", r"^[0-9a-f]{40}$", name)
+            if item["upstream_sha"] is not None:
+                self.assertRegex(item["upstream_sha"], r"^[0-9a-f]{40}$", name)
             self.assertIn(item["priority"], {"P0", "P1", "P2", "P3"}, name)
             self.assertIn(item["effort"], {"low", "medium", "high"}, name)
+
+    def test_fork_fields_come_together_and_are_never_invented(self):
+        # schema 2 migration: the 218 schema-1 items keep their UPSTREAM sha and have no fork sha yet
+        for name, item in self.items.items():
+            self.assertEqual(item["fork_sha"] is None, item["fork_branch"] is None, name)
+            if item["fork_sha"] is not None:
+                self.assertRegex(item["fork_sha"], r"^[0-9a-f]{40}$", name)
+            if item["rosaldo_check"] is not None:
+                self.assertIn(item["rosaldo_check"]["criterion"], {"semver", "commits", "none"}, name)
+        self.assertIn("upstream_sha", self.ledger["sha_fields"])
 
     def test_gate_is_null_or_a_recorded_verdict(self):
         keys = {"verdict", "semantic_only", "tool", "date", "licence_class", "guardrails"}

@@ -1,19 +1,29 @@
 #!/usr/bin/env bash
-# detect — what changed in the forks-index since the provenance ledger last looked.
+# detect — what changed in the owner's forks since the provenance ledger last looked.
 #
 # Usage: detect --forks-index <dir> --ledger <forks.json> [--only a,b] [--recheck a,b] [--max-age-days N]
 #
-# Reads the forks-index (README.md, VERSION) and the ledger, asks GitHub for the current
-# commit of each upstream (GET only) and prints the candidates as JSON on stdout:
+# Reads the forks-index (README.md, VERSION) and the ledger, and asks GitHub (GET only) for
+# the commit of the branch evaluated in each FORK the forks-index lists (owner/name): its
+# "rosaldo" branch when it has one, unless rosaldo is too far behind the mirror (the fork
+# branch named like the upstream's default branch): more than 3 majors or 10 minor releases
+# by the upstream's semver tags reachable from each, or, without usable semver tags, more than 200
+# commits (compare API). Otherwise, or then, the mirror (rosaldo_check and warning say why).
+# Prints JSON on stdout:
 #   new      — a fork the ledger does not know
 #   renamed  — a fork whose name changed but whose upstream the ledger knows under the old name
-#   updated  — the upstream's commit (or the upstream itself) differs from the ledger's
+#   updated  — the fork's evaluated commit or branch (or the upstream it credits) differs
 #   removed  — a ledger item that left the forks-index or whose upstream no longer exists
-# An updated item the ledger marks NAO_INTEGRAR/REFERENCIA gets needs_gate=false ("changed,
-# no action") unless it is named in --recheck.
+# The baseline is the ledger's fork_sha; an item never evaluated on its fork (fork_sha null,
+# schema-1 data) is compared with its upstream_sha, the upstream commit evaluated then.
+# Each candidate has a route: "owner" (needs the owner's decision), "reverify" (already
+# ADOTAR/COMPLEMENTAR/FUNDIR: gated again, back to the owner only if the verdict worsens
+# or the licence class changes) or "ledger" (recorded without a decision: an updated
+# NAO_INTEGRAR item, a rename, a removed item never integrated). needs_gate is true for
+# "owner" and "reverify" items that have a commit; --recheck a,b forces "owner" + gate.
 #
-# Never writes to GitHub, never runs the forks-index routine (update.sh), never touches a
-# fork: only the upstreams are read. The one file it writes is its cache,
+# Never writes to GitHub, never runs the forks-index routine (update.sh), never pushes to a
+# fork or to its rosaldo branch: GitHub is only read. The one file it writes is its cache,
 # ${XDG_STATE_HOME:-$HOME/.local/state}/neogo-update/seen.json (safe to delete).
 #
 # Exit codes: 0 ok · 2 usage · 3 missing tool or gh not logged in · 4 unreadable input
@@ -30,26 +40,134 @@ while [[ $# -gt 0 ]]; do
     --only) ONLY="${2:-}"; shift 2 ;;
     --recheck) RECHECK="${2:-}"; shift 2 ;;
     --max-age-days) MAX_AGE_DAYS="${2:-}"; shift 2 ;;
-    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     *) echo "detect: unknown option '$1'" >&2; usage ;;
   esac
 done
 [[ -n "$FORKS_INDEX" && -n "$LEDGER" ]] || usage
 [[ "$MAX_AGE_DAYS" =~ ^[0-9]+$ ]] || die 2 "--max-age-days takes a whole number of days, got '$MAX_AGE_DAYS'"
 
-for tool in gh jq; do
+for tool in gh jq git; do
   command -v "$tool" > /dev/null || die 3 "$tool is not installed — install it, then rerun"
 done
 gh auth status > /dev/null 2>&1 || die 3 "gh is not logged in — run: gh auth login (read access is enough)"
 [[ -f "$FORKS_INDEX/README.md" ]] || die 4 "no README.md in $FORKS_INDEX — pass the forks-index clone with --forks-index"
 [[ -f "$FORKS_INDEX/VERSION" ]] || die 4 "no VERSION in $FORKS_INDEX — is it a forks-index clone?"
-jq -e '.schema == 1 and (.items | type == "object")' "$LEDGER" > /dev/null 2>&1 \
-  || die 4 "$LEDGER is not a provenance ledger (schema 1) — pass docs/provenance/forks.json with --ledger"
+jq -e '.schema == 2 and (.items | type == "object")' "$LEDGER" > /dev/null 2>&1 \
+  || die 4 "$LEDGER is not a provenance ledger (schema 2) — pass docs/provenance/forks.json with --ledger"
 
-# gh_get <path> — a GitHub API GET; any other method is refused here, before gh runs.
+# The branch the owner keeps his own work in (the forks-index routine never writes it).
+EVAL_BRANCH=rosaldo
+# "Too far behind": the rosaldo branch misses more than this many releases of the mirror.
+MAX_MAJORS=3 MAX_MINORS=10 MAX_COMMITS=200
+# NEOGO_UPDATE_GIT_BASE (tests only) replaces https://github.com as the clone base.
+
+# Scratch for the tag histories of forks with a rosaldo branch; removed on exit and on INT/TERM/HUP.
+SCRATCH="$(mktemp -d "${TMPDIR:-/var/tmp}/neogo-update-detect.XXXXXX")"
+cleanup() {
+  local rc=$?
+  trap - EXIT INT TERM HUP
+  pkill -TERM -P $$ 2> /dev/null || true
+  wait 2> /dev/null || true
+  rm -rf -- "$SCRATCH"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# gh_get <path> <jq> — a GitHub API GET; any other method is refused here, before gh runs.
 gh_get() {
   [[ "$1" == repos/* && "$1" != *" "* ]] || { echo "detect: refused non-GET call: $*" >&2; return 1; }
-  gh api -X GET "$1" --jq .sha 2> /dev/null
+  gh api -X GET "$1" --jq "$2" 2> /dev/null
+}
+
+# semver_lag <fork> <mirror> <upstream> — {missing_majors, missing_minors} of rosaldo against the
+# mirror, from the UPSTREAM's semver tags reachable from each fork branch (the forks-index syncs
+# branches, not tags; the mirror has the upstream's commits). Commits and tags only, no file is
+# fetched. Nothing when the tags are not usable (none, not semver, or rosaldo ahead of the mirror).
+semver_lag() {
+  local dir tags_m tags_r base="${NEOGO_UPDATE_GIT_BASE:-https://github.com}"
+  local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 git)
+  dir="$(mktemp -d "$SCRATCH/tags.XXXXXX")"
+  "${git[@]}" init -q --bare "$dir" || return 0
+  if ! { "${git[@]}" -C "$dir" -c core.hooksPath=/dev/null -c maintenance.auto=false fetch -q --filter=tree:0 --no-tags \
+           "$base/$1.git" "+refs/heads/$EVAL_BRANCH:refs/heads/r" "+refs/heads/$2:refs/heads/m" \
+         && "${git[@]}" -C "$dir" -c core.hooksPath=/dev/null -c maintenance.auto=false fetch -q --filter=tree:0 --no-tags \
+           "$base/$3.git" "+refs/tags/*:refs/tags/*"; } 2> /dev/null; then
+    rm -rf -- "$dir"; return 0
+  fi
+  tags_m="$(git -C "$dir" tag --merged m)" tags_r="$(git -C "$dir" tag --merged r)"
+  rm -rf -- "$dir"
+  jq -cn --arg m "$tags_m" --arg r "$tags_r" '
+    def semver: split("\n") | map(capture("^v?(?<a>[0-9]+)\\.(?<b>[0-9]+)\\.(?<c>[0-9]+)$")? | [.a, .b, .c] | map(tonumber));
+    ($m | semver) as $M | ($r | semver) as $R
+    | if ($M | length) == 0 or ($R | length) == 0 or ($R | max) > ($M | max) then empty
+      else ($R | max) as $top
+        | {missing_majors: ([$M[] | select(.[0] > $top[0]) | .[0]] | unique | length),
+           missing_minors: ([$M[] | select(.[0:2] > $top[0:2]) | .[0:2]] | unique | length)} end'
+}
+
+# lookup <path> <jq> — the value (rc 0); nothing and rc 1 on a 404 (the thing does not exist);
+# rc 2 on any other failure (rate limit, network, 5xx), with the reason on stdout.
+lookup() {
+  local out
+  out="$(gh_get "$1" "$2")" && { printf '%s\n' "$out"; return 0; }
+  [[ "$(jq -r '.status? // empty' <<< "$out" 2> /dev/null)" == 404 ]] && return 1
+  printf 'GET %s failed: %s\n' "$1" "$(jq -r '.message? // empty' <<< "$out" 2> /dev/null | grep . || echo "no answer (network?)")"
+  return 2
+}
+
+# fork_head <fork> <upstream> — one JSON line: the branch evaluated and its commit; or, when
+# neither branch exists, branch/sha null and why ("unevaluated", cached: it is a fact of the
+# fork); or {error} when GitHub could not be read (never cached: a rerun asks again).
+# rosaldo when the fork has it, unless it is too far behind the mirror (the fork branch named
+# like the upstream's default branch, which the forks-index fast-forwards); else the mirror.
+fork_head() {
+  local mirror msha rsha rc check="null" branch sha lag cmp
+  mirror="$(lookup "repos/$2" .default_branch)"; rc=$?
+  if [[ $rc == 1 ]]; then mirror="$(lookup "repos/$1" .default_branch)"; rc=$?; fi
+  [[ $rc == 0 ]] || { jq -cn --arg f "$1" --arg e "${mirror:-the fork $1 does not exist}" '{($f): {error: $e}}'; return 0; }
+  msha="$(lookup "repos/$1/branches/$mirror" .commit.sha)"; rc=$?
+  [[ $rc == 2 ]] && { jq -cn --arg f "$1" --arg e "$msha" '{($f): {error: $e}}'; return 0; }
+  [[ $rc == 1 ]] && msha=""
+  rsha="$(lookup "repos/$1/branches/$EVAL_BRANCH" .commit.sha)"; rc=$?
+  [[ $rc == 2 ]] && { jq -cn --arg f "$1" --arg e "$rsha" '{($f): {error: $e}}'; return 0; }
+  if [[ $rc == 0 && "$mirror" != "$EVAL_BRANCH" ]]; then
+    branch="$EVAL_BRANCH" sha="$rsha"
+    if [[ -z "$msha" ]]; then
+      check='{"criterion":"none","lagging":false,"reason":"the fork has no mirror branch to compare with"}'
+    elif lag="$(semver_lag "$1" "$mirror" "$2")" && [[ -n "$lag" ]]; then
+      check="$(jq -c --argjson M "$MAX_MAJORS" --argjson m "$MAX_MINORS" '{criterion: "semver"} + .
+        + {lagging: (.missing_majors > $M or .missing_minors > $m),
+           reason: "upstream semver tags reachable from both branches"}' <<< "$lag")"
+    elif cmp="$(gh_get "repos/$1/compare/$mirror...$EVAL_BRANCH" '"\(.behind_by) \(.ahead_by)"')"; then
+      check="$(jq -cn --argjson b "${cmp% *}" --argjson a "${cmp#* }" --argjson max "$MAX_COMMITS" \
+        '{criterion: "commits", behind_by: $b, ahead_by: $a, lagging: ($b > $max),
+          reason: "no usable semver tags (none, not semver, or inconsistent)"}')"
+    elif [[ "$(jq -r '.status? // empty' <<< "$cmp" 2> /dev/null)" != 404 ]]; then
+      jq -cn --arg f "$1" --arg e "GET repos/$1/compare failed: $(jq -r '.message? // empty' <<< "$cmp" 2> /dev/null | grep . || echo "no answer (network?)")" \
+        '{($f): {error: $e}}'
+      return 0
+    else
+      # e.g. an orphan rosaldo branch (404): "No common ancestor between <mirror> and rosaldo." — no lag to measure
+      check="$(jq -cn --arg m "$(jq -r '.message // empty' <<< "$cmp" 2> /dev/null)" \
+        '{criterion: "none", lagging: false,
+          reason: ("no usable semver tags and the compare with the mirror failed: " + (if $m == "" then "unreadable" else $m end)
+                   + " — rosaldo is evaluated as is")}')"
+    fi
+    if jq -e .lagging <<< "$check" > /dev/null; then branch="$mirror" sha="$msha"; fi
+  else
+    branch="$mirror" sha="$msha"
+  fi
+  if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+    jq -cn --arg f "$1" --arg m "$mirror" '{($f): {branch: null, sha: null, mirror_branch: $m, rosaldo_check: null,
+      unevaluated: "the fork has neither a rosaldo branch nor a \($m) branch (the upstream default): nothing was evaluated — run the forks-index routine to sync the fork, or push a rosaldo branch"}}'
+    return 0
+  fi
+  jq -cn --arg f "$1" --arg b "$branch" --arg s "$sha" --arg m "$mirror" --argjson c "$check" \
+    '{($f): {branch: $b, sha: $s, mirror_branch: $m, rosaldo_check: $c}}'
 }
 
 # 1. Inventory: name, fork (owner/name) and upstream (empty when it no longer exists).
@@ -62,21 +180,26 @@ INDEX="$(awk '
   | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], fork: .[1], upstream: .[2]})')"
 [[ "$(jq length <<< "$INDEX")" -gt 0 ]] || die 4 "no fork entries found in $FORKS_INDEX/README.md — has its format changed?"
 
-# 2. Current upstream commit, cached for the day so a rerun does not ask GitHub again.
+# 2. Evaluated branch and commit of each fork, cached for the day so a rerun does not ask GitHub again.
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/neogo-update"
 CACHE="$STATE_DIR/seen.json"
 TODAY="$(date -u +%F)"
 mkdir -p "$STATE_DIR"
-[[ -f "$CACHE" ]] && jq -e --arg d "$TODAY" '.date == $d' "$CACHE" > /dev/null 2>&1 || echo "{\"date\":\"$TODAY\",\"shas\":{}}" > "$CACHE"
+[[ -f "$CACHE" ]] && jq -e --arg d "$TODAY" '.version == 3 and .date == $d' "$CACHE" > /dev/null 2>&1 \
+  || echo "{\"version\":3,\"date\":\"$TODAY\",\"forks\":{}}" > "$CACHE"
 WANTED="$(jq -r --argjson only "$(jq -cn --arg o "$ONLY" '$o | split(",") | map(select(length > 0))')" \
-  '.[] | select(.upstream != "") | select(($only | length) == 0 or (.name as $n | $only | index($n))) | .upstream' <<< "$INDEX" | LC_ALL=C sort -u)"
-MISSING="$(jq -r '.shas | keys[]' "$CACHE" | LC_ALL=C comm -13 - <(printf '%s\n' "$WANTED" | grep . || true))"
+  '.[] | select(.upstream != "") | select(($only | length) == 0 or (.name as $n | $only | index($n))) | "\(.fork) \(.upstream)"' <<< "$INDEX" | LC_ALL=C sort -u)"
+ERRORS='{}'
+MISSING="$(jq -r '.forks | keys[]' "$CACHE" | LC_ALL=C comm -13 - <(printf '%s\n' "$WANTED" | cut -d' ' -f1 | grep . || true))"
 if [[ -n "$MISSING" ]]; then
-  export -f gh_get
-  FETCHED="$(printf '%s\n' "$MISSING" | xargs -P 8 -I{} bash -c 'sha="$(gh_get "repos/$1/commits/HEAD")" || sha=""; printf "%s\t%s\n" "$1" "$sha"' _ {} \
-    | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] | select(test("^[0-9a-f]{40}$")) // null)}) | add // {}')"
+  export -f gh_get lookup fork_head semver_lag
+  export EVAL_BRANCH MAX_MAJORS MAX_MINORS MAX_COMMITS SCRATCH
+  FETCHED="$(awk 'NR == FNR { want[$1] = 1; next } ($1 in want)' <(printf '%s\n' "$MISSING") <(printf '%s\n' "$WANTED") \
+    | xargs -P 8 -n 2 bash -c 'fork_head "$1" "$2"' _ | jq -s 'add // {}')"
   tmp="$(mktemp "$STATE_DIR/seen.XXXXXX")"
-  jq --argjson f "$FETCHED" '.shas += ($f | with_entries(select(.value != null)))' "$CACHE" > "$tmp" && mv "$tmp" "$CACHE"
+  jq --argjson f "$FETCHED" '.forks += ($f | with_entries(select(.value.error == null)))' "$CACHE" > "$tmp" && mv "$tmp" "$CACHE"
+  ERRORS="$(jq -c 'with_entries(select(.value.error != null))' <<< "$FETCHED")"
+  jq -r 'to_entries[] | "detect: could not read \(.key) — \(.value.error); not cached, rerun detect"' <<< "$ERRORS" >&2
 fi
 
 # 3. Diff with the ledger and cheap triage.
@@ -87,40 +210,61 @@ if [[ "$VERSION" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})- ]]; then
   AGE_DAYS=$(( ($(date -u +%s) - stamp) / 86400 ))
 fi
 jq -n --argjson index "$INDEX" --slurpfile ledger "$LEDGER" --slurpfile cache "$CACHE" \
-  --arg only "$ONLY" --arg recheck "$RECHECK" --arg version "$VERSION" \
+  --arg only "$ONLY" --arg recheck "$RECHECK" --arg version "$VERSION" --argjson errors "$ERRORS" \
   --argjson age "$AGE_DAYS" --argjson max "$MAX_AGE_DAYS" '
-  ($ledger[0].items) as $L | ($cache[0].shas) as $S
+  ($ledger[0].items) as $L | ($cache[0].forks) as $F
   | ($only | split(",") | map(select(length > 0))) as $only
   | ($recheck | split(",") | map(select(length > 0))) as $recheck
   | ($index | map({(.name): .}) | add // {}) as $I
   | ([$L | to_entries[] | select($I[.key] == null) | {(.value.upstream): .key}] | add // {}) as $gone_by_up
   | def keep: ($only | length) == 0 or (.name as $n | $only | index($n));
-  [ $index[] | . as $f | $L[$f.name] as $l | ($S[$f.upstream] // null) as $sha
+    def baseline: if .fork_sha then {previous_sha: .fork_sha, previous_branch: .fork_branch, previous_sha_of: "fork"}
+                  else {previous_sha: .upstream_sha, previous_branch: null, previous_sha_of: "upstream (schema 1)"} end;
+    def decided: .decision != "NAO_INTEGRAR";
+  [ $index[] | . as $f | $L[$f.name] as $l | ($F[$f.fork] // {}) as $h | ($h.sha // null) as $sha
     | if $l == null then
         ($gone_by_up[$f.upstream] // null) as $old
         | if $old != null and $f.upstream != "" then
             {name: $f.name, kind: "renamed", previous_name: $old, upstream: $f.upstream, fork: $f.fork,
-             sha: $sha, previous_sha: $L[$old].upstream_sha, needs_gate: false}
+             branch: $h.branch, sha: $sha} + ($L[$old] | baseline) + {route: "ledger", needs_gate: false}
           else
-            {name: $f.name, kind: "new", upstream: $f.upstream, fork: $f.fork, sha: $sha,
-             previous_sha: null, needs_gate: ($f.upstream != "" and $sha != null)}
+            {name: $f.name, kind: "new", upstream: $f.upstream, fork: $f.fork, branch: $h.branch, sha: $sha,
+             previous_sha: null, previous_branch: null, previous_sha_of: null,
+             route: "owner", needs_gate: ($f.upstream != "" and $sha != null)}
           end
       elif $f.upstream == "" then
         {name: $f.name, kind: "removed", reason: "upstream no longer exists", upstream: $l.upstream,
-         fork: $f.fork, sha: null, previous_sha: $l.upstream_sha, needs_gate: false}
-      elif $f.upstream != $l.upstream or ($sha != null and $sha != $l.upstream_sha) or ($recheck | index($f.name)) then
-        {name: $f.name, kind: "updated", upstream: $f.upstream, previous_upstream: $l.upstream, fork: $f.fork,
-         sha: $sha, previous_sha: $l.upstream_sha,
-         needs_gate: (($recheck | index($f.name)) != null
-                      or ($l.decision != "NAO_INTEGRAR" or $l.destination != "REFERENCIA"))}
-      else empty end
-    | . + {ledger: ($L[.previous_name // .name] // null)} ]
+         fork: $f.fork, branch: null, sha: null} + ($l | baseline)
+        + {route: (if $l | decided then "owner" else "ledger" end), needs_gate: false}
+      else
+        ($l | baseline) as $b | (($recheck | index($f.name)) != null) as $re
+        | if $f.upstream != $l.upstream or $re
+             or ($sha != null and ($sha != $b.previous_sha or ($b.previous_branch != null and $h.branch != $b.previous_branch))) then
+            (if $re then "owner" elif ($l | decided) then "reverify" else "ledger" end) as $route
+            | {name: $f.name, kind: "updated", upstream: $f.upstream, previous_upstream: $l.upstream, fork: $f.fork,
+               branch: $h.branch, sha: $sha} + $b + {route: $route, needs_gate: ($route != "ledger" and $sha != null)}
+          else empty end
+      end
+    | . + {ledger: ($L[.previous_name // .name] // null)}
+    | if .kind == "removed" then . else
+        ($F[.fork].rosaldo_check // null) as $c
+        | . + {mirror_branch: ($F[.fork].mirror_branch // null), rosaldo_check: $c,
+               warning: (if $c.lagging then "the rosaldo branch is \(if $c.criterion == "semver"
+                   then "\($c.missing_majors) majors / \($c.missing_minors) feature releases" else "\($c.behind_by) commits" end)
+                   behind the mirror \(.mirror_branch // "?"): the mirror was evaluated, your changes were not; update rosaldo if you want them evaluated"
+                 else $F[.fork].unevaluated // $errors[.fork].error // null end)} end ]
   + [ $L | to_entries[] | select($I[.key] == null) | .value.upstream as $u
       | select([$index[] | select(.upstream == $u)] | length == 0)
       | {name: .key, kind: "removed", reason: "left the forks-index", upstream: $u,
-         fork: .value.fork, sha: null, previous_sha: .value.upstream_sha, needs_gate: false, ledger: .value} ]
+         fork: .value.fork, branch: null, sha: null} + (.value | baseline)
+        + {route: (if .value | decided then "owner" else "ledger" end), needs_gate: false, ledger: .value} ]
   | map(select(keep))
   | {forks_index: {version: $version, age_days: $age, max_age_days: $max, stale: ($age < 0 or $age > $max)},
-     fork_owners: ([$index[].fork | split("/")[0]] | unique),
+     evaluated_branch: "'"$EVAL_BRANCH"' if the fork has it and it is not too far behind the mirror, else the mirror (the fork branch named like the upstream default branch)",
+     not_evaluated: [ $index[] | select(.upstream != "") | select(keep) | . as $f
+       | if $errors[$f.fork] then {name, fork, reason: $errors[$f.fork].error, retry: true}
+         elif $F[$f.fork].unevaluated then {name, fork, reason: $F[$f.fork].unevaluated, retry: false}
+         else empty end ],
      counts: (group_by(.kind) | map({(.[0].kind): length}) | add // {}),
+     routes: (group_by(.route) | map({(.[0].route): length}) | add // {}),
      candidates: .}'
