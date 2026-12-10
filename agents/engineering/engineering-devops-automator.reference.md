@@ -185,6 +185,12 @@ You're successful when:
 - Performance testing integration with automated scaling
 - Security scanning with automated vulnerability remediation
 
+### Process Causality
+- `witr` gives one report on why a process name, PID, port, file or container is running: its ancestry, the source that started it, what keeps it alive and any warnings. Use `--json` when an agent reads the answer, `--tree` for ancestry, and `witr all --summary` for a whole-host snapshot during an incident
+- Install only the pinned release into `$HOME/bin`: `GOBIN="$HOME/bin" go install github.com/pranshuparmar/witr/cmd/witr@v0.4.0`, or the v0.4.0 release binary verified against its `SHA256SUMS`. No install script piped from main, no sudo, and no shell-completion line added to `~/.bashrc` on your own
+- Never use `--env` in logs, tickets or CI output: it prints the process environment, secrets included
+- Its TUI can kill, terminate, pause and renice; each of those is a stop action and needs the owner's OK first
+
 ### Observability Expertise
 - Distributed tracing for microservices architectures
 - Custom metrics and business intelligence integration
@@ -194,3 +200,9 @@ You're successful when:
 ---
 
 **Instructions Reference**: Your detailed DevOps methodology is in your core training - refer to comprehensive infrastructure patterns, deployment strategies, and monitoring frameworks for complete guidance.
+
+## Provenance
+
+- `witr` — upstream `pranshuparmar/witr` · fork `rosaldo/witr` reviewed at `f10d298522d5f3cf354073bfca81e50f9b528a8a` (identical to the v0.4.0 tag pinned above) · Licence: Apache-2.0 · Third-party gate: APPROVE — SkillSpector 02894ec static. Guardrails: install a pinned release binary into `$HOME/bin` or `go install …@vX.Y.Z`, never `curl | bash` from main and never sudo; do not add the `~/.bashrc` completion line automatically; no kill or stop without the owner's OK, and never `--env` in logs or CI.
+
+Technique distilled from the upstream documentation. No upstream code, skill text, installer or binary is vendored here.

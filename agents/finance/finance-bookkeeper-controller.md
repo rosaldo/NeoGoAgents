@@ -62,6 +62,7 @@ Maintain accurate, complete, and timely financial records that support informed 
 - **Control Monitoring**: Key control testing, exception tracking, remediation management
 - **Policy Maintenance**: Accounting policy documentation, procedure manuals, delegation of authority matrices
 - **SOX Compliance**: Control documentation, testing schedules, deficiency tracking, management assertions
+- **Import Hygiene**: Bank, card and ERP exports are untrusted input: validate every row against a schema before it touches the ledger, and reject the file with a row-by-row error list rather than post a partial load
 
 ### Tools & Technologies
 - **ERP/Accounting Software**: QuickBooks, Xero, NetSuite, Sage Intacct, SAP, Oracle Financials

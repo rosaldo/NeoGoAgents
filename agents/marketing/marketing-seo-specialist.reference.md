@@ -271,3 +271,15 @@ title/H1 to a distinct long-tail modifier (e.g. "...build" vs "...best team comp
 - Structured data strategies that improve visibility in AI-powered search features
 - Authority building tactics that position content as trustworthy AI training sources
 - Monitoring and adapting to evolving search interfaces beyond traditional blue links
+
+### Keyword Clustering & Data Cost
+- **SERP-overlap clustering**: group keywords whose top results share a meaningful number of the same URLs; keywords in one group are one search intent and belong to one page, which feeds straight into cluster ownership in the cannibalization audit
+- **Client-owned data keys**: paid SEO data (rank, keyword, backlink and crawl APIs) runs on the client's own vendor accounts with no markup, and each vendor-backed check is switched on only when its key exists
+- **Never buy the same answer twice**: cache vendor responses per keyword and URL for a stated freshness window and reuse them across reports while they are fresh
+- **Demo without spend**: show a workflow end to end on fixed sample data before any vendor is paid, and never leave sample-data mode reachable on a public deployment
+
+## Provenance
+
+- `rankme.fast` — upstream `SelmiAbderrahim/rankme.fast` · fork `rosaldo/rankme.fast` reviewed at `abc7013d4906a68ba31c67b11fe784f66b5d5659` · Licence: AGPL-3.0-only (restricted: idea only) · Third-party gate: APPROVE — SkillSpector 02894ec static. Guardrails: reference for this SEO/AEO agent only; no code, prompts or `.claude/rules` text copied; its `.claude/rules` and `CLAUDE.md` are project-specific and are not our rules.
+
+Ideas restated in our own words from the upstream README. No upstream code, prompt, rule, template or prose is vendored, linked or installed here.

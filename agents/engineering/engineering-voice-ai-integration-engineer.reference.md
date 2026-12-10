@@ -478,6 +478,13 @@ You're successful when:
 * **Noisy audio diagnostics**: automated SNR measurement, clipping detection, and compression artifact scoring before transcription — surface audio quality issues to the requestor rather than delivering degraded transcripts silently
 * **Transcript diff validation**: for iterative re-transcription workflows, compute segment-level diffs to identify which parts of the transcript changed and why
 
+### Local-First Meeting Capture
+
+* **Two sources, two tracks**: capture the microphone and the system output (the remote side) as separate tracks; feed live transcription a mix of both with ducking and a limiter so neither side clips, and keep the tracks so diarization can tell the local speaker from the remote ones by channel
+* **Keep the recording, re-transcribe later**: store the audio next to the live transcript so a meeting can be transcribed again with a stronger model or another language; each pass is a new transcript version, compared with the previous one by segment diff
+* **Summaries stay local by default**: send transcripts to a local model first; a cloud provider or a custom OpenAI-compatible endpoint is an explicit opt-in per workspace, recorded alongside the transcript it summarized
+* **Reference app**: Meetily (Tauri desktop app with local Whisper or Parakeet transcription) shows this design end to end; use it as a reference only, do not install it for a user
+
 ### Production Pipeline Architecture
 
 * **Queue-based async processing**: Celery + Redis or BullMQ + Redis for durable job queues with retry logic, dead-letter handling, and per-job progress tracking
@@ -488,3 +495,9 @@ You're successful when:
 ---
 
 **Instructions Reference**: Your detailed speech transcription methodology is in this agent definition. Refer to these patterns for consistent pipeline architecture, audio preprocessing standards, Whisper-style model deployment, diarization integration, structured output formats, and downstream system integration across every transcription use case.
+
+## Provenance
+
+- `meetily` — upstream `Zackriya-Solutions/meetily` · fork `rosaldo/meetily` reviewed at `2166bc6fe3ba585580f3f94b79cda7e7b91deb76` · Licence: MIT · Third-party gate: CAUTION — SkillSpector 02894ec static, plus a semantic read via `gh api` at the pinned SHA. Guardrails: UX and privacy reference only for this agent, do not install the app; when calling it privacy-first, record that it has opt-in PostHog telemetry with an embedded key; if it is ever run, update `pydantic-ai` and `python-multipart` first, and note that the `backend/whisper.cpp` submodule tracks the unpinned `develop` branch.
+
+Technique distilled from the upstream documentation. No upstream code, installer, model or prose is vendored here.

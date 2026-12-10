@@ -127,3 +127,12 @@ The line is the repository boundary: this public repo carries only the risk cont
 - **Carry**: futures roll and basis, CFD overnight financing, and their effect on holding-period expectancy
 - **Portfolio of systems**: correlation between strategies, global exposure caps and aggregate drawdown across them
 - **Regime switching**: enabling or disabling setups by volatility and trend state, validated out of sample
+- **Baseline-first signals**: before a signal goes to the Statistician, score it on the same rolling-origin windows (expanding train, fixed horizon, several cutoffs) against cheap statistical forecasters: naive, seasonal naive, exponential smoothing, ARIMA and Theta. A signal that does not beat them after costs is not worth a demo run. This is benchmarking only; a forecaster meant to become the signal goes to the AI Engineer
+- **Volatility for sizing**: a GARCH or ARCH conditional-volatility forecast sits beside ATR when setting stop distance and size; use the prediction interval, not the point forecast, to place a stop outside normal noise. Bars outside the in-sample interval are flagged for inspection or exclusion from the backtest, never traded on that flag alone
+- **Tooling**: Nixtla `statsforecast` covers both, run only as `uvx --with statsforecast==2.1.1 python …` (the published package, pinned; never installed from git). Never run its Makefile or development Docker targets
+
+## Provenance
+
+- `statsforecast` — upstream `Nixtla/statsforecast` · fork `rosaldo/statsforecast` reviewed at `129b9d3031e8b484aa0be709c5294f432b12b6c0` (69 commits past the v2.1.1 release pinned above) · Licence: Apache-2.0; the `external_libs/eigen` submodule is MPL-2.0 and its third-party list includes MPL-2.0 and LGPL-3.0 dependencies · Third-party gate: APPROVE — SkillSpector 02894ec static. Guardrails: consume the published package pinned to a version, never git@main; do not run the Makefile or development Docker targets (`--network host`, `--allow-root`) on shared hosts; the Eigen MPL-2.0 terms apply if its C++ sources are ever redistributed.
+
+Technique distilled from the upstream documentation. No upstream code, notebook, model or prose is vendored here.

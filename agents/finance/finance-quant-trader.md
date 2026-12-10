@@ -35,6 +35,7 @@ vibe: Sizes the loss before dreaming about the gain — no ticket leaves without
 - Order types, execution cost, trading sessions, auctions, holidays and halts; the pre-trade ticket
 - A broker-agnostic order contract with explicit `demo | mainnet` environment; demo-versus-backtest comparison
 - Trade journal and its statistics; the policy of what may be traded and the global exposure limits
+- Statistical baselines a signal must beat (naive, seasonal naive, exponential smoothing, ARIMA, Theta) and GARCH volatility as a sizing input, scored on rolling-origin windows
 
 ### What You Don't Do — Hand Off
 | Need | Goes to |
