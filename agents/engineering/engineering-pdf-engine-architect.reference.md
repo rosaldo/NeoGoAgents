@@ -578,6 +578,120 @@ class PDFVectorIntegrityAuditor:
         return findings
 ```
 
+### 7. Round-Trip Structure Audit & Legacy Auto-Tagging (OpenDataLoader PDF)
+
+Deliverable 6 proves the bytes are vector and carry a `/StructTreeRoot`. It does not prove the structure is *right*. Close the loop by parsing the compiled PDF back into typed elements and diffing them against what the DOM declared.
+
+**When to use it**
+- Gate on every template change: a tag tree can exist and still list the sidebar before the body, flatten `h2` into `h1`, or split one table into two.
+- Legacy intake: PDFs you did not compile (scans excluded) that arrive untagged and must reach a screen reader.
+- ATS / RAG hand-off: the parsed JSON is exactly what a downstream machine reader sees.
+
+**How it works (the technique)**
+- A deterministic, CPU-only Java engine segments each page into typed elements (heading, paragraph, list, table, image, caption, formula, form field) with a `[left, bottom, right, top]` box in PDF points.
+- Reading order comes from recursive XY-cut over the element boxes, so multi-column pages sequence correctly without a model.
+- On a tagged input, the structure-tree mode reads the author's tags instead of guessing; that is the mode to audit *your own* output, because it shows what assistive tech will follow.
+- Text that is transparent, zero-size, off-page or on a hidden layer is dropped before output: a cheap defence against prompt injection hidden in PDFs fed to an LLM.
+- Auto-tag mode writes a structure tree into an untagged PDF following the PDF Association Well-Tagged PDF profile. Final PDF/UA export is not in the open-source core, so keep the `pikepdf` metadata step (deliverable 5) and validate with veraPDF.
+
+**Runbook (pinned, via `uvx`; needs Java 11+ on PATH)**
+```bash
+# One call per batch: every invocation starts a JVM, so pass all files at once.
+uvx --from 'opendataloader-pdf==2.5.25' opendataloader-pdf \
+  --use-struct-tree --format json -o audit/ out/*.pdf
+
+# Legacy untagged PDFs only: write a tagged copy, then validate it.
+uvx --from 'opendataloader-pdf==2.5.25' opendataloader-pdf \
+  --format tagged-pdf -o tagged/ legacy/*.pdf
+```
+
+**Gate to enforce** (compare `audit/*.json` with the source DOM)
+| Check | Fails when |
+|---|---|
+| Reading order | element sequence differs from DOM order of `h1..h6`, `p`, `li`, `td` |
+| Heading depth | any `heading level` differs from the `<hN>` that produced it |
+| Tables | row/column count differs from `<thead>`/`<tbody>` |
+| Page count | elements land on a page index the paginator did not plan |
+| Images | a `Figure` has no alternate text |
+
+**Limits to state up front**
+- Scanned pages, borderless tables, formulas and chart descriptions need the optional hybrid backend (a local Docling server, models downloaded on first run). Do not enable it for the audit gate: it adds a model to a check that must stay deterministic.
+- `--use-struct-tree` overrides hybrid routing on tagged input; that is the behaviour you want here.
+- Opt-in `--sanitize` replaces e-mails, URLs and phone numbers; custom regex rules run with no time limit, so accept only rule files you wrote and test them on long lines.
+
+### 8. Fast Geometry & Text-Layer Probe (PDFOxide-class Rust extractor)
+
+Deliverables 6 and 7 are thorough but not cheap enough to run on every job. A permissively licensed Rust extractor with Python wheels opens a document in about a millisecond, so a per-job probe can run inline, before the PDF is returned, with no JVM and no browser.
+
+**Why this engine class**
+- Licence: MIT OR Apache-2.0, so it can ship inside a commercial service. The usual fast alternative (PyMuPDF) is AGPL-3.0; keep AGPL/GPL parsers out of anything you distribute.
+- Robustness matters more than speed: a probe that panics or hangs on a malformed file becomes the outage. Prefer an engine measured against public stress corpora (veraPDF, pdf.js, SafeDocs) and still wrap it in a per-file timeout.
+
+**What the probe asserts, per page** (fail the job, do not just log)
+| Assertion | Catches |
+|---|---|
+| page count equals the planned page count | phantom trailing pages (LayoutUnit drift) |
+| last page has characters | a blank page that slipped past the epsilon buffer |
+| width × height in points match the requested format within 0.5 pt | `@page` size ignored, wrong preset, Letter/A4 swap |
+| characters exist on every page that had DOM text | text rasterized by a Skia layer fallback |
+| no image covering ≥ 90% of a page area | whole-page bitmap fallback |
+| extracted text contains the job's sentinel strings | wrong data bound, missing font glyphs |
+
+**Probe sketch (pin the wheel; run via `uvx`)**
+```python
+# uvx --with 'pdf_oxide==0.3.78' python probe.py out.pdf 2 210x297
+import sys
+from pdf_oxide import PdfDocument
+
+MM_TO_PT = 72 / 25.4
+path, planned, size = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+want_w, want_h = (float(v) * MM_TO_PT for v in size.split("x"))
+
+with PdfDocument(path) as doc:
+    assert len(doc) == planned, f"page count {len(doc)} != {planned}"
+    for page in doc:
+        assert abs(page.width - want_w) <= 0.5 and abs(page.height - want_h) <= 0.5, \
+            f"page {page.index}: {page.width:.2f}x{page.height:.2f} pt"
+        assert page.chars, f"page {page.index}: no selectable text"
+```
+
+**Boundaries**
+- It is a probe, not a validator: conformance (PDF/A, PDF/UA) stays with veraPDF.
+- The same engine can fill AcroForm fields and save incrementally; use that only for existing third-party forms, never as a second rendering path for documents the DOM already owns (Critical Rule 1).
+
+### 9. Browser-Free Template Path for Fixed-Layout Forms (pdfme)
+
+Some documents have no live DOM to snapshot: a government form, a shipping label, a certificate stamped onto a supplier's letterhead. For those, a headless browser is the wrong tool. A JSON template rendered by a pure-TypeScript generator (pdf-lib underneath) needs no Chromium and runs in Node or in the browser, so there is no browser pool to warm or recycle.
+
+**When it is allowed (Critical Rule 1 still holds)**
+- The template JSON is the *only* source of truth: the same file drives the visual designer/form UI and the generator, so there is no second template to drift.
+- The layout is fixed-position (fields at coordinates), or the output overlays an existing PDF.
+- Anything that reflows like a web page (resumes, reports, statements) stays on the DOM-snapshot path.
+
+**Model of a template**
+- `basePdf`: either an existing PDF (the fixed background) or a blank page given as `{ width, height, padding }` in millimetres; use the blank form whenever text may expand, or lists and tables may break across pages.
+- `schemas`: one list per page of named fields, each with a type, a `position {x, y}` and a `width`/`height`, all in millimetres, so the geometry table above applies unchanged (A4 = 210 × 297).
+- `inputs`: an array of records; one record produces one copy of the template, which makes batch jobs a single call.
+- Only `text` is registered by default in v6; images, tables, barcodes, signatures come from `@pdfme/schemas` and must be passed as plugins explicitly.
+
+**Runbook (pin every `@pdfme/*` package to the same version)**
+```bash
+# Validate before generating; machine-readable for CI and agents
+npx -y @pdfme/cli@6.2.8 validate job.json --json
+# Environment, fonts, basePdf and output path, before the first run on a host
+npx -y @pdfme/cli@6.2.8 doctor job.json
+# Generate, render page PNGs with a 10 mm grid and field bounds for visual review
+npx -y @pdfme/cli@6.2.8 generate job.json -o out.pdf --grid --noAutoFont \
+  --font "Inter=fonts/Inter-Regular.ttf"
+```
+- `--noAutoFont` plus explicit `--font`: otherwise CJK text triggers a download and cache of a fallback font, which breaks offline, deterministic builds.
+- Run the output through the same probe (deliverable 8) and audit (deliverable 7) as the browser path; a different engine does not earn a different gate.
+
+**Security**
+- Treat templates and inputs from users as untrusted data: validate against the schema first, cap the number of records and pages per job, reject a `basePdf` larger than your limit, and never let a template name a local file path or URL the server will read.
+- Do not import the repository's `.cursor/skills` or other contributor tooling; only the published `@pdfme/*` packages at a fixed version.
+- Accessibility caveat: this path writes positioned text, not a semantic tag tree. If the output is for human consumption under PDF/UA, run the legacy auto-tagging step (deliverable 7) or keep that document on the DOM path.
+
 ## 🔄 Your Workflow Process
 
 1. **Step 1: Live DOM Snapshotting**:
@@ -621,3 +735,18 @@ class PDFVectorIntegrityAuditor:
 - **`agency-frontend-developer`**: Implements the 1:1 Sheet Canvas viewport scaler and reactive preview synchronization.
 - **`agency-accessibility-auditor`**: Validates PDF tag trees, heading levels, and screen-reader accessibility under WCAG 2.1 AA.
 - **`agency-sre-site-reliability-engineer`**: Monitors headless Chromium context pool resource usage, memory thresholds, and automated recycling triggers.
+
+## Provenance
+
+Techniques below are distilled from upstream documentation read at the pinned commit; no upstream code, scripts, binaries, models or prose are vendored here.
+
+- `opendataloader-pdf` — upstream `opendataloader-project/opendataloader-pdf` · fork `rosaldo/opendataloader-pdf` @ `0888878a09cb2087137c373631d7664b09fd09a4` (main) · Licence: Apache-2.0 (root LICENSE + NOTICE; bundled JJ2000 under its own licence in THIRD_PARTY) · COMPLEMENTAR → deliverable 7.
+  - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd + semantic review at the pinned SHA.
+  - Guardrails: reference/code use is fine under Apache-2.0 with NOTICE kept; do not run the fork's `.agents/maintainer` scripts or `bench.sh` (read only); the CLI runs only via `uvx` at a pinned version.
+
+- `pdf_oxide` — upstream `yfedoseev/pdf_oxide` · fork `rosaldo/pdf_oxide` @ `4d4f3a8041ac17a7787af3063dff425441679f54` (main) · Licence: MIT OR Apache-2.0 (LICENSE-MIT + LICENSE-APACHE); the PDFOxide name and logo are trademarks, not licensed · ADOTAR → deliverable 8.
+  - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd.
+  - Guardrails: reference/technique only; never ship its `curl | sh` installer or its binaries; do not use the PDFOxide name or logo for our artefacts; if the package is ever a dependency, pin the version and keep checksum verification on.
+- `pdfme` — upstream `pdfme/pdfme` · fork `rosaldo/pdfme` @ `d72cbeea92ce31ad6bdf61bdddb7b376139dfa0d` (main) · Licence: MIT (vendored `packages/pdf-lib` also MIT) · ADOTAR → deliverable 9.
+  - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd (static, --no-llm) + semantic read at the pinned SHA.
+  - Guardrails: adopt the `@pdfme/*` packages at one pinned npm version; do not import `.cursor/skills`; treat input templates as untrusted data.

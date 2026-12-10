@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.18.0** (2026-12-10) · `feat` — distil three forks from the 2026-12-09 neogo-update round into the PDF engine architect: a round-trip structure audit with legacy auto-tagging, an inline geometry and text-layer probe, and a browser-free template path for fixed-layout forms
 - **v3.17.0** (2026-12-10) · `feat` — add the ai-short-drama and video-studio skills distilled from the 2026-12-09 neogo-update round, which turn a story into a short drama and run a whole video production through staged contracts, and document LongCat-Video in motion-studio as an optional generated-plate source that is never installed
 - **v3.16.0** (2026-12-10) · `feat` — distil four forks from the 2026-12-09 neogo-update round into the test automation engineer: real browsers driven through a pinned agent CLI, an Android observe-act loop, a last-resort anti-detection browser on own or authorized targets only, and a lightweight CDP engine for sweeps in its default build, with the OFL font guardrail in its provenance
 - **v3.15.0** (2026-12-10) · `feat` — distil six forks from the 2026-12-09 neogo-update round: the senior project manager shapes thin specs before splitting them, the UI designer measures colour, type and assets with a pinned offline design CLI and keeps vendor design systems opt-in, the email intelligence engineer syncs IMAP by UID and parses MIME with the go-imap and go-message libraries, and the senior secops engineer checks uploads by content type with a pinned magika
