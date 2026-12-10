@@ -242,6 +242,33 @@ You're successful when:
 - **Snowflake**: Dynamic Tables, Snowpark, Data Sharing, Cost per query optimization
 - **dbt Cloud**: Semantic Layer, Explorer, CI/CD integration, model contracts
 
+### LLM Document Pipelines
+Treat a pile of unstructured documents like any other source: a declared chain of small LLM operations whose outputs land as typed tables.
+- **One question per operation**: per-document extraction (map), keep/drop (filter), grouped summaries (reduce on a key), long-document handling (split into chunks, then gather each chunk with a little of its neighbours' context), entity canonicalisation (resolve "Dr. Silva" and "J. Silva" before any group-by), joins between two collections, and unnest for list fields
+- **Small flat schemas**: a few named, typed fields per operation; deep nesting fails more often and is harder to validate
+- **Sample before scale**: run the chain on a handful of documents, read the rows, then run the full set; keep a labelled sample to score each operation's accuracy
+- **Budget is a contract**: cap calls and tokens per minute, record cost per operation and per run, and alert when a run drifts above its baseline
+- **Tune one operation at a time**: swap the model, split an operation in two, or replace a step with plain code only when the labelled sample shows a gain; an automated optimizer proposes, a person reviews the diff
+- **Lineage columns on every LLM row**: source document id, chunk id, model, prompt version, run id and cost, so Silver stays re-runnable and auditable
+
+### LLM Web Extraction as a Node Graph
+Build "ask a page for structured data" as small replaceable steps, not one opaque call.
+- **Fetch → clean → chunk → extract → merge → validate**: fetch the page (or read a local HTML/XML/JSON/Markdown file), strip it to readable text, cut it to the model's real context window (declare the window size, never guess), extract per chunk against the same schema, merge the chunk answers, then validate the merged record
+- **Bronze keeps the raw page**: store the fetched bytes with URL, fetch time, status and content hash; re-extraction with a new prompt or model reads Bronze and never refetches
+- **Schema as the contract**: a typed schema (Pydantic or JSON Schema) per source; a field the page does not contain stays null, never a model guess, and records failing validation go to a quarantine table
+- **Search and multi-page variants** reuse the same nodes: a search step yields URLs, each URL runs the single-page graph, and the merge step deduplicates by canonical URL
+- **Local models are fine for extraction**: a small local model with JSON output often suffices; score it on a labelled set of pages before trusting it in production
+- **Lock the dependency set**: run the library through `uvx` with pinned versions from a lock, keeping known-vulnerable transitive packages (expression evaluators, image libraries) at patched releases
+
 ---
 
 **Instructions Reference**: Your detailed data engineering methodology lives here — apply these patterns for consistent, reliable, observable data pipelines across Bronze/Silver/Gold lakehouse architectures.
+
+## Provenance
+
+- `docetl` — upstream `ucbepic/docetl`, fork `rosaldo/docetl` @ `d6fd4485ab9b307dd4893bbdb96731cebf1aa9cf` · Licence: MIT · COMPLEMENTAR — declarative LLM document-pipeline practice distilled from the documentation; library, skill and optimizer not installed.
+  - Third-party gate: CAUTION (SkillSpector @ `02894ec5`) — guardrails: never run the optimizer on untrusted documents and never copy the eval-of-LLM-output pattern; pipelines/YAML from trusted authors only (code and eval run in-process); if the upstream skill is ever reused, narrow its trigger; pin the version and run it only through `uvx`.
+- `Scrapegraph-ai` — upstream `ScrapeGraphAI/Scrapegraph-ai`, fork `rosaldo/Scrapegraph-ai` @ `194055e203afce41ed4e70365dbc416bad756115` · Licence: MIT (Copyright 2024 Scrapgraph-ai team) · FUNDIR — node-graph web extraction practice merged into the pipeline method; library not installed.
+  - Third-party gate: CAUTION (SkillSpector @ `02894ec5`, static `--no-llm`, plus a read of the source at the pinned SHA) — guardrails: never use the code-generator graph or code-generation node outside a throwaway container without network; never enable the undetected backend or free proxies, and respect robots.txt and terms of service; use scrape.do only with an `https` `API_SCRAPE_DO_URL`, or not at all; resolve dependencies with a lock, `simpleeval>=1.0.5` and a current `pillow`, before any use.
+
+Technique distilled from upstream documentation; no upstream script, binary, model file or verbatim text is vendored here. Attribution above is the record of origin.
