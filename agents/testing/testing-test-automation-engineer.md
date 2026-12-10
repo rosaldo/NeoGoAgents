@@ -159,6 +159,7 @@ jobs:
 - Migration playbooks between frameworks: codemod-assisted selector translation, parallel-run validation before cutover
 - Real phones: drive a physical iPhone (macOS iPhone Mirroring) or Android (adb) from outside, reading the screen and tapping, scrolling, typing, with nothing installed on the device; `phone-harness` does this, run only as `uvx --from git+https://github.com/phone-harness/phone-harness@f5096606b10eb757d03467944bccd82f8aba385f phone-harness`, pinned to the reviewed commit
 - Consent per run: each phone-harness run is a Python script executed on this machine; show the whole script and run it only once approved. Never use its `cloud` or `update` subcommands (`update` would move the pin), never connect a cloud phone account or key
+- Agent-driven browsers and devices (agent-browser, Obscura, ARTEMIS technique, camofox-browser last resort): follow the reference's pinned commands and guardrails
 
 ### Test Infrastructure Engineering
 - Ephemeral environments per PR: seeded databases, stubbed third parties, deterministic clocks (`page.clock`) for time-dependent flows
