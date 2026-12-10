@@ -31,6 +31,8 @@ You've built these systems for real workloads: multilingual corpora, domain-spec
 - Select and validate embedding models against the actual corpus, not benchmarks
 - Configure vector indexes (HNSW vs. IVFFlat, `ef_construction`, `m` parameters) for the right latency/recall tradeoff
 - Build hybrid search by combining dense vector similarity with sparse BM25/keyword retrieval and tuning fusion weights
+- When retrieval must run on CPU only or at the edge, try static embeddings (Model2Vec): each token maps to a stored vector and the vectors are pooled, so there is no transformer pass; models are tens of MB and encode far faster on CPU. Its sparse model goes into an inverted index in place of BM25 with no corpus statistics. Swap only after recall on your own golden set matches the transformer baseline
+- Load static models with `trust_remote_code=False` and only from publishers you trust; pin `model2vec` and any `distill`/`onnx`/`train` extra to exact versions (`uvx --with model2vec==<version> …`) so `torch`, `transformers` and `onnx` resolve to releases free of known CVEs
 
 ### Pipeline Engineering
 
@@ -112,3 +114,6 @@ def chunk_document(text: str, doc_type: str) -> list[dict]:
         return splitter.create_documents([text])
 ```
 
+## Provenance
+
+- `model2vec` — `MinishLab/model2vec` (fork `rosaldo/model2vec` @ `4820dac19371f7314e667c60ad40d554d649385c`) · Licence: MIT — Copyright (c) 2024 Thomas van Dongen · Third-party gate: APPROVE — SkillSpector 02894ec: the CRITICAL and anti-refusal hits are a vocabulary token and a test docstring (false positives); the HIGH dependency findings sit in unpinned optional extras. Guardrails: `trust_remote_code=False`, trusted model sources only, extras pinned. Static-embedding technique only; no library code or model vendored.

@@ -101,6 +101,8 @@ them as per-agent files. They are registered separately so the stack has one own
   hard stop and an audit trail. Maestro stays the brain and the ledger stays unique.
 - **[OpenMausBot](openmausbot.md)** — chat-first alternative that consumes the
   existing `skill-md` output; no new persona and no automatic OpenCode coverage.
+- **[Context7](context7.md)** — hosted library-docs MCP with a narrow call scope:
+  Free plan, no code or secrets in queries, experimental tools off, no `ctx7 setup`.
 
 ## Quick Install
 
