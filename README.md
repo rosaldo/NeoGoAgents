@@ -179,6 +179,7 @@ Maestro runs a development pipeline in phases (PM, Architecture, Dev/QA loop, In
 
 | Skill | What it does |
 |---|---|
+| `ai-short-drama` | Turn a story into an episodic AI short drama: episodes, locked character looks, storyboard, voice lines |
 | `blender` | Blender asset work (modeling, lookdev, rigging, rendering, QA) with screenshot-backed checks |
 | `ensino` | Teach from current understanding to a goal, one checked reasoning step at a time |
 | `founder` | Pressure-test a business idea with board lenses and unit economics |
@@ -193,6 +194,7 @@ Maestro runs a development pipeline in phases (PM, Architecture, Dev/QA loop, In
 | `reverse-engineering` | Reverse engineer shipped binaries and packages from runtime evidence |
 | `strategy-council` | A three-round lens council on one hard business decision |
 | `video-analysis` | Shot-by-shot analysis of a reference video and a remake plan |
+| `video-studio` | Whole video production from a brief, staged with cost and approval gates |
 | `voice` | On-device speech and transcription (Moonshine), local dubbing backend |
 | `youtube` | YouTube scripts, packaging and channel strategy |
 
