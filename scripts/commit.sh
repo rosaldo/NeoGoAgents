@@ -207,6 +207,7 @@ gate() {
   run_check tests/skills/neogo-update/test_check_proposal.py
   run_check tests/skills/neogo-update/test_skill_md.py
   run_check tests/skills/neogo-update/test_round.py
+  run_check tests/skills/reverse-api/test_redact_har.py
 
   gate_wait
   echo "gate ok"
