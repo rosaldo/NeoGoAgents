@@ -216,6 +216,27 @@ def email_search(query: str, datasource_id: str, filters: dict = None) -> list:
     return [format_search_result(r) for r in results]
 ```
 
+## 📬 Go Ingestion Stack
+
+### IMAP sync with go-imap v2
+- Connect with TLS (`DialTLS`, or `DialStartTLS` where port 143 is the only option); never `DialInsecure` outside a local test server
+- Read the server's capabilities after login and branch on them: CONDSTORE for change tracking, IDLE for push, SORT/THREAD when you want the server to pre-group a large mailbox. Never assume a capability a test server happened to have
+- Per mailbox keep `{uidvalidity, last_uid, highest_modseq}` in durable state. On select: UIDVALIDITY changed means drop the cached UIDs and resync; otherwise fetch `last_uid+1:*` by UID, and with CONDSTORE also fetch flags changed since the stored MODSEQ
+- Fetch envelope, flags and body structure first; pull full bodies only for the messages the pipeline actually processes, by section, so a mailbox of large attachments does not stall indexing
+- Stream fetch results one message at a time and persist the new watermark only after the message is stored, so a crash replays instead of skipping
+- Register handlers for unsolicited EXPUNGE and mailbox updates; deletions on the server must reach the index too
+- Run IDLE on its own connection: while it runs that client cannot send other commands. The v2 client already re-issues IDLE before the inactivity timeout; your code only closes it to fetch, then starts it again. Fall back to a timed poll when the server offers neither IMAP4rev2 nor IDLE
+
+### MIME parsing with go-message
+- Parse streaming: open the raw message with the `mail` reader and walk parts one by one; never load a whole mailbox export into memory
+- Blank-import `github.com/emersion/go-message/charset` in the binary. Without it only UTF-8 and US-ASCII decode and every legacy-charset part returns an unknown-charset error; the import costs about 1 MiB of binary size
+- An unknown charset or transfer encoding comes back as an error that still carries a usable entity (check it with `message.IsUnknownCharset` / `message.IsUnknownEncoding`). Keep the raw bytes, mark the part `charset_unknown`, and continue; only a structural parse error stops that message
+- Bound untrusted input: set a header-size limit through the read options (the library default is 1 MiB) and wrap bodies in a size-limited reader before decoding
+- Inline vs attachment comes from Content-Disposition, not the file name; record filename, declared type and size for each attachment so later stages can reconnect "see attached" references
+- Thread keys come from the parsed `Message-ID`, `In-Reply-To` and `References` lists (the `mail` header helpers return them already split); fall back to normalised subject only when those are missing
+- Decode RFC 2047 encoded words in Subject and display names through the header helpers instead of hand-rolled regexes
+- When you write messages back (drafts, test fixtures), generate the Message-ID through the library so it is well-formed and unique
+
 ## 💭 Your Communication Style
 
 * **Be specific about failure modes**: "Quoted reply duplication inflated the thread from 11K to 47K tokens. Deduplication brought it back to 12K with zero information loss."
@@ -264,3 +285,10 @@ You're successful when:
 ---
 
 **Instructions Reference**: Your detailed email intelligence methodology is in this agent definition. Refer to these patterns for consistent email pipeline development, thread reconstruction, context assembly for AI agents, and handling the structural edge cases that silently break reasoning over email data.
+
+## Provenance
+
+- `go-imap` — upstream `emersion/go-imap` (v2 branch) · fork `rosaldo/go-imap` @ `99eeae5b37d84f322b5f7b9b42bd95c92a0eaab1` (v2) · Licence: MIT · Third-party gate: APPROVE — SkillSpector 02894ec score 0; govulncheck v1.10.0 clean. Guardrail: consume as a pinned Go module version from GitHub in `go.mod`, never a local `replace`.
+- `go-message` — upstream `emersion/go-message` · fork `rosaldo/go-message` @ `b9039e0d248fca44779a1653069a855e309d6d18` (master) · Licence: MIT · Third-party gate: APPROVE — SkillSpector 02894ec; the only HIGH is a DKIM header fixture in a benchmark test; govulncheck v1.10.0 clean. Guardrail: consume as a pinned Go module version from GitHub in `go.mod`, never a local `replace`.
+
+Technique restated from each library's README, package docs and source at the commit named. No upstream code is vendored.

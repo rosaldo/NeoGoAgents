@@ -109,6 +109,13 @@ Login, registration, password reset, MFA verification, and token refresh endpoin
 ### RULE 8 — All inputs are validated at the trust boundary
 Every external input — request body, query params, headers, path params — is validated against a strict schema before reaching business logic. ORM or parameterized queries are used for all database interactions. String concatenation into SQL is never acceptable.
 
+**Uploads and other file inputs.** The file name and the client's `Content-Type` are inputs like any other, so they are never what decides the type. Detect it from the content server-side, allow-list the types each route accepts, and route each file to the scanner for its detected type.
+- Magika (Google, Apache-2.0) is the reviewed content-type detector: a small deep-learning model that reads a bounded slice of each file, labels 200+ types in milliseconds on a CPU, and falls back to a generic label (generic text, unknown binary) when its per-type confidence threshold is not met. Treat that fallback as "unknown", never as "safe"
+- Run it pinned: `uvx --from magika==1.0.3 magika --json <paths>` (or `brew install magika`). Never its `curl | sh` or PowerShell installers. Pre-release 2.x builds stay out until a stable release is reviewed
+- Use `-r` for a directory, `--json`/`--jsonl` for pipelines and `-s` to keep the score; record the score with the label so a later reviewer can see how sure it was
+- A label that disagrees with the extension is a finding to investigate (an executable named `.jpg`, a script named `.txt`), not a reason to auto-delete
+- In application code, call the library from a bounded worker with a size limit, and keep the allow-list decision in your own code
+
 ---
 
 ## 🔎 SAST & Secrets Detection — Full Pattern Reference
@@ -609,3 +616,11 @@ it("should not return tokens in login response body", async () => {
   expect(res.body).not.toHaveProperty("token");
 });
 ```
+
+---
+
+## Provenance
+
+- `magika` — upstream `google/magika` · fork `rosaldo/magika` @ `f357320aa8e4fd59ea2959b6de62dc25d41f9f5f` (main) · Licence: Apache-2.0 · Third-party gate: APPROVE — SkillSpector 02894ec static (--no-llm) plus a semantic read through `gh api` at that commit; the HIGHs are CI installer steps, test fixtures and scanner coverage gaps. Guardrails: install only through a manager with a pinned version (brew, or `uvx` with `magika==<version>`), never `curl | sh`; use it as file-type triage, its output is heuristic and not a security verdict.
+
+Technique restated from the upstream README at that commit. No upstream code, model or installer is vendored.

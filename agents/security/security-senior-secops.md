@@ -143,3 +143,10 @@ GET /reset-password?token=eyJhbGc...
 POST /login?password=...
 ```
 
+#### Category 10 — Trusting the Declared File Type (HIGH)
+```javascript
+// HIGH — upload accepted on the name or the client's Content-Type alone
+if (file.originalname.endsWith(".pdf")) store(file);
+if (req.headers["content-type"] === "image/png") process(body);
+```
+Identify the type from the bytes on the server, compare it with what the route allows, and reject a mismatch. Content-based detection is a triage signal, not a verdict: a file that passes still goes to the scanner its type calls for. Tooling in the reference (RULE 8).
