@@ -109,6 +109,12 @@ class CheckProposalTest(unittest.TestCase):
         # canary: a pending item whose fork changed showed only the new verdict
         self.assertFails("- Gate: REJECT, was CAUTION — skillspector", "- Gate: REJECT — skillspector", "before and now")
 
+    def test_a_pending_item_may_have_no_priority_yet(self):
+        # canary: the order line only accepted P0..P3, so an owner-decided item with priority unset failed
+        run = self.lint(EXAMPLE.replace("- Order: 1 — P2", "- Order: 1 — unset", 1))
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertFails("- Order: 1 — P2", "- Order: 1 — P4", "order must read")
+
     def test_pending_items_are_in_recommended_order(self):
         self.assertFails("- Order: 2 — P3", "- Order: 3 — P3", "recommended order")
 

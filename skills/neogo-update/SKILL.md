@@ -72,7 +72,7 @@ Apply in order; the first rule that decides ends the evaluation, and the item's 
 | R10 | Runtime: Python only through `uvx`; an unpinned dependency gets the guardrail "pin it". |
 | R11 | Upstream health: gone, archived or too far diverged ⇒ lower priority and say so. |
 
-Each item yields `decision`, `destination`, `target`, `ports`, `priority` (P0–P3), `effort` (low, medium, high) and a one-line `rationale`. A removed item that was integrated keeps its attribution: propose whether the technique stays, never deleting it unasked.
+Each item yields `decision`, `destination`, `target`, `ports`, `priority` (P0–P3, or `unset` when the owner decides the item but leaves its priority open: it is ordered after P3 and the next proposal suggests one), `effort` (low, medium, high) and a one-line `rationale`. A removed item that was integrated keeps its attribution: propose whether the technique stays, never deleting it unasked.
 
 ## Files
 

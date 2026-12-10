@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.11.0** (2026-12-10) · `feat` — record the owner decisions of the 2026-12-09 neogo-update round in the provenance ledger (gate, fork commit and licence class of every item, the most restrictive of root and subfolders, obscura as a font licence) and accept an unset priority, ordered after the lowest one, for items decided without one
 - **v3.10.0** (2026-12-09) · `feat` — neogo-update gate reads the licence from the snapshot when the API has none: canonical texts only count as free licences (modified texts are restricted), licence texts in subdirs, licenses/ dirs and licence-like .txt/.md files are listed with an effective class and warnings, OFL is its own font class, and a repo without a root licence is flagged
 - **v3.9.1** (2026-12-09) · `test` — adapter registration tests match the repo path exactly, not as a prefix of a sibling path such as a TMPDIR
 - **v3.9.0** (2026-12-09) · `feat` — neogo-update lists decided items never delivered every round: pending route (renamed items stay pending, previous verdict shown), a Decided, not delivered section in the proposal, and a required pt-BR copy checked by check-proposal

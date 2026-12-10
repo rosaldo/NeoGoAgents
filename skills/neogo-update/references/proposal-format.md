@@ -33,7 +33,7 @@ a proposal that fails it is not delivered.
     ⇒ `## Decided, not delivered`, every round until delivered; never "Changed, no action".
 - `## Decided, not delivered` (in the pt-BR copy for the owner: `## Decididos e não
   entregues`) is always present (`None.` when empty). One `### <name> — pending` block per
-  item, listed in the recommended order (priority P0 first, then lower effort), each with:
+  item, listed in the recommended order (priority P0 first, `unset` after P3, then lower effort), each with:
   - `- Ledger:` the recorded decision, destination and `target`.
   - `- Gate:` the verdict: the new one when detect set `needs_gate` (never gated, or the fork
     changed since), else the ledger's `gate`, saying so. An item whose fork changed (detect
@@ -44,6 +44,8 @@ a proposal that fails it is not delivered.
   - `- Cost:` `fixed <USD>/month · usage <USD> · who pays <who> · source <URL, date>`, the
     same rules as an option (`not verified`, `n/a` and `—` included).
   - `- Order:` `<n> — <priority> · effort <effort>`, from the ledger; `n` runs 1, 2, 3…
+    A `unset` priority (the owner decided the item but left its priority open) is ordered
+    after P3, and the proposal suggests a P0–P3 for it in that item's text.
   - `Owner decision:` `deliver now`, `keep pending` or `change decision`. Gate `REJECT` ⇒
     the only choice is to change the decision to `NAO_INTEGRAR` (R1); nothing is delivered.
   - Whatever the owner chooses, the pipeline records in the ledger the `gate`, `fork_sha`,

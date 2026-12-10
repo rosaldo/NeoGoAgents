@@ -37,7 +37,7 @@ PENDING = "## Decided, not delivered"
 PENDING_LINES = ("- Ledger:", "- Gate:", "- Licence:", "- Cost:", "- Order:")
 PENDING_CHOICES = ("deliver now", "keep pending", "change decision")
 COST = re.compile(r"- Cost: fixed (?P<fixed>.+?) · usage (?P<usage>.+?) · who pays (?P<payer>.*?) · source (?P<source>.+)$")
-ORDER = re.compile(r"- Order: (\d+) — P[0-3] · effort (?:low|medium|high)\b")
+ORDER = re.compile(r"- Order: (\d+) — (?:P[0-3]|unset) · effort (?:low|medium|high)\b")
 
 
 def cells(line):
@@ -145,7 +145,7 @@ def check_pending(title, lines, start, problems, orders):
     if order:
         m = ORDER.match(order)
         if not m:
-            problems.append(f"line {start}: {title}: order must read '- Order: <n> — P0..P3 · effort low|medium|high'")
+            problems.append(f"line {start}: {title}: order must read '- Order: <n> — P0..P3|unset · effort low|medium|high'")
         else:
             orders.append(int(m.group(1)))
     decision = first("Owner decision:")

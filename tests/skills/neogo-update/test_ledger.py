@@ -5,8 +5,11 @@ plus the items each applied neogo-update round added.
 
 The expected counts are the matrix's own totals (184 rows) plus the 2026-12-05
 round (34 new items: 10 COMPLEMENTAR/EXPANSAO, 2 FUNDIR/SKILL, 22
-NAO_INTEGRAR/REFERENCIA); a change that drops, duplicates or reclassifies an
-item changes one of them, so each applied round updates them on purpose.
+NAO_INTEGRAR/REFERENCIA) and the 2026-12-09 round (7 new items: 5
+COMPLEMENTAR/EXPANSAO, 1 COMPLEMENTAR/INTEGRACAO, 1 NAO_INTEGRAR/REFERENCIA; 5
+decided items moved to NAO_INTEGRAR/REFERENCIA: 2 ADOTAR/EXPANSAO, 1
+FUNDIR/EXPANSAO, 2 FUNDIR/SKILL); a change that drops, duplicates or reclassifies
+an item changes one of them, so each applied round updates them on purpose.
 """
 import collections
 import json
@@ -15,8 +18,8 @@ import unittest
 from pathlib import Path
 
 LEDGER = Path(__file__).resolve().parents[3] / "docs" / "provenance" / "forks.json"
-DECISIONS = {"ADOTAR": 66, "FUNDIR": 36, "COMPLEMENTAR": 27, "NAO_INTEGRAR": 89}
-DESTINATIONS = {"REFERENCIA": 84, "EXPANSAO": 65, "SKILL": 36, "INTEGRACAO": 31, "AGENTE": 2}
+DECISIONS = {"ADOTAR": 64, "FUNDIR": 33, "COMPLEMENTAR": 33, "NAO_INTEGRAR": 95}
+DESTINATIONS = {"REFERENCIA": 90, "EXPANSAO": 67, "SKILL": 34, "INTEGRACAO": 32, "AGENTE": 2}
 KEYS = {"upstream", "fork", "upstream_sha", "fork_sha", "fork_branch", "rosaldo_check", "decision", "destination", "target", "ports", "priority",
         "effort", "technique", "rationale", "licence", "gate", "delivered_in", "evaluated"}
 
@@ -28,7 +31,7 @@ class LedgerTest(unittest.TestCase):
 
     def test_every_matrix_row_is_an_item(self):
         self.assertEqual(2, self.ledger["schema"])
-        self.assertEqual(218, len(self.items))
+        self.assertEqual(225, len(self.items))
 
     def test_classification_counts_match_the_matrix(self):
         self.assertEqual(DECISIONS, dict(collections.Counter(i["decision"] for i in self.items.values())))
@@ -43,11 +46,11 @@ class LedgerTest(unittest.TestCase):
             self.assertRegex(item["upstream"], r"^[\w.-]+/[\w.-]+$", name)
             if item["upstream_sha"] is not None:
                 self.assertRegex(item["upstream_sha"], r"^[0-9a-f]{40}$", name)
-            self.assertIn(item["priority"], {"P0", "P1", "P2", "P3"}, name)
+            self.assertIn(item["priority"], {"P0", "P1", "P2", "P3", "unset"}, name)
             self.assertIn(item["effort"], {"low", "medium", "high"}, name)
 
     def test_fork_fields_come_together_and_are_never_invented(self):
-        # schema 2 migration: the 218 schema-1 items keep their UPSTREAM sha and have no fork sha yet
+        # schema 2: the 218 schema-1 items keep their UPSTREAM sha; fork sha and branch come together once a round evaluates the fork
         for name, item in self.items.items():
             self.assertEqual(item["fork_sha"] is None, item["fork_branch"] is None, name)
             if item["fork_sha"] is not None:
@@ -69,6 +72,11 @@ class LedgerTest(unittest.TestCase):
             self.assertRegex(gate["licence_class"], r"^[a-z-]+: ", name)
             if gate["tool"] is not None:
                 self.assertRegex(gate["tool"], r"^\S+@[0-9a-f]{7,40}$", name)
+
+    def test_the_2026_12_09_new_items_have_no_priority_yet(self):
+        # canary: the owner left their priority open; a P0..P3-only schema rejected "unset"
+        for name in ("colibri", "context7", "gemini-mcp", "laws-of-ux-skills", "model2vec", "reanimate", "strix"):
+            self.assertEqual("unset", self.items[name]["priority"], name)
 
     def test_descriptions_are_not_copied(self):
         # en/pt live in forks-index/data/descriptions.tsv; the ledger never duplicates them
