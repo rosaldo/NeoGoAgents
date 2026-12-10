@@ -180,14 +180,18 @@ Maestro runs a development pipeline in phases (PM, Architecture, Dev/QA loop, In
 | Skill | What it does |
 |---|---|
 | `blender` | Blender asset work (modeling, lookdev, rigging, rendering, QA) with screenshot-backed checks |
+| `ensino` | Teach from current understanding to a goal, one checked reasoning step at a time |
 | `founder` | Pressure-test a business idea with board lenses and unit economics |
+| `game-modding` | Mod single-player/offline games the user owns; never anti-cheat or DRM |
 | `gamedev` | Route a game-development request to one engine and a minimal set of tasks |
 | `google-cloud` | Google Cloud onboarding, auth and design with check-before-mutate |
 | `instagram` | Write and audit Reels and carousels; read account insights |
+| `lead-gen-maps` | Local-business lead lists from terms-compliant map sources, LGPD-aware |
 | `maestro` | Wear the Maestro persona in the main session |
 | `motion-studio` | Short motion-graphics videos rendered from code |
 | `mudanca-minima` | The smallest complete change, then a plain-language review |
 | `reverse-engineering` | Reverse engineer shipped binaries and packages from runtime evidence |
+| `strategy-council` | A three-round lens council on one hard business decision |
 | `video-analysis` | Shot-by-shot analysis of a reference video and a remake plan |
 | `voice` | On-device speech and transcription (Moonshine), local dubbing backend |
 | `youtube` | YouTube scripts, packaging and channel strategy |
