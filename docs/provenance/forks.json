@@ -103,7 +103,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Distil prose only (songwriting guide, API usage); no scripts, weights or lockfiles copied; Any reuse of the API scripts: key via header, never URL query; destinations limited to the documented hosts; No curl|sh installer advice carried into Agency text; point to a pinned uv install instead; Skills use allowed-tools Bash with broad music triggers: narrow triggers before any install"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "2026-12-05"
     },
     "agent-browser": {
@@ -132,7 +132,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Pin the CLI version (npm i -g agent-browser@<version reviewed>) and review 'skills get core' output of that version before use; Use --content-boundaries; treat page text as untrusted; Do not expose the auth vault/state persistence to real credentials without the owner's consent; Do not deploy the docs/ site (vulnerable next)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.16.0 fb95434",
       "evaluated": "baseline"
     },
     "agent-orchestrator": {
@@ -190,7 +190,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reuse as reference/prose (spec-shaping and standards commands); MIT, attribution kept; If the install scripts are ever used, run them in a throwaway project and review the target paths first"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "Agent-Reach": {
@@ -270,7 +270,7 @@
         "licence_class": "unknown: doc, reference",
         "guardrails": "Licence NOASSERTION: doc/reference only (prompt-design ideas for short-drama pipelines); Do not run or deploy the app without updating the flagged dependencies; Prompt templates may be paraphrased, not copied verbatim"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.17.0 b7c5f7c",
       "evaluated": "baseline"
     },
     "ai-weekend-builds": {
@@ -373,7 +373,7 @@
         "licence_class": "unknown: doc, reference",
         "guardrails": "Licence NOASSERTION: doc/reference only, no code or hooks copied; Never install its .claude/settings.json hooks or the monitor hooks; if studied, AIOX_MONITOR_URL must stay loopback; No mcp add/link commands run from it against the owner real ~/.claude.json; Prompt-steering hook (synapse on UserPromptSubmit) is a pattern to read, not to adopt"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.0 2fce936",
       "evaluated": "baseline"
     },
     "airhand": {
@@ -519,7 +519,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reuse as reference/prose (Apache-2.0, NOTICE kept); no daemon, MCP server or playground run on the owner machine; If ever run: loopback only, no webhook env vars set, no docker.sock mount, command tool behind approval; Update cross-spawn before any showcase UI use"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.16.0 fb95434",
       "evaluated": "baseline"
     },
     "arweave-js": {
@@ -570,7 +570,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Use as a library/reference code only; do not install its .claude/skills; Do not run the assistant-ui setup-agent flow (remote, mutable agent instructions); never with --unattended; Do not commit OPENAI_API_KEY from demo routes; keep keys in env"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "astryx": {
@@ -599,7 +599,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Pin @astryxdesign/cli to a reviewed version; Narrow the trigger or install only in projects that use Astryx (the skill itself says to keep the existing UI stack); Do not let it override the Agency's design skills (impeccable) by default"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "awesome-gamedev-agent-skills": {
@@ -708,7 +708,7 @@
         "licence_class": "unknown: doc, reference (Cargo.toml says MIT OR Apache-2.0, not confirmed)",
         "guardrails": "Use as reference/doc until the owner confirms the licence (Cargo.toml says MIT OR Apache-2.0; gate says NOASSERTION); If the skill/MCP is ever installed: every pyaddin_run needs explicit user approval; run only on a scratch model; Do not run bimcraft-cli skill install or claude mcp add automatically; the owner installs"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "bitchat-android": {
@@ -782,7 +782,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/prose or code under MIT with attribution; not an agent extension; Any build or model download runs in a sandbox, never on the owner host; model weights carry their own licence"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.20.0 2040b31",
       "evaluated": "baseline"
     },
     "bla": {
@@ -864,7 +864,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Do not install the webui extra (open-webui 0.10.2) without bumping past the advisories; Agent demo and logproxy only in a sandbox; transcripts may hold tool results, and UPSTREAM_KEY goes to whatever UPSTREAM_URL is set; Reuse as code/doc/reference under Apache-2.0 with attribution; model weights carry their own licence"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.20.0 2040b31",
       "evaluated": "baseline"
     },
     "cal.diy": {
@@ -922,7 +922,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Set CAMOFOX_CRASH_REPORT_ENABLED=false (or own CAMOFOX_CRASH_REPORT_URL) before any run; Use only on sites whose terms allow automated access; owner decides on bot-detection bypass; Run in a container bound to 127.0.0.1 with API key set; never import the owner real-browser cookies; Bump cross-spawn in mcp/ lockfile"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.16.0 fb95434",
       "evaluated": "baseline"
     },
     "Cap": {
@@ -1009,7 +1009,7 @@
         "licence_class": "restricted: doc, reference (root Apache-2.0; ee/ and web/src/ee/ proprietary)",
         "guardrails": "Do not copy anything from ee/ or web/src/ee/: proprietary licence; reuse only Apache-2.0 paths; If deployed: remove the NOPASSWD sudoers line from the image and do not use hostPath from k8s.yaml; Upgrade coraza, otel, aws-sdk-go-v2, go-redis and gorilla/websocket before any deploy that relies on the WAF; Restrict who can set custom HTML (admin only) and treat it as trusted-admin input; If its MCP server (controllers/mcp_server.go) is ever connected to an agent, review its tool descriptions separately"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "ccxt": {
@@ -1363,7 +1363,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "GPL-3.0: no code copied into Agency or proprietary repos; reference/ideas only; If run: bind 127.0.0.1; custom nodes run arbitrary Python, install none unreviewed"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "Concat": {
@@ -1450,7 +1450,7 @@
         "licence_class": "restricted: doc, reference (root MIT; showcase/ CopilotKit Source Available License, examples/showcases/a2ui-playground/src/vendor/transitions/ custom licence)",
         "guardrails": "Set COPILOTKIT_TELEMETRY_DISABLED=true in any use; Exclude showcase/ and the vendored transitions skill from any copy; Reference only; MIT attribution for code from packages/; Never copy showcase/ (source-available) or examples/showcases/a2ui-playground/src/vendor/transitions/ (custom licence)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "craft-anything": {
@@ -1479,7 +1479,7 @@
         "licence_class": "restricted: doc, reference (root MIT OR Apache-2.0; docs/brand/ brand licence)",
         "guardrails": "Reference only; keep brand assets out; Saved site sign-ins stay local; forget them after use; Treat as early-alpha agent app: no run on the owner's main profile/HOME; Never copy docs/brand/ (restricted brand licence)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.23.0 623afc1",
       "evaluated": "baseline"
     },
     "crm-ia-club": {
@@ -1559,7 +1559,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Do not trust committed binaries: rebuild or fetch from upstream vendors with checksums; Do not import .agent-hooks or .agents/skills into Agency configs without separate review; Reference only"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "day-trader-skill": {
@@ -1610,7 +1610,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Build from the pinned SHA or Cargo.lock, not cargo install of latest; Pre-place the rmbg model with a known hash instead of the consented curl download if rmbg is used"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "docetl": {
@@ -1640,7 +1640,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Never run the optimizer on untrusted documents; never copy the eval-of-LLM-output pattern; Pipelines/YAML from trusted authors only (code/eval run in-process); If the skill is reused, narrow its trigger"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.20.0 2040b31",
       "evaluated": "baseline"
     },
     "Dodaios": {
@@ -1669,7 +1669,7 @@
         "licence_class": "permissive: code, doc, reference (bundled third_party/* keep MIT/Apache)",
         "guardrails": "Reference/patterns only; do not install the desktop app with agent permissions; Do not copy the unattended self-change loop or Codex token reuse into Agency artifacts; Any code borrowed: Apache-2.0 notice; third_party/* and bundled assets keep their own MIT/Apache licences"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.0 2fce936",
       "evaluated": "baseline"
     },
     "dotenvx": {
@@ -1889,7 +1889,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/tooling only; install foundry binaries from pinned releases, not curl | bash foundryup; Do not run .github/scripts or benches"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.22.0 bf2c770",
       "evaluated": "baseline"
     },
     "freebuff": {
@@ -2088,7 +2088,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Consume as a pinned Go module version from GitHub (go.mod), never a local replace"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "go-ipfs-api": {
@@ -2139,7 +2139,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Consume as a pinned Go module version from GitHub (go.mod), never a local replace"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "go-sasl": {
@@ -2213,7 +2213,7 @@
         "licence_class": "restricted: doc, reference (MIT only up to v2.3.2; commercial dual licence)",
         "guardrails": "Licence AGPL-3.0: doc/reference only per gate; no code into NeoGoAgents without the commercial licence or AGPL compliance; Strip .claude/.codex/.gemini settings and hooks before opening the kit in any agent; Run engine only in Docker bound to 127.0.0.1; owner decides on Google terms and email harvesting"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.13.0 9182bee",
       "evaluated": "baseline"
     },
     "google-skills": {
@@ -2418,7 +2418,7 @@
         "licence_class": "restricted: doc, reference (root Apache-2.0; third_party/wb_runner under restricted WorkBuddy terms)",
         "guardrails": "Use only as a technique reference for agents-orchestrator; do not copy third_party/wb_runner or run the harness; If ever run: litellm above the CVE versions and the bridge on 127.0.0.1; Plugins generated by the evolutionary loop need human review before loading"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.0 2fce936",
       "evaluated": "baseline"
     },
     "harvey": {
@@ -2557,7 +2557,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Pin version/SHA when referencing; treat input spreadsheets as untrusted data"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "hyperframes": {
@@ -2615,7 +2615,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Do not create the always-on flag unless injection into every session is wanted; Clashes in style with ponytail if both are active"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.23.0 623afc1",
       "evaluated": "baseline"
     },
     "impeccable": {
@@ -2762,7 +2762,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "The skill is only useful with the LearnHarness app installed; it points at the personal data folder, read-only; Do not reuse code (AGPL); App: update brace-expansion if it is run"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.13.0 9182bee",
       "evaluated": "baseline"
     },
     "lemo-opuscar": {
@@ -2953,7 +2953,7 @@
         "licence_class": "permissive: code, doc, reference (code only; weights licence not verified)",
         "guardrails": "Stay a documented motion-studio option, not installed (as decided); If run: isolated environment via uvx/uv, torch/transformers above the CVE versions, weights only from the official meituan-longcat repo on HF; The licence of the Hugging Face weights was not verified; check it before commercial use"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.17.0 b7c5f7c",
       "evaluated": "baseline"
     },
     "LongCat-Video-Avatar": {
@@ -3005,7 +3005,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Install only through a package manager with a pinned version (brew, or uvx magika==<version>), never curl|sh; Use as a file-type triage tool; its output is a heuristic, not a security verdict"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.15.0 79acd44",
       "evaluated": "baseline"
     },
     "mailflare": {
@@ -3085,7 +3085,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Vendor a pinned version; remove/ignore the 'Checking for Updates' section of AGENTS.md (no remote fetch or automatic git pull); CLIs in tools/ only with the owner's keys and on explicit request; Do not run .github/scripts"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.23.0 623afc1",
       "evaluated": "baseline"
     },
     "mc": {
@@ -3136,7 +3136,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "Require human confirmation before print_3mf/start (heating and physical motion); Do not run code-CAD without bwrap/Seatbelt available; FULU bridge only by owner decision; Container without --network host outside the printer's LAN"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "meetily": {
@@ -3165,7 +3165,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Use only as a UX/privacy reference for voice-ai-integration-engineer; do not install the app; When citing it as privacy-first, note the opt-in PostHog telemetry with an embedded key; If run: update pydantic-ai and python-multipart; the backend/whisper.cpp submodule tracks the develop branch (not pinned)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "memanto": {
@@ -3435,7 +3435,7 @@
         "licence_class": "font: font files, doc, reference (root Apache-2.0; crates/obscura-render/assets/ fonts OFL-1.1)",
         "guardrails": "Default build only (no stealth feature) and never --stealth: bypassing third-party anti-bot protection is forbidden; CDP only on 127.0.0.1; respect sites' robots/ToS; Do not run the fork's workflows; Fonts in crates/obscura-render/assets/ are OFL-1.1: reuse only as font files under OFL (keep the licence, never sold alone), never as code"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.16.0 fb95434",
       "evaluated": "baseline"
     },
     "omarchy": {
@@ -3487,7 +3487,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "GPL-3.0: doc/reference only, no code copied into our repos; Do not install the Claude plugin into the owner's ~/.claude (hooks on every prompt); if testing, fake HOME and OMNIGET_MCP_URL on loopback only; Do not install the Chrome extension in the owner's browser (access to social-network cookies)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "OmniRoute": {
@@ -3597,7 +3597,7 @@
         "licence_class": "permissive: code, doc, reference (some subfolders carry their own licence: check per file)",
         "guardrails": "Reference/doc or selective code copy only; never run .agents/setup, .agents/resume or any .agents/skills script; Do not install openclaw .agents skills into the Agency without a separate per-skill review; Before copying code from a subfolder, check that folder licence (several differ from root MIT)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.0 2fce936",
       "evaluated": "2026-12-05"
     },
     "opencode": {
@@ -3676,7 +3676,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/code use fine under Apache-2.0 with NOTICE kept; Do not run .agents/maintainer scripts or bench.sh from the fork; read only"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.18.0 42f4e39",
       "evaluated": "baseline"
     },
     "openfilm": {
@@ -3836,7 +3836,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "AGPL: doc/reference only; do not copy code or SKILL.md into NeoGoAgents; rewrite the technique; Selective import per skill, each with its own gate; vendored parts (HeyGen, digitalsamba, vercel, manim): check the origin licence; Never follow third-party CLIs' curl|bash; remove self-edit/PR invitations when adapting; Paid-API skills require a declared cost and the owner's key"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.17.0 b7c5f7c",
       "evaluated": "baseline"
     },
     "openproject": {
@@ -3923,7 +3923,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Pin to a released tag when used as Solidity dependency; Do not run husky hooks or scripts/ from the fork"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.22.0 bf2c770",
       "evaluated": "baseline"
     },
     "OpnForm": {
@@ -3952,7 +3952,7 @@
         "licence_class": "restricted: doc, reference (api/app/Enterprise/ proprietary)",
         "guardrails": "Reference/doc only: AGPL-3.0 code must not be copied into proprietary or closed Agency code; Never use api/app/Enterprise/ code; Do not run deploy/ scripts or install the .agents/.cursor skills from the fork"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "orca": {
@@ -3981,7 +3981,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/code reuse fine under MIT; keep bundled third-party notices; Any reuse of the cookie-import code must stay local and owner-triggered; Do not run the Electron app or config/scripts from the fork"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.0 2fce936",
       "evaluated": "baseline"
     },
     "orca-plugins": {
@@ -4098,7 +4098,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/code reuse fine under Apache-2.0; If pdfjs-dist is reused, upgrade past the version covered by GHSA-hq66-cqwq-w95j; Paca plugins run with MCP tool access: review any plugin separately before use"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "paperclip": {
@@ -4156,7 +4156,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Use as reference/technique for the PDF engine agent; do not ship the curl|sh installer or its binaries; Do not use the PDFOxide name/logo for our own artefacts (trademark policy); If the crate is ever pulled as a dependency, pin a version and keep checksum verification on"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.18.0 42f4e39",
       "evaluated": "baseline"
     },
     "pdfme": {
@@ -4185,7 +4185,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Adopt the @pdfme/* library at a pinned npm version; do not import .cursor/skills; Treat input templates as untrusted data"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.18.0 42f4e39",
       "evaluated": "baseline"
     },
     "phone-harness": {
@@ -4287,7 +4287,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference/technique only for the Solidity agent; if ponder is ever run, set PONDER_TELEMETRY_DISABLED=true; Do not run ponder with drizzle-orm 0.41.0 against untrusted schema/table names; require an upstream version with the CVE fixed"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.22.0 bf2c770",
       "evaluated": "baseline"
     },
     "ponytail": {
@@ -4382,7 +4382,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "When porting the pattern to the frontend agent, require sanitising rich-text/page data (e.g. DOMPurify) before the fallback renderer when authors are untrusted; next-ai recipe is a paid third-party service: not part of the reference"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "quivr": {
@@ -4464,7 +4464,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Reference for the frontend agent; note that the enhanced provider sends wallet addresses to Rainbow when its API key is set; Do not reuse examples/ vendored contracts as our code"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "rankme.fast": {
@@ -4493,7 +4493,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "AGPL-3.0: use only as reference for the SEO/AEO agent; do not copy code, prompts or .claude/rules text verbatim into NeoGoAgents; Do not import its .claude/rules or CLAUDE.md as our rules (project-specific instructions)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "rea": {
@@ -4610,7 +4610,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "When building skills/clone-app, narrow the triggers (drop \"how does X work\", \"make it look like X\"); Keep the clean-room and ToS rules verbatim in meaning; deploy/payment steps stay user-driven; Do not install the plugin as-is; port the technique into our own skill"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.23.0 623afc1",
       "evaluated": "baseline"
     },
     "reverse-api-engineer": {
@@ -4639,7 +4639,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Port only the HAR-to-typed-client technique into skills/reverse-api; do not port the stealth/anti-detection layer; Redact Cookie/Authorization/Set-Cookie and tokens from HAR before any LLM sees it; Use only on own accounts or APIs the user is authorised to integrate; respect site ToS; Never run the Hermes curl|bash installer; do not link agent credential files"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.23.0 623afc1",
       "evaluated": "baseline"
     },
     "reverse-engineer-marketing": {
@@ -4697,7 +4697,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Narrow the SKILL.md trigger (drop 'should I do X'); Do not use newroaster/portrait.mjs, or only with KIE_AI_API_KEY in env and an isolated cwd (no other projects' .env above it); Do not send third parties' photos to kieai.redpandaai.co without consent; Persona outputs labelled as simulation, never attributed to the real person"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.13.0 9182bee",
       "evaluated": "baseline"
     },
     "rtk": {
@@ -4777,7 +4777,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Use as reference/code; enable the global keyboard hook only when the product really needs a hold-to-talk shortcut"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "scalar": {
@@ -4828,7 +4828,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Do not use CodeGeneratorGraph/GenerateCodeNode outside a disposable container without network; Do not enable the undetected backend or free proxies; respect robots/ToS; scrape.do only with an https URL (API_SCRAPE_DO_URL), or not at all; Resolve deps with a lock and simpleeval>=1.0.5 / current pillow before use"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.20.0 2040b31",
       "evaluated": "baseline"
     },
     "seaweedfs": {
@@ -4990,7 +4990,7 @@
         "licence_class": "restricted: doc, reference (root Apache-2.0; external_libs/eigen MPL-2.0)",
         "guardrails": "Consume the published package pinned to a version, not git@main; Do not run the Makefile/dev Docker targets (--network host, --allow-root) on shared hosts; Eigen submodule (external_libs/eigen, MPL-2.0) applies if the C++ sources are redistributed"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "streamlit-example": {
@@ -5099,7 +5099,7 @@
         "licence_class": "restricted: doc, reference (MIT only for code before 2026-11-04)",
         "guardrails": "Self-host the API: never send received SMS/2FA codes to api.textbee.dev; Use the 'store' build (no self-update), or build pinned from source; Keep web analytics providers disabled; AGPL-3.0: as a network service, any modification must be published; doc/reference only unless the owner accepts that"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "tmux": {
@@ -5261,7 +5261,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Install only on a gaming machine/VM, never the work environment (DLL injection, mouse/keyboard automation); Pin UM_KB_REPO to a reviewed fork/commit or turn kb sync off; Paid APIs (fal, Sprixen) only with explicit approval; Keep the rule of never touching online games with anti-cheat"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.13.0 9182bee",
       "evaluated": "baseline"
     },
     "unstract": {
@@ -5291,7 +5291,7 @@
         "licence_class": "restricted: doc, reference",
         "guardrails": "Do not deploy this SHA as-is: upgrade Authlib, Django, DRF, social-auth first; Keep the Docker socket mount off any internet-facing host; Do not copy .claude/skills/* into the Agency; they target the unstract repo; AGPL-3.0: doc/reference only unless the owner accepts publishing modifications"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.19.1 dc4271d",
       "evaluated": "baseline"
     },
     "vercel-skills": {
@@ -5342,7 +5342,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Use as library/reference; do not run .codex/scripts or .subharness on the main host without review; When using npx vgpu, pin the version"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "viem": {
@@ -5371,7 +5371,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Consume the npm release pinned to an exact version with a lockfile; do not run the repo's root install on untrusted CI; Do not run `pnpx frog` / repo .agents workflows from the Agency"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.22.0 bf2c770",
       "evaluated": "baseline"
     },
     "VoiceStudio": {
@@ -5480,7 +5480,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Consume the published version pinned with a lockfile; do not use create-wagmi templates without pinning versions; Wallet connectors (WalletConnect, Coinbase, MetaMask) pull third-party SDKs: review only the ones used"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.21.0 3605120",
       "evaluated": "baseline"
     },
     "Wan2GP": {
@@ -5627,7 +5627,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Install a pinned release binary into $HOME/bin (INSTALL_PREFIX=$HOME) or `go install …@vX.Y.Z`; no curl|bash from main, no sudo; Do not add the ~/.bashrc completion line automatically; Keep the skill's rule: no kill/stop without the owner's OK; never --env in logs/CI"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.12.0 aff56f8",
       "evaluated": "baseline"
     },
     "wrkflw": {
@@ -5834,7 +5834,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "MCP `install` only with explicit owner consent per call (disk, bandwidth, build); Server bound to 127.0.0.1; cluster token never in shared configs; Prefer releases that ship SHA256SUMS.txt; reject unverified engine assets"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.20.0 2040b31",
       "evaluated": "2026-12-09"
     },
     "context7": {
@@ -5863,7 +5863,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "No code, secrets, internal names or customer data in queries; Keep experimental tools/feedback off; Do not let `ctx7 setup` write global rules; if wanted, add a narrowed rule by hand; Instructions override local habit (CLAUDE.md fact-check rule is compatible, but call scope is broader than needed)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.14.0 1a45b9b",
       "evaluated": "2026-12-09"
     },
     "gemini-mcp": {
@@ -5921,7 +5921,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Narrow the triggers if installed alongside impeccable/design; Check redistribution of the lawsofux.com text before copying references verbatim"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.14.0 1a45b9b",
       "evaluated": "2026-12-09"
     },
     "model2vec": {
@@ -5950,7 +5950,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Keep trust_remote_code=False; load only models from trusted sources; When using the distill/onnx extras, resolve torch/transformers/onnx to versions without the listed CVEs"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.14.0 1a45b9b",
       "evaluated": "2026-12-09"
     },
     "reanimate": {
@@ -5979,7 +5979,7 @@
         "licence_class": "restricted: doc, reference (root MIT; site/public/examples/ third-party markup not covered by MIT)",
         "guardrails": "Only skills/reanimate; do not bring site/ (third-party brand assets); Use with own or permitted references; cloning someone else's UI is the owner's IP call; Pin dependency versions before running setup.sh; Never copy site/public/examples/ (third-party markup and SVGs, not MIT)"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.14.0 1a45b9b",
       "evaluated": "2026-12-09"
     },
     "strix": {
@@ -6008,7 +6008,7 @@
         "licence_class": "permissive: code, doc, reference",
         "guardrails": "Run only against targets the owner holds written authorization for; the tool itself never checks; Run on a dedicated VM/host, not the owner's workstation or the production server (host-gateway access, NET_ADMIN); export STRIX_TELEMETRY=0; No curl|bash: install a pinned release or a pinned uvx/PyPI version and check the checksum by hand; LLM provider receives code and target data, so use a provider and key approved for that; Never wire it as an auto-triggered Agency skill; operator-launched only"
       },
-      "delivered_in": null,
+      "delivered_in": "v3.14.0 1a45b9b",
       "evaluated": "2026-12-09"
     }
   }
