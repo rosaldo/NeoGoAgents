@@ -213,13 +213,44 @@ func (c *slowCancel) CancelOrder(id string, o ...lib.CancelOrderOptions) (lib.Or
 	return c.stub.CancelOrder(id, o...)
 }
 
+// gaveUp signals when the stop cancel identified by id is journaled as
+// rejected: the exit stopped waiting for it.
+type gaveUp struct {
+	id   string
+	once sync.Once
+	ch   chan struct{}
+}
+
+func (g *gaveUp) Append(ev journal.Event) error {
+	if ev.Kind == journal.Rejected && ev.ClientID == g.id {
+		g.once.Do(func() { close(g.ch) })
+	}
+	return nil
+}
+
+// awaitLimit bounds every wait on the engine, generously: a regression that
+// never signals fails here at once instead of at go test's 10-minute timeout.
+const awaitLimit = 30 * time.Second
+
+// await fails t with what never arrived when ch is not closed within awaitLimit.
+func await(t *testing.T, ch <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(awaitLimit):
+		t.Fatalf("%s (waited %v)", what, awaitLimit)
+	}
+}
+
 // A stop request lands while an exit cancels the
 // stop, and the cancel takes longer than the protective timeout. The exit's
 // reconcile runs in a fresh protective context, so when the late cancel
-// lands the stop is put back.
+// lands the stop is put back. The cancel is released only once the exit has
+// given up on it (journaled), not after a wall-clock delay that a loaded
+// machine can push past the reconcile's own timeout.
 func TestProbeN2StopDuringStopCancelLeavesItNaked(t *testing.T) {
 	old := exec.ProtectiveTimeout
-	exec.ProtectiveTimeout = 200 * time.Millisecond
+	exec.ProtectiveTimeout = 500 * time.Millisecond
 	defer func() { exec.ProtectiveTimeout = old }()
 	c := &slowCancel{stub: newStub(now), inCancel: make(chan struct{}), release: make(chan struct{})}
 	a := adapter(t, c)
@@ -228,14 +259,22 @@ func TestProbeN2StopDuringStopCancelLeavesItNaked(t *testing.T) {
 		t.Fatal(err)
 	}
 	ps, _ := a.Positions(ctx, exchange.Real)
+	g := &gaveUp{id: ps[0].StopClientID, ch: make(chan struct{})}
+	e.Journal = g
 	cctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- e.Exit(cctx, ps[0], now, "target") }()
-	<-c.inCancel
-	cancel()                                                          // the stop request
-	time.AfterFunc(300*time.Millisecond, func() { close(c.release) }) // beyond the exit's protective timeout
-	<-done
-	time.Sleep(50 * time.Millisecond)
+	await(t, c.inCancel, "the exit never sent the stop cancel")
+	cancel() // the stop request
+	// the exit's protective timeout ran out on the cancel
+	await(t, g.ch, "the exit never journaled that it gave up on the stop cancel")
+	close(c.release)
+	// the late cancel holds the adapter lock, so the reconcile sees it landed
+	select {
+	case <-done:
+	case <-time.After(awaitLimit):
+		t.Fatalf("the exit never returned after the late stop cancel landed (waited %v)", awaitLimit)
+	}
 	ps, _ = a.Positions(context.Background(), exchange.Real)
 	if len(ps) == 1 && (ps[0].StopClientID == "" || stops(c.stub) == 0) {
 		t.Fatalf("position left without a stop: %+v, resting stops %d", ps, stops(c.stub))
