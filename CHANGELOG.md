@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.19.0** (2026-12-10) · `feat` — distil five forks from the 2026-12-09 neogo-update round into the Maestro reference: a done-claim check, a contrastive retry, a harness-neutral ledger with untrusted channels, a worktree fleet with anchored feedback, and command-line-first ownership of irreversible operations as an idea only
 - **v3.18.0** (2026-12-10) · `feat` — distil three forks from the 2026-12-09 neogo-update round into the PDF engine architect: a round-trip structure audit with legacy auto-tagging, an inline geometry and text-layer probe, and a browser-free template path for fixed-layout forms
 - **v3.17.0** (2026-12-10) · `feat` — add the ai-short-drama and video-studio skills distilled from the 2026-12-09 neogo-update round, which turn a story into a short drama and run a whole video production through staged contracts, and document LongCat-Video in motion-studio as an optional generated-plate source that is never installed
 - **v3.16.0** (2026-12-10) · `feat` — distil four forks from the 2026-12-09 neogo-update round into the test automation engineer: real browsers driven through a pinned agent CLI, an Android observe-act loop, a last-resort anti-detection browser on own or authorized targets only, and a lightweight CDP engine for sweeps in its default build, with the OFL font guardrail in its provenance
