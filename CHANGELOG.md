@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.21.0** (2026-12-10) · `feat` — distil seven forks from the 2026-12-09 neogo-update round into the frontend developer: visual-builder pages as data, explicit WebGPU contexts, typed frontend tools for in-app agents, a ready-made wallet connect UI with reactive dApp hooks and simulated writes, headless UI rendering to an image plus element tree, and chat UIs composed from primitives
 - **v3.20.0** (2026-12-10) · `feat` — distil five forks from the 2026-12-09 neogo-update round: the AI engineer gains low-bit local inference, low-bit packing with draft heads, and expert tiering for large mixture-of-experts models, and the data engineer gains LLM document pipelines that treat model output as data and node-graph web extraction with sandbox rules
 - **v3.19.1** (2026-12-10) · `docs` — document ten forks from the 2026-12-09 neogo-update round in the canonical stack as external integrations the owner brings and pays for: OpnForm, paca, databasus, mcp-3D-printer-server, omniget, textbee, unstract, ACE-Step-1.5, casdoor and ComfyUI, each with its pinned fork, licence, gate and guardrails
 - **v3.19.0** (2026-12-10) · `feat` — distil five forks from the 2026-12-09 neogo-update round into the Maestro reference: a done-claim check, a contrastive retry, a harness-neutral ledger with untrusted channels, a worktree fleet with anchored feedback, and command-line-first ownership of irreversible operations as an idea only
