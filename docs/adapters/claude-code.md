@@ -13,7 +13,7 @@ conversion is needed.
 
 ## Status Line
 
-`install.sh --tool claude-code --scope user` also drops `statusline.sh` into `~/.claude/` and
+`install.sh --tool claude-code --scope user` also drops `statusline.sh` (from `adapters/statusline/`) into `~/.claude/` and
 wires it into `settings.json` (only if no `statusLine` is set yet). It shows:
 
 ```

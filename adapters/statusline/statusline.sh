@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Agency status line for Claude Code.
+# NeoGoAgents status line, shared by every harness whose status line is a command
+# that receives a JSON snapshot on stdin (Claude Code, Qwen Code, Antigravity CLI —
+# NeoGoAgents docs, "Status line per harness"). Fields are recognized by their SHAPE, never by
+# harness name; a field the payload lacks is simply left out.
 #   [Opus 5] ████░░░░░░ 42% ctx | [5h] ███░░░░░░░ 34% ↻14:30 | [7d] █░░░░░░░░░ 12% ↻mon13:00
 #   /srv/app <main>
 # Context bar turns yellow at 50% and red at 75% — the cue to start a fresh
@@ -22,23 +25,33 @@
 # mtime across THIS session's transcript and its subagents'. Idle ticks reuse the
 # cached branch. The mtime cannot be the trigger — nothing is running between
 # ticks to look at it — but it decides whether a tick does any work.
-# Installed by scripts/install.sh --tool claude-code; fields documented at
-# https://code.claude.com/docs/en/statusline
+# Installed by the NeoGoAgents installer; the per-harness wiring is the `statusline`
+# entry of its tool catalog. Payload shapes read (first present wins):
+#   model    .model.display_name | .model (string)
+#   context  .context_window.used_percentage
+#   5h / 7d  .rate_limits.{five_hour,seven_day}.{used_percentage,resets_at}
+#   quotas   .quota.<bucket>.{remaining_fraction,reset_in_seconds}
+#   folder   .workspace.current_dir | .cwd
+#   branch   .git.branch | `git branch --show-current` in the folder
 input=$(cat)
 
-# One jq for every field.
-IFS=$'\t' read -r model dir pct sid transcript five_u five_r seven_u seven_r <<<"$(
-  jq -r '[ .model.display_name // "?",
-           .workspace.current_dir // "",
-           (.context_window.used_percentage // 0 | floor),
+# One jq for every scalar field.
+# Joined by US (0x1f), not tab: tab is IFS whitespace, so an empty field (no
+# transcript_path in Qwen's payload, say) would collapse and shift every later field.
+IFS=$'\x1f' read -r model dir pct sid transcript five_u five_r seven_u seven_r pbranch <<<"$(
+  jq -r '[ ((.model | if type == "object" then .display_name else . end) // "?"),
+           (.workspace.current_dir // .cwd // ""),
+           (.context_window.used_percentage | if type == "number" then floor else "" end),
            .session_id // "",
            .transcript_path // "",
-           (.rate_limits.five_hour.used_percentage // "" | if . == "" then "" else floor end),
+           (.rate_limits.five_hour.used_percentage | if type == "number" then floor else "" end),
            .rate_limits.five_hour.resets_at // "",
-           (.rate_limits.seven_day.used_percentage // "" | if . == "" then "" else floor end),
-           .rate_limits.seven_day.resets_at // ""
-         ] | @tsv' <<<"$input"
+           (.rate_limits.seven_day.used_percentage | if type == "number" then floor else "" end),
+           .rate_limits.seven_day.resets_at // "",
+           (.git.branch // .workspace.branch // "")
+         ] | map(tostring | gsub("[\u001f\n]"; " ")) | join("\u001f")' <<<"$input" 2>/dev/null
 )"
+model="${model:-?}"   # empty or invalid stdin: jq printed nothing
 
 # Persist the raw quotas so other tools (e.g. a PreToolUse gate) can read them.
 # Atomic tmp+mv: a reader never sees a half-written file. Skipped when absent.
@@ -51,19 +64,39 @@ fi
 color() { if (( $1 >= 75 )); then printf '\033[31m'; elif (( $1 >= 50 )); then printf '\033[33m'; else printf '\033[32m'; fi; }
 
 bar() { local b="" i; for ((i=0;i<$1/10;i++)); do b+="█"; done; for ((i=$1/10;i<10;i++)); do b+="░"; done; printf '%s' "$b"; }
-out=$(printf '[%s] %s%s %d%%\033[0m ctx' "$model" "$(color "$pct")" "$(bar "$pct")" "$pct")
+# A field the payload lacks is left out, never shown as 0%.
+out=$(printf '[%s]' "$model")
+if [[ "$pct" =~ ^[0-9]+$ ]]; then
+  out+=$(printf ' %s%s %d%%\033[0m ctx' "$(color "$pct")" "$(bar "$pct")" "$pct")
+fi
 
 # Subscription quotas (absent on API-key billing). Reset shown as HH:MM for
 # the 5h window and weekday+HH:MM (locale abbreviation) for the 7d window.
 fmt_reset() { date -d "@$1" +"$2" 2>/dev/null || date -r "$1" +"$2"; }
 quota() {  # quota <label> <used> <resets_at> <date-format>
   local reset=""
-  [[ -n "$2" ]] || return 0
-  [[ -n "$3" ]] && reset=" ↻$(fmt_reset "$3" "$4")"
+  [[ "$2" =~ ^[0-9]+$ ]] || return 0
+  [[ "$3" =~ ^[0-9]+$ ]] && reset=" ↻$(fmt_reset "$3" "$4")"
   out+=$(printf ' | [%s] %s%s %d%%\033[0m%s' "$1" "$(color "$2")" "$(bar "$2")" "$2" "$reset")
 }
 quota 5h "$five_u" "$five_r" '%H:%M'
 quota 7d "$seven_u" "$seven_r" '%a%H:%M'
+
+# Named quota buckets (e.g. Antigravity's `quota`): one bar per bucket, labelled by
+# its id, used% = 1 - remaining_fraction, reset = now + reset_in_seconds. A reset
+# more than a day away also shows the weekday.
+now=$(date +%s)
+while IFS=$'\t' read -r qid qused qin; do
+  [[ -n "$qid" ]] || continue
+  qreset=""; qfmt='%H:%M'
+  if [[ -n "$qin" ]]; then
+    qreset=$(( now + qin )); (( qin > 86400 )) && qfmt='%a%H:%M'
+  fi
+  quota "$qid" "$qused" "$qreset" "$qfmt"
+done <<<"$(jq -r '(.quota // {}) | if type == "object" then to_entries[] else empty end
+  | select((.value | type) == "object" and (.value.remaining_fraction | type) == "number" and (.value.disabled != true))
+  | [ .key, ((1 - .value.remaining_fraction) * 100 | floor | if . < 0 then 0 elif . > 100 then 100 else . end),
+      (.value.reset_in_seconds // "" | if type == "number" then floor else "" end) ] | @tsv' <<<"$input" 2>/dev/null)"
 
 # The activity signal: newest write by me or by any of my subagents. The subagent
 # transcripts live under the scratchpad for this session, whose slug is the
@@ -91,7 +124,9 @@ if [[ -n "$dir" ]]; then
   # present and never hits.
   visto=""; cached=""
   [[ -r "$cache" ]] && IFS='|' read -r visto cached < "$cache"
-  if [[ -n "$visto" && "$visto" == "$agora" ]]; then
+  if [[ -n "$pbranch" ]]; then
+    branch="$pbranch"                      # the harness already knows it
+  elif [[ "$agora" != 0 && -n "$visto" && "$visto" == "$agora" ]]; then   # no transcript = no signal: always read
     branch="$cached"
   else
     branch=$(git -C "$dir" --no-optional-locks branch --show-current 2>/dev/null)
@@ -101,4 +136,5 @@ if [[ -n "$dir" ]]; then
 fi
 
 printf '%b\n' "$out"
-[[ -n "$linha2" ]] && printf '%s\n' "$linha2"
+if [[ -n "$linha2" ]]; then printf '%s\n' "$linha2"; fi
+exit 0

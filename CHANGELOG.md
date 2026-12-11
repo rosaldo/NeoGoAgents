@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.25.0** (2026-12-11) · `feat` — install: status line in every harness that has one
 - **v3.24.0** (2026-12-10) · `feat` — agents: plan-writing agents carry a synced checkpoint protocol
 - **v3.23.2** (2026-12-10) · `fix` — neogo-update gate fails fast and says why
 - **v3.23.1** (2026-12-10) · `chore` — record delivered_in for the 67 forks distilled from the 2026-12-09 neogo-update round (v3.12.0 to v3.23.0); the three items the owner kept pending stay without it

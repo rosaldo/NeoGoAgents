@@ -302,7 +302,11 @@ assert_eq 1 "$([[ "$RUN_OUT" == *'Fix: rerun with --scope project'* ]] && echo 1
 # install-dir and the core it calls (K-M1: the core was only installed in user scope).
 ck_target="$(sed -n '1s|^~/||p' "$REPO_ROOT/adapters/cursor/artifacts.target")"
 ck_dir="$(sed -n '1s|^~/||p' "$REPO_ROOT/adapters/cursor/artifacts.install-dir")"
-ck_expect="$(printf '%s\n' bin/.neogo-agents-bin bin/neogo-artifacts "$ck_target" "$ck_dir/artifacts.mjs" | sort)"
+# Cursor's status line is a user setting too (tools.json statusline.anyScope): any install
+# of cursor writes its renderer and settings file; --uninstall-artifacts leaves them.
+ck_sl="$(uvx python -c 'import json,sys; s=json.load(open(sys.argv[1]))["tools"]["cursor"]["statusline"]; print(s["script"]); print(s["settings"])' "$REPO_ROOT/adapters/tools.json")"
+ck_expect="$(printf '%s\n' bin/.neogo-agents-bin bin/neogo-artifacts "$ck_target" "$ck_dir/artifacts.mjs" $ck_sl | sort)"
+ck_left="$(printf '%s\n' "$ck_target" $ck_sl | sort)"
 ck_files() { (cd "$1" && find . -type f | sed 's|^\./||' | sort); }
 assert_eq "$ck_expect" "$(ck_files "$home")" \
   "out-of-scope tool writes only its artifacts registration, install-dir and core under HOME"
@@ -313,7 +317,7 @@ run_install_at "$home" "$project" --uninstall-artifacts
 assert_eq 0 "$RUN_STATUS" "--uninstall-artifacts (user scope, no --tool) exits 0"
 assert_eq 0 "$(grep -c 'neogo' "$home/$ck_target")" \
   "--uninstall-artifacts in user scope removes the artifacts registration of a project-only tool"
-assert_eq "$ck_target" "$(ck_files "$home")" "--uninstall-artifacts removes the core and the install-dir"
+assert_eq "$ck_left" "$(ck_files "$home")" "--uninstall-artifacts removes the core and the install-dir"
 
 home="$(sandbox in-scope-project-core)"
 project="$(sandbox in-scope-project-core-pwd)"
@@ -322,7 +326,7 @@ assert_eq 0 "$RUN_STATUS" "--tool cursor --scope project exits 0"
 assert_eq "$ck_expect" "$(ck_files "$home")" \
   "project scope still installs the core its user-scope artifacts registration calls"
 run_install_at "$home" "$project" --tool cursor --uninstall-artifacts
-assert_eq "$ck_target" "$(ck_files "$home")" \
+assert_eq "$ck_left" "$(ck_files "$home")" \
   "--tool <project-only> --uninstall-artifacts in user scope removes its artifacts registration and the core"
 
 home="$(sandbox out-of-scope-project)"
@@ -360,6 +364,159 @@ mkdir -p "$home/.claude"; printf '{"statusLine":{"type":"command","command":"min
 run_install "$home" --tool claude-code
 assert_eq "mine.sh" "$(uvx python -c 'import json,sys;print(json.load(open(sys.argv[1]))["statusLine"]["command"])' "$home/.claude/settings.json")" \
   "claude-code leaves an existing statusLine untouched"
+assert_eq 1 "$([[ "$RUN_OUT" == *"kept your status line setting statusLine"*"--replace-statusline"* ]] && echo 1 || echo 0)" \
+  "claude-code warns about the kept statusLine and names --replace-statusline"
+run_install "$home" --tool claude-code --replace-statusline
+assert_eq "$home/.claude/statusline.sh mine.sh" \
+  "$(uvx python -c 'import json,sys;print(json.load(open(sys.argv[1]))["statusLine"]["command"], json.load(open(sys.argv[1]+".neogo-statusline.bak"))["statusLine"]["command"])' "$home/.claude/settings.json")" \
+  "--replace-statusline replaces the statusLine and backs up the user's value"
+
+# Every other harness: the statusline entry of tools.json, applied by
+# scripts/statusline-config.py into a fake HOME per tool. Driven by the catalog, so a
+# new harness is covered by adding its entry — no per-tool case here.
+echo ""
+echo "status lines (tools.json statusline entries)"
+sl_root="$(sandbox statusline-all)"
+# Captured, not piped into the loop: a crash of the checker must fail the suite, not
+# just print fewer "ok" lines.
+sl_res="$(uvx python - "$REPO_ROOT/adapters/tools.json" "$SCRIPT_DIR/statusline-config.py" "$sl_root" 2>&1 <<'PY'
+import json, os, subprocess, sys, tomllib
+from pathlib import Path
+
+catalog, applier, root = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+tools = json.loads(catalog.read_text())["tools"]
+
+def report(ok, label, detail=""):
+    print(f"{'ok' if ok else detail or 'failed'}\t{label}")
+
+def run(home, *extra):
+    cmd = [sys.executable, applier, "--tool", tool, "--home", str(home), "--config", str(home / "cfg"), *extra]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+def files(home):
+    return {p: p.read_bytes() for p in sorted(home.rglob("*")) if p.is_file()}
+
+def load(path, fmt):
+    raw = path.read_text()
+    return json.loads(raw) if fmt == "json" else tomllib.loads(raw)
+
+def dig(data, key):
+    for part in key.split("."):
+        data = data[part]
+    return data
+
+for tool, entry in tools.items():
+    sl = entry.get("statusline") or {}
+    report(sl.get("mechanism") in {"command", "builtin", "plugin", "default", "none"}
+           and str(sl.get("source", "")).startswith("https://") and len(str(sl.get("checked", ""))) == 10,
+           f"{tool}: statusline entry declares mechanism, source URL and checked date")
+    home = root / tool
+    home.mkdir()
+    first = run(home)
+    if first.returncode != 0:
+        report(False, f"{tool}: status line applies", first.stderr.strip())
+        continue
+    if sl["mechanism"] in ("default", "none"):
+        report(not files(home), f"{tool}: '{sl['mechanism']}' writes nothing under HOME")
+        continue
+    base = home / "cfg" if sl.get("root") == "config" else home
+    script = str(base / sl["script"]) if sl.get("script") else ""
+    if script:
+        report(os.access(script, os.X_OK), f"{tool}: renderer installed executable")
+    settings = base / sl["settings"] if sl.get("settings") else None
+    ops = sl.get("set") or []
+    resolved = [json.loads(json.dumps(op["value"]).replace("{script}", script)) for op in ops]
+    if settings:
+        data = load(settings, sl["format"])
+        report(all(dig(data, op["key"]) == v for op, v in zip(ops, resolved)),
+               f"{tool}: every declared setting is set in {sl['settings']}")
+    before = files(home)
+    run(home)
+    report(files(home) == before, f"{tool}: a second install changes nothing")
+    if not ops:
+        continue
+    # A user's own value is kept (and reported) unless --replace-statusline.
+    key, fmt = ops[0]["key"], sl["format"]
+    if fmt == "json":
+        data = load(settings, fmt)
+        node = data
+        for part in key.split(".")[:-1]:
+            node = node[part]
+        node[key.split(".")[-1]] = "users-own"
+        settings.write_text(json.dumps(data))
+    else:
+        table, name = key.rsplit(".", 1)
+        settings.write_text(f'[{table}]\n{name} = "users-own"\n')
+    kept = run(home)
+    report(dig(load(settings, fmt), key) == "users-own" and "kept your status line setting" in kept.stdout,
+           f"{tool}: an existing {key} is kept and reported")
+    run(home, "--replace")
+    bak = json.loads(Path(f"{settings}.neogo-statusline.bak").read_text())
+    report(dig(load(settings, fmt), key) == resolved[0] and bak.get(key) == "users-own",
+           f"{tool}: --replace-statusline replaces {key} and backs up the old value")
+PY
+)"
+sl_rc=$?
+while IFS=$'\t' read -r sl_ok sl_label; do
+  [[ -n "$sl_label" ]] || continue
+  if [[ "$sl_ok" == ok ]]; then pass "$sl_label"; else fail "$sl_label" "$sl_ok"; fi
+done <<< "$sl_res"
+assert_eq 0 "$sl_rc" "the tools.json status line checker ran to the end (exit 0)"
+
+# Applier edge cases: one settings file per case, written the way a user would.
+sl_case="$(sandbox statusline-edges)"
+SLC="$SCRIPT_DIR/statusline-config.py"
+mkdir -p "$sl_case/crlf/.codex" "$sl_case/obj/.qwen" "$sl_case/inline/.codex" "$sl_case/half/.grok"
+printf 'model = "o3"\r\n\r\n[tui]\r\nstatus_line = ["model"]  # mine\r\n' > "$sl_case/crlf/.codex/config.toml"
+uvx python "$SLC" --tool codex --home "$sl_case/crlf" --replace > /dev/null
+assert_eq "4 1 1" "$(grep -c $'\r$' "$sl_case/crlf/.codex/config.toml") $(grep -c 'context-used.*# mine' "$sl_case/crlf/.codex/config.toml") $(grep -c '"model"' "$sl_case/crlf/.codex/config.toml.neogo-statusline.bak")" \
+  "--replace-statusline keeps CRLF line endings and the replaced line's comment in TOML"
+printf '{"ui": "compact"}' > "$sl_case/obj/.qwen/settings.json"
+sl_out="$(uvx python "$SLC" --tool qwen --home "$sl_case/obj")"
+assert_eq '1 {"ui": "compact"}' "$(grep -c 'kept your status line setting ui = "compact"' <<< "$sl_out") $(cat "$sl_case/obj/.qwen/settings.json")" \
+  "a non-object parent (\"ui\": \"compact\") is the user's value: kept and reported"
+uvx python "$SLC" --tool qwen --home "$sl_case/obj" --replace > /dev/null
+assert_eq "compact command" "$(uvx python -c 'import json,sys; b=json.load(open(sys.argv[1]+".neogo-statusline.bak")); d=json.load(open(sys.argv[1])); print(b["ui"], d["ui"]["statusLine"]["type"])' "$sl_case/obj/.qwen/settings.json")" \
+  "--replace-statusline replaces a non-object parent and backs it up"
+printf 'tui = { x = 1 }\n' > "$sl_case/inline/.codex/config.toml"
+sl_out="$(uvx python "$SLC" --tool codex --home "$sl_case/inline")"
+assert_eq "1 0 tui = { x = 1 }" "$(grep -c 'set it by hand' <<< "$sl_out") $(grep -c 'already configured' <<< "$sl_out") $(cat "$sl_case/inline/.codex/config.toml")" \
+  "a TOML edit that cannot be made in place leaves the file and says so, never 'already configured'"
+printf '[ui.status_line]\ntype = "builtin"\n' > "$sl_case/half/.grok/config.toml"
+uvx python "$SLC" --tool cursor --home "$sl_case/half" > /dev/null
+assert_eq 0 "$(grep -c '^command' "$sl_case/half/.grok/config.toml")" \
+  "a status line the user set in part is left whole: none of the other keys is written"
+
+# Renderer edge cases: missing fields are left out, never an error.
+SLR="$REPO_ROOT/adapters/statusline/statusline.sh"
+sl_render() {  # <payload> -> "<output without ANSI>|rc=<exit>"
+  local o rc
+  o="$(printf '%s' "$1" | HOME="$sl_case" bash "$SLR" 2>&1)"; rc=$?
+  printf '%s|rc=%s' "$(sed $'s/\x1b\\[[0-9;]*m//g' <<< "$o")" "$rc"
+}
+assert_eq "[?]|rc=0" "$(sl_render '{}')" "renderer: an empty payload prints only the model slot and exits 0"
+assert_eq "[?]|rc=0" "$(sl_render 'not json')" "renderer: invalid stdin exits 0 with no error output"
+assert_eq "[M]|rc=0" "$(sl_render '{"model":{"display_name":"M"},"context_window":{"used_percentage":null}}')" \
+  "renderer: a missing context is left out, not shown as 0%"
+assert_eq "[M] ███░░░░░░░ 30% ctx
+/nowhere <feat>|rc=0" "$(sl_render '{"model":{"display_name":"M"},"context_window":{"used_percentage":30.9},"cwd":"/nowhere","workspace":{"branch":"feat"}}')" \
+  "renderer: Grok-shaped payload (cwd, workspace.branch) renders folder and branch"
+
+# The installer wires the generic step: user scope writes it, project scope and
+# --dry-run do not. Qwen stands in for any converted tool with a command status line.
+home="$(sandbox statusline-qwen)"
+run_install "$home" --tool qwen --dry-run
+assert_eq "1 0" "$([[ "$RUN_OUT" == *"set ui.statusLine"* ]] && echo 1 || echo 0) $([[ -e "$home/.qwen/settings.json" ]] && echo 1 || echo 0)" \
+  "--dry-run prints the status line plan and writes no settings"
+run_install "$home" --tool qwen
+assert_eq "$home/.qwen/neogo-statusline.sh 1" \
+  "$(uvx python -c 'import json,sys;print(json.load(open(sys.argv[1]))["ui"]["statusLine"]["command"])' "$home/.qwen/settings.json" 2>/dev/null) $([[ -x "$home/.qwen/neogo-statusline.sh" ]] && echo 1 || echo 0)" \
+  "a user-scope install wires the tool's status line from tools.json"
+home="$(sandbox statusline-project)"; sl_project="$home/project"; mkdir -p "$sl_project"
+run_install_at "$home" "$sl_project" --tool qwen --scope project
+# (~/.qwen/settings.json may exist: the artifacts registration is always user scope.)
+assert_eq "0 0 0" "$(grep -c statusLine "$home/.qwen/settings.json" "$sl_project/.qwen/settings.json" 2>/dev/null | sed 's/.*://' | awk '{s+=$1} END{printf "%d", s}') $([[ -e "$home/.qwen/neogo-statusline.sh" ]] && echo 1 || echo 0) $([[ -e "$sl_project/.qwen/neogo-statusline.sh" ]] && echo 1 || echo 0)" \
+  "a project-scope install writes no status line"
 home="$(sandbox rate-gate)"
 mkdir -p "$home/.claude"
 printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine"}]}]}}' > "$home/.claude/settings.json"
@@ -1493,7 +1650,9 @@ project="$(sandbox multi-res-pwd)"
 mkdir -p "$home/.claude" "$home/.codex" "$home/.config/opencode/plugin"
 mr_user_json='{"theme": "dark", "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo mine"}]}], "SessionStart": [{"hooks": [{"type": "command", "command": "echo mine-start"}]}]}}'
 printf '%s\n' "$mr_user_json" > "$home/.claude/settings.json"
-printf 'model = "mine"\n\n[[hooks.PreToolUse]]\nmatcher = "^mine$"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo mine"\n' \
+# The user's own [tui] status_line is kept (status lines are never overwritten), so
+# config.toml holds only the user's lines once both registrations are uninstalled.
+printf 'model = "mine"\n\n[tui]\nstatus_line = ["model"]\n\n[[hooks.PreToolUse]]\nmatcher = "^mine$"\n\n[[hooks.PreToolUse.hooks]]\ntype = "command"\ncommand = "echo mine"\n' \
   > "$home/.codex/config.toml"
 mr_user_toml="$(cat "$home/.codex/config.toml")"
 printf 'export default { id: "mine" }\n' > "$home/.config/opencode/plugin/mine.mjs"

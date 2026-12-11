@@ -86,6 +86,14 @@ to install.
 Those two directories are the adapter's paths for the active TypeScript runtime,
 not paths of the archived Go fork.
 
+## Status line per harness
+
+A user-scope install also sets up a status line (model, % context, 5h/7d quota with
+reset, folder and branch) in every harness that has a mechanism for one, never
+overwriting a status line you configured (`--replace-statusline` opts in). What each
+harness supports, with the official source and the date it was checked:
+**[Status line per harness](statusline.md)**.
+
 ## Runtime services and technique docs
 
 These are **not** harness adapters and have no `tools.json` id: `aa` must not render

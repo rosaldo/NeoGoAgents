@@ -54,6 +54,10 @@
 #   --convert-only        Regenerate integration files for the selected tools and
 #                         exit without installing anything
 #   --dry-run             Print the plan and exit without writing anything
+#   --replace-statusline  Replace a status line you already configured in a harness
+#                         (default: keep it and warn). Replaced values are saved to
+#                         <settings file>.neogo-statusline.bak. See
+#                         docs/adapters/statusline.md
 #   --uninstall-artifacts  Remove what the installer put in $HOME/bin (neogo-artifacts
 #                         and the harness wrappers of tools.json launcher.bins, as listed in
 #                         $HOME/bin/.neogo-agents-bin) and the artifacts registration
@@ -190,6 +194,8 @@ CATALOG_LAUNCH=()      # launcher.bins: $HOME/bin shortcuts of the tool (space-s
 CATALOG_DBINS=()       # detect.bins: binaries whose presence means the tool is installed
 CATALOG_DDIRS=()       # detect.dirs: HOME-relative directories with the same meaning
 CATALOG_DENV=()        # detect.envDir: env var that, when set, replaces detect.dirs
+CATALOG_SLVIA=()       # statusline.via: installer that wires the status line itself
+CATALOG_SLANY=()       # statusline.anyScope: 1 = applied whatever scope installs the tool
 SCOPE=user
 CATALOG_INDEX=-1
 
@@ -267,6 +273,8 @@ for key, entry in sorted(tools.items(), key=lambda kv: kv[1].get("order", 0)):
         " ".join(names(key, entry, "detect.bins")),
         " ".join(names(key, entry, "detect.dirs", REL)),
         env_dir,
+        str((entry.get("statusline") or {}).get("via", "")),
+        "1" if (entry.get("statusline") or {}).get("anyScope") is True else "0",
     )))
 PY
   then
@@ -274,9 +282,9 @@ PY
     err "tools.json at $CATALOG could not be parsed — check it with: uvx python -m json.tool adapters/tools.json"
     exit 1
   fi
-  while IFS=$'\x1f' read -r k u p du dp lb db dd de; do
+  while IFS=$'\x1f' read -r k u p du dp lb db dd de sv sa; do
     [[ -n "$k" ]] || continue
-    CATALOG_LAUNCH+=("$lb"); CATALOG_DBINS+=("$db"); CATALOG_DDIRS+=("$dd"); CATALOG_DENV+=("$de")
+    CATALOG_LAUNCH+=("$lb"); CATALOG_DBINS+=("$db"); CATALOG_DDIRS+=("$dd"); CATALOG_DENV+=("$de"); CATALOG_SLVIA+=("$sv"); CATALOG_SLANY+=("$sa")
     CATALOG_KEYS+=("$k")
     CATALOG_USER+=("$u")
     CATALOG_PROJECT+=("$p")
@@ -456,6 +464,7 @@ FILTER_DIVISIONS=()      # --division
 FILTER_AGENTS=()         # --agent
 AGENTS_FILE=""           # --agents-file
 DRY_RUN=false            # --dry-run
+REPLACE_STATUSLINE=false # --replace-statusline
 CONVERT_ONLY=false       # --convert-only
 UNINSTALL_LOOKUP=false   # --uninstall-lookup
 UNINSTALL_ARTIFACTS=false   # --uninstall-artifacts
@@ -563,6 +572,7 @@ worker_args() {
   for d in ${FILTER_DIVISIONS[@]+"${FILTER_DIVISIONS[@]}"}; do WORKER_ARGS+=(--division "$d"); done
   for a in ${FILTER_AGENTS[@]+"${FILTER_AGENTS[@]}"}; do WORKER_ARGS+=(--agent "$a"); done
   [[ -n "$AGENTS_FILE" ]] && WORKER_ARGS+=(--agents-file "$AGENTS_FILE")
+  $REPLACE_STATUSLINE && WORKER_ARGS+=(--replace-statusline)
   return 0
 }
 
@@ -1885,9 +1895,48 @@ install_claude_code() {
   install_claude_code_rate_gate "$dest"
 }
 
-# Agency status line (context bar + subscription 5h/7d quotas). Copied next to
-# the agents dir and wired into settings.json only when no statusLine is set,
-# so a user's own status line is never overwritten.
+# Status lines (docs/adapters/statusline.md). Each tools.json entry declares its
+# harness's mechanism as data — a command fed JSON on stdin, built-in footer items,
+# a plugin, or nothing — and scripts/statusline-config.py applies it: never an
+# overwrite of a status line the user set (kept + warned; --replace-statusline
+# replaces it and saves the old value to <settings>.neogo-statusline.bak).
+#
+# statusline_apply <tool> [extra args] — run the applier, print its events.
+statusline_apply() {
+  local tool="$1" out level msg; shift
+  local args=(--tool "$tool" --home "$HOME" "$@")
+  $REPLACE_STATUSLINE && args+=(--replace)
+  out="$(uvx python "$SCRIPT_DIR/statusline-config.py" "${args[@]}")" || {
+    warn "$tool: status line not installed — scripts/statusline-config.py failed (message above)"
+    return 0
+  }
+  while IFS=$'\t' read -r level msg; do
+    case "$level" in
+      OK)   ok "$msg" ;;
+      WARN) warn "$msg" ;;
+      PLAN) printf '      %s\n' "$msg" ;;
+      DIM)  dim "  $msg" ;;
+    esac
+  done <<< "$out"
+}
+
+# install_statusline <tool> <scope> [plan] — the generic per-tool step. Status lines are
+# user settings: only a user-scope install without --path writes them, except an entry
+# with `anyScope` (a tool with no user-scope agents whose status line is still a user
+# setting, like its artifacts registration): any install of the tool applies it, scope
+# "outside" included (a tool kept out of scope that still syncs its artifacts). An entry
+# with `via` is wired by that tool's own installer instead (Claude Code: next to its
+# agents dir). With "plan", print what would change and write nothing (--dry-run).
+install_statusline() {
+  local tool="$1" scope="$2" plan="${3:-}"
+  [[ -z "$OVERRIDE_PATH" ]] || return 0
+  [[ "$scope" == user || "$(catalog_get CATALOG_SLANY "$tool")" == 1 ]] || return 0
+  [[ -z "$(catalog_get CATALOG_SLVIA "$tool")" ]] || return 0
+  if [[ "$plan" == plan ]]; then statusline_apply "$tool" --plan; else statusline_apply "$tool"; fi
+}
+
+# Claude Code's status line (context bar + subscription 5h/7d quotas) goes next to the
+# agents dir, so it follows --scope project and CLAUDE_CONFIG_DIR like the agents do.
 #
 # `refreshInterval` exists because of the quotas, not the clock. Claude Code
 # re-runs the status line when a new ASSISTANT MESSAGE arrives — and a coordinator
@@ -1900,26 +1949,9 @@ install_claude_code() {
 # mtime across this session's transcript and its subagents', so an idle tick
 # reads a cache instead of walking a repository.
 install_claude_code_statusline() {
-  local agents_dest="$1" cfg script settings
+  local agents_dest="$1"
   [[ "$agents_dest" == */agents ]] || return 0
-  script="$INTEGRATIONS/claude-code/statusline.sh"
-  [[ -f "$script" ]] || return 0
-  cfg="$(dirname "$agents_dest")"
-  install_file "$script" "$cfg/statusline.sh"
-  chmod +x "$cfg/statusline.sh" 2>/dev/null || true
-  settings="$cfg/settings.json"
-  uvx python - "$settings" "$cfg/statusline.sh" <<'PY'
-import json, sys
-from pathlib import Path
-path, script = Path(sys.argv[1]), sys.argv[2]
-data = json.loads(path.read_text()) if path.exists() and path.read_text().strip() else {}
-if "statusLine" in data:
-    sys.exit(0)  # respect an existing status line
-data["statusLine"] = {"type": "command", "command": script, "refreshInterval": 5}
-path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-print("set")
-PY
-  ok "Claude Code: status line -> $cfg/statusline.sh (settings.json statusLine set if it was empty)"
+  statusline_apply claude-code --config "$(dirname "$agents_dest")"
 }
 
 # Quota gate: a PreToolUse hook on the Agent and SendMessage tools that denies
@@ -3996,6 +4028,7 @@ install_tool() {
     hermes)      install_hermes      ;;
     vibe)        install_vibe        ;;
   esac
+  install_statusline "$tool" "$scope"
   # The rule/adapter/companion sync is part of THIS tool install — no second
   # installer, no new flags. (tool, scope) are already resolved by the caller.
   maestro_sync "$tool" "$scope" 1
@@ -4052,6 +4085,7 @@ main() {
       --path)            OVERRIDE_PATH="$(dash_safe "${2:?'--path requires a value'}")"; shift 2 ;;
       --convert-only)    CONVERT_ONLY=true; interactive_mode="no"; shift ;;
       --dry-run)         DRY_RUN=true; interactive_mode="no"; shift ;;
+      --replace-statusline) REPLACE_STATUSLINE=true; shift ;;
       --uninstall-lookup) UNINSTALL_LOOKUP=true; interactive_mode="no"; shift ;;
       --uninstall-artifacts) UNINSTALL_ARTIFACTS=true; interactive_mode="no"; shift ;;
       --list)            if [[ -z "${2:-}" || "${2:-}" == --* ]]; then list_what="all"; shift; else list_what="$2"; shift 2; fi ;;
@@ -4232,10 +4266,12 @@ main() {
     for _t in ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; do
       printf '    - %s (artifacts only, user scope)\n' "$_t"
       maestro_sync "$_t" user 0 artifacts || exit 1
+      install_statusline "$_t" outside plan
     done
     for _t in ${SELECTED_TOOLS[@]+"${SELECTED_TOOLS[@]}"}; do
       printf '    - %s\n' "$_t"
       tool_plan_operations "$_t" "$SCOPE"
+      install_statusline "$_t" "$SCOPE" plan
       maestro_sync "$_t" "$SCOPE" 0 || exit 1
       if [[ "$SCOPE" == user ]]; then printf '      %s/bin/neogo-artifacts%s\n' "$HOME" "$(for n in $(bin_wrapper_name "$_t"); do printf ' + %s (wrapper)' "$n"; done)"; fi
       _cap="$(tool_cap "$_t")"
@@ -4312,6 +4348,7 @@ main() {
   # Artifacts registrations are always user scope: sync those of the tools kept out of scope.
   for t in ${ARTIFACTS_ONLY_TOOLS[@]+"${ARTIFACTS_ONLY_TOOLS[@]}"}; do
     maestro_sync "$t" user 1 artifacts || exit 1
+    install_statusline "$t" outside
   done
   # neogo-artifacts core + harness wrappers in $HOME/bin are user-level: always in user scope;
   # in another scope the core alone, as soon as a synced tool registered artifacts (the
