@@ -3430,7 +3430,7 @@ def load_adapters():
         if not isinstance(entry, dict) or set(entry) != ADAPTER_FIELDS:
             error(EXIT_USAGE, "%s: required fields missing or extra fields present" % label,
                   "use exactly id, mode, target, scope and verification in each entry")
-        ident, mode, alvo, scope, verification = (
+        ident, mode, target_spec, scope, verification = (
             entry["id"], entry["mode"], entry["target"], entry["scope"], entry["verification"])
         if not isinstance(ident, str) or not re.match(r"^[a-z][a-z0-9-]*$", ident):
             error(EXIT_USAGE, "%s: invalid id: %r" % (label, ident), "use a kebab-case id")
@@ -3439,24 +3439,24 @@ def load_adapters():
                   "remove the repeated entry in adapters/maestro-adapters.json")
         ids.add(ident)
         if mode not in ADAPTER_MODES:
-            error(EXIT_USAGE, "adapter %s: invalid modo: %r" % (ident, mode),
+            error(EXIT_USAGE, "adapter %s: invalid mode: %r" % (ident, mode),
                   "use hook-capable or instruction-driven")
         if not isinstance(verification, str) or not verification.strip():
             error(EXIT_USAGE, "adapter %s: missing verification" % ident,
                   "describe the surface in 'verification'")
-        if not isinstance(alvo, str):
-            error(EXIT_USAGE, "adapter %s: invalid alvo" % ident,
+        if not isinstance(target_spec, str):
+            error(EXIT_USAGE, "adapter %s: invalid target" % ident,
                   "use ~/... for user or repo:... for project")
-        expected = "repo" if alvo.startswith("repo:") else "user"
+        expected = "repo" if target_spec.startswith("repo:") else "user"
         if scope != expected:
-            error(EXIT_USAGE, "adapter %s: escopo %r does not match alvo %r"
-                  % (ident, scope, alvo), "use escopo 'repo' with repo:... or 'user' with ~/...")
-        parts = spec_parts(alvo, ident)
+            error(EXIT_USAGE, "adapter %s: scope %r does not match target %r"
+                  % (ident, scope, target_spec), "use scope 'repo' with repo:... or 'user' with ~/...")
+        parts = spec_parts(target_spec, ident)
         if parts in targets:
-            error(EXIT_USAGE, "duplicated alvo in the ADAPTERS table: %s" % alvo,
-                  "each adapter must have a unique alvo")
+            error(EXIT_USAGE, "duplicated target in the ADAPTERS table: %s" % target_spec,
+                  "each adapter must have a unique target")
         targets.add(parts)
-        entry["_alvo_resolvido"] = str(resolve_target(alvo, ident))
+        entry["_resolved_target"] = str(resolve_target(target_spec, ident))
     if sorted(ids) != canonical:
         error(EXIT_USAGE, "ADAPTERS table differs from tools.json (missing=%s extra=%s)"
               % (sorted(set(canonical) - ids), sorted(ids - set(canonical))),
@@ -3482,7 +3482,7 @@ def discover_adapters(table):
             for artifact in (block_path, target_path):
                 if not artifact.is_file():
                     error(EXIT_FAIL_CLOSED,
-                          "contrato do adapter %s incompleto: %s" % (directory.name, artifact.name),
+                          "adapter %s contract incomplete: %s" % (directory.name, artifact.name),
                           "provide registration.block and target in %s" % directory)
             raw = decode(read_bytes(target_path, str(target_path)), str(target_path))
             lines = [line.strip() for line in raw.splitlines() if line.strip()]
@@ -3493,12 +3493,12 @@ def discover_adapters(table):
             matches = by_spec.get(spec_parts(spec, directory.name), [])
             if len(matches) != 1:
                 error(EXIT_FAIL_CLOSED,
-                      "adapter %s: alvo %s missing/ambiguous in the ADAPTERS table"
+                      "adapter %s: target %s missing/ambiguous in the ADAPTERS table"
                       % (directory.name, spec),
-                      "point %s at a declared alvo or update the table" % target_path)
+                      "point %s at a declared target or update the table" % target_path)
             entry = matches[0]
             if directory.name in declared and directory.name != entry["id"]:
-                error(EXIT_FAIL_CLOSED, "adapter %s: alvo differs from table entry %s"
+                error(EXIT_FAIL_CLOSED, "adapter %s: target differs from table entry %s"
                       % (directory.name, directory.name),
                       "fix %s or the ADAPTERS table" % target_path)
             if entry["id"] in covered:
@@ -3582,9 +3582,9 @@ INSTALL_DIR_PLACEHOLDER = "@NEOGO_INSTALL_DIR@"
 
 
 def install_dir_of(directory, filename="install-dir"):
-    """Diretorio proprio da copia instalada (relativo a HOME), declarado em install-dir.
+    """The installed copy's own directory (relative to HOME), declared in install-dir.
 
-    A copia instalada e autocontida: o registro aponta so para ela, nunca para o checkout."""
+    The installed copy is self-contained: the registration points only at it, never at the checkout."""
     path = directory / filename
     if not path.is_file():
         return None
@@ -3607,12 +3607,12 @@ def install_dir_scope(directory, filename):
     return spec_parts([line.strip() for line in raw.splitlines() if line.strip()][0], directory.name)[0]
 
 def install_dir_text(base, scope):
-    """Como o registro cita a copia: relativo a raiz do projeto (portavel) ou absoluto no HOME."""
+    """How the registration cites the copy: relative to the project root (portable) or absolute under HOME."""
     return base.relative_to(PROJECT).as_posix() if scope == "repo" else str(base)
 
 
 def repo_reference_patterns():
-    """Toda forma de referencia ao checkout proibida na copia instalada e no registro."""
+    """Every form of reference to the checkout that is forbidden in the installed copy and in the registration."""
     patterns = {str(ROOT), ROOT.as_posix(), "%s/%s" % (ROOT.parent.name, ROOT.name), ROOT.name + "/"}
     for path in (CLI, INDEX, RULE, TOOLS, ADAPTERS_TABLE):
         patterns.add(path.relative_to(ROOT).as_posix())
@@ -3623,7 +3623,7 @@ def repo_reference_patterns():
 
 
 def mentions(text, pattern):
-    """Caminho exato: sem nome continuando antes/depois (".../repo-art" nao e o repo)."""
+    """Exact path: no name continuing before/after (".../repo-art" is not the repo)."""
     tail = "" if pattern.endswith("/") else r"(?![\w.-])"
     return re.search(r"(?<![\w.-])" + re.escape(pattern) + tail, text) is not None
 
@@ -3637,7 +3637,7 @@ def assert_no_repo_reference(text, label):
 
 
 def render_block(item):
-    """Bloco de registro com o diretorio instalado no lugar do placeholder."""
+    """Registration block with the installed directory in place of the placeholder."""
     block, base = item["block"], item["install_dir"]
     label = "registration.block of %s" % item["directory"].name
     if (INSTALL_DIR_PLACEHOLDER in block) != (base is not None):
@@ -3645,7 +3645,7 @@ def render_block(item):
               "declare install-dir and use %s in the block, or neither" % INSTALL_DIR_PLACEHOLDER)
     if base is not None:
         block = block.replace(INSTALL_DIR_PLACEHOLDER, install_dir_text(base, item["scope"]))
-    # Vale para todo adapter: nada do que o instalador escreve cita o repo.
+    # Applies to every adapter: nothing the installer writes cites the repo.
     assert_no_repo_reference(block, label)
     return block
 
@@ -3676,8 +3676,8 @@ def _checkout_leak_patterns():
         patterns.append(ROOT.resolve().as_posix())
     except OSError:
         pass
-    # O leak reportado atravessava /home/rosaldo por ../; bloqueie qualquer
-    # residuo do caminho absoluto do checkout em forma relevante.
+    # The reported leak crossed the home directory via ../; block any
+    # remnant of the checkout's absolute path in a relevant form.
     home = Path.home()
     patterns.extend([str(home), home.as_posix()])
     return [p for p in dict.fromkeys(patterns) if p]
@@ -3714,7 +3714,7 @@ def manifest_entries(manifest):
         if name.startswith(".") or "/" in name or "\\" in name:
             error(EXIT_FAIL_CLOSED, "invalid resource name in %s: %s" % (manifest, name),
                   "use a plain file name, without slashes or a leading dot")
-        # Contencao lexica: um arquivo do repo pode ser symlink (fixture); ".." nao escapa.
+        # Lexical containment: a repo file may be a symlink (fixture); ".." does not escape.
         lexical = Path(os.path.normpath(ROOT / src_rel))
         source = lexical.resolve()
         if not lexical.is_file() or not lexical.is_relative_to(ROOT):
@@ -3725,7 +3725,7 @@ def manifest_entries(manifest):
 
 
 def installed_index(text):
-    """Indice da copia instalada sem source_path: nada instalado consome esse campo."""
+    """Index of the installed copy without source_path: nothing installed reads that field."""
     data = json.loads(text)
     for agent in data["agents"]:
         agent.pop("source_path", None)
@@ -3758,7 +3758,7 @@ def companion_ops(item):
 
 
 def unregister(existing, item, style, label):
-    """Bytes do alvo sem o bloco do adapter; None quando nada mais resta no arquivo."""
+    """Target bytes without the adapter block; None when nothing else remains in the file."""
     text = decode(existing, label)
     begin, end = item["begin"], item["end"]
     if style == "json":
@@ -3859,7 +3859,7 @@ try:
     discovered = discover_adapters(table)
     ops = []
 
-    # Regra e import: somente a convencao pertencente ao par (tool, escopo).
+    # Rule and import: only the convention that belongs to the (tool, scope) pair.
     if SCOPE == "user" and TOOL in RULE_TARGETS:
         target = HOME / RULE_TARGETS[TOOL]
         data, action = splice_text(target.read_bytes() if target.exists() else b"",
@@ -3928,7 +3928,7 @@ try:
             if style == "toml":
                 check_toml(existing, data, str(destination))
         pending[destination] = data
-        # Copia antes do registro: o registro nunca aponta para arquivo ausente.
+        # Copy before registration: the registration never points at a missing file.
         ops.extend(companion_ops(item))
         ops.append(("adapter %s %s (%s via %s)" % (TOOL, item["resource"], entry["mode"],
                     directory.relative_to(ROOT).as_posix()), destination, data, action))
@@ -3941,7 +3941,7 @@ try:
     ops = [op for i, op in enumerate(ops) if all(later[1] != op[1] for later in ops[i + 1:])]
 
     if REMOVE:
-        # Regra e import sao do par (tool, escopo), nao do adapter: ficam.
+        # Rule and import belong to the (tool, scope) pair, not to the adapter: they stay.
         ops = [op for op in ops if op[0].startswith(("registration ", "resource ", "installed copy "))]
     changed = [op for op in ops
                if not (op[1].exists() and op[2] is not None and op[1].read_bytes() == op[2])

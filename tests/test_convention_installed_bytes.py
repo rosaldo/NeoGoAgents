@@ -80,11 +80,11 @@ def main() -> None:
     expect(namespace["INSTALLED_SCOPES"] == frozenset(),
            "no installed scopes: no short-circuit can hide the comparison")
 
-    valid = (f"{rule_begin}\nregra byte a byte\n{rule_end}\n").encode("utf-8")
+    valid = (f"{rule_begin}\nrule byte for byte\n{rule_end}\n").encode("utf-8")
     expect(call_with_file(installed, valid) is True,
            "existing convention with valid block is installed")
 
-    divergent = (f"{rule_begin}\nbloco divergente sem END\n").encode("utf-8")
+    divergent = (f"{rule_begin}\ndivergent block without END\n").encode("utf-8")
     expect(call_with_file(installed, divergent) is True,
            "surviving marker with no valid block is installed evidence")
 
@@ -92,13 +92,13 @@ def main() -> None:
     expect(call_with_file(installed, noisy) is True,
            "undecodable bytes do not hide a surviving marker")
 
-    expect(call_with_file(installed, b"# sem marcador de regra\n") is False,
+    expect(call_with_file(installed, b"# no rule marker\n") is False,
            "file without the marker is not installed")
     expect(call_with_file(installed, None) is False,
            "missing file is not installed")
 
     namespace["INSTALLED_SCOPES"] = {("opencode", "user")}
-    expect(call_with_file(installed, b"# sem marcador de regra\n") is True,
+    expect(call_with_file(installed, b"# no rule marker\n") is True,
            "declared (tool, user) scope still short-circuits to installed")
 
     print("convention_installed bytes regression PASSED")

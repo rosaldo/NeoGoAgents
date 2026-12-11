@@ -52,7 +52,7 @@ Without sub-agents, run the seats one at a time yourself and clear the previous 
 
 ## Provenance
 
-- `roast-room` — upstream `nateherkai/roast-room` · fork `rosaldo/roast-room` @ `e40f40652d5690c4d9f928c4794c673a99f2cd0e` (main) · Licence: MIT — Copyright (c) 2026 AI Automation Society · ADOTAR — the three-round council protocol (brief, independent opening cards, cruxes, debate, draft resolution, ratification, weighted verdict with overrides and minority report) distilled.
+- `roast-room` — upstream `nateherkai/roast-room` · fork `rosaldo/roast-room` @ `e40f40652d5690c4d9f928c4794c673a99f2cd0e` (main) · Licence: MIT — Copyright (c) 2026 AI Automation Society · ADOPT — the three-round council protocol (brief, independent opening cards, cruxes, debate, draft resolution, ratification, weighted verdict with overrides and minority report) distilled.
   - Third-party gate: **CAUTION** — SkillSpector @ `02894ec5` (static, `--no-llm`) plus semantic read at the pinned SHA. Guardrails applied here: trigger narrowed to explicit council requests (no generic "should I do X"); the portrait script and its third-party image host are not used and no photo of a real person is sent anywhere; seats are lenses, not impersonations of named people, and every output is labelled a simulation; the upstream app (its `.env` walk-up) and per-person persona files are excluded.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, app code, persona files, binaries or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

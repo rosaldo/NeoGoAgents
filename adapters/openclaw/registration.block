@@ -1,17 +1,17 @@
 <!-- BEGIN neogo-openclaw-maestro-lookup -->
-# Lookup de agentes — OpenClaw (hook-capable por registro evidenciado; alvo instruction-driven)
+# Agent lookup — OpenClaw (hook-capable through evidenced registration; instruction-driven target)
 
-Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do workspace `AGENTS.md` do agente maestro; o instalador registra o workspace `.openclaw/neogoagents/{slug}/` (AGENTS.md/SOUL.md/IDENTITY.md). O **ALVO É instruction-driven**: `~/.openclaw/neogoagents/maestro/AGENTS.md` contém a regra marcada abaixo e depende de ela ser seguida pelo agente. **NÃO há pre-tool comprovado** neste harness e **NÃO se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Registro evidenciado não é hook de escolha: nenhum enforcement determinístico de runtime é reivindicado aqui.
+Mode `hook-capable` **only through EVIDENCED REGISTRATION** of the maestro agent's `AGENTS.md` workspace; the installer registers the `.openclaw/neogoagents/{slug}/` workspace (AGENTS.md/SOUL.md/IDENTITY.md). The **TARGET IS instruction-driven**: `~/.openclaw/neogoagents/maestro/AGENTS.md` holds the marked rule below and depends on the agent following it. In this harness **there is NO proven pre-tool** hook and **NO parity is claimed** with `PreToolUse` (Claude Code) or with `tool.execute.before` (OpenCode). Evidenced registration is not a choice hook: no deterministic enforcement at runtime is claimed here.
 
 <!-- BEGIN neogo-agent-lookup-rule -->
-# Regra de Lookup de Agentes
+# Agent Lookup Rule
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
+- Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+- Use only what the index returns; do not infer or fill in.
+- `Unknown` means do not claim a capability.
+- A lookup failure blocks delegation; no fallback.
 <!-- END neogo-agent-lookup-rule -->
 
-CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-No alvo, ausência ou falha do lookup = sem delegação **por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para este AGENTS.md.
+Lookup CLI (installed copy): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<exact agent name>"`. Resolve by exact name only (slug or `name`); a name outside the index = exit 2 = no delegation; no built-in is let through.
+At the target, absence or failure of the lookup = no delegation **by RULE, not by hook nor by deterministic enforcement**; no fallback to the model's memory and no invented suggestion. No list of agents, slugs, descriptions, tools or index is copied into this AGENTS.md.
 <!-- END neogo-openclaw-maestro-lookup -->

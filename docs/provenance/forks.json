@@ -84,8 +84,8 @@
       "fork_sha": "ca1e85fe9430179831e6bc6be790c332190a3866",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "LocalAI backend · skills/music-forge (new)",
       "ports": [
         "MEDIA"
@@ -113,8 +113,8 @@
       "fork_sha": "2dbc2af93fc78fe0f0f5606e69b361beaa5925bc",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/testing/testing-test-automation-engineer.md",
       "ports": [
         "WEB"
@@ -142,8 +142,8 @@
       "fork_sha": "35004981e8654aca947bdcedae14de3fe4b952f2",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "ORCH"
@@ -171,8 +171,8 @@
       "fork_sha": "e892e61d322759165e7d9173e92c1010406c9f4d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/project-management/project-manager-senior.md",
       "ports": [
         "FORGE"
@@ -200,8 +200,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/product/product-trend-researcher.md",
       "ports": [
         "WEB"
@@ -229,8 +229,8 @@
       "fork_sha": "f8656b1748f7e7eb1af873f3614e3889c5a51f3d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Architectural reference",
       "ports": [
         "ORCH"
@@ -251,7 +251,7 @@
       "fork_sha": "3991bbb170fe15ee4f8ea403807f7da1c877a3da",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/ai-short-drama (new)",
       "ports": [
@@ -280,8 +280,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Examples catalog",
       "ports": [
         "FORGE"
@@ -302,8 +302,8 @@
       "fork_sha": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/product/product-manager.md",
       "ports": [
         "FORGE"
@@ -331,8 +331,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Architectural reference",
       "ports": [
         "ORCH"
@@ -353,8 +353,8 @@
       "fork_sha": "4ef6530ff03b83aea953e4a426f95e012b8b70c5",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "FORGE",
@@ -383,8 +383,8 @@
       "fork_sha": "f4720f7b876bada44213a2b7e7cddf5704f6fa7a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -412,8 +412,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/design/design-visual-storyteller.md",
       "ports": [
         "MEDIA"
@@ -441,8 +441,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "DOC"
@@ -470,8 +470,8 @@
       "fork_sha": "02f782f20aec5e375f199f0fc1030b95786d75a1",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MEDIA",
@@ -500,8 +500,8 @@
       "fork_sha": "351ca8422f7b5b54e80a9c1ce03a222e02415b6b",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/testing/testing-test-automation-engineer.md",
       "ports": [
         "WEB"
@@ -529,8 +529,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Web3 reference",
       "ports": [
         "WEB3"
@@ -551,8 +551,8 @@
       "fork_sha": "d74241ac6a5d2aa628864353f42e04803993c808",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "ORCH"
@@ -580,8 +580,8 @@
       "fork_sha": "63b4f0fd359c8f6897a19a6d989a3b2dc4741c8f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/design/design-ui-designer.md",
       "ports": [
         "PLAT"
@@ -609,7 +609,7 @@
       "fork_sha": "38c4a0267b7fc7e454a53186992ba30d209f04ac",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "game-development (selective import)",
       "ports": [
@@ -638,7 +638,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -660,8 +660,8 @@
       "fork_sha": "299140fafd08df55a9c234e610c3f64af3f45531",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MOTION"
@@ -689,8 +689,8 @@
       "fork_sha": "a5be1c297b82445c3748e0ea5e81e7ae592b5622",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/gis/gis-bim-specialist.md",
       "ports": [
         "FAB"
@@ -718,8 +718,8 @@
       "fork_sha": "b1d754870f9adad7fd7cb5004ad465a139a679ad",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "COMMS"
@@ -740,8 +740,8 @@
       "fork_sha": "1c782c1221455e4009789aefac0ce2cc397d8f75",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "COMMS"
@@ -762,8 +762,8 @@
       "fork_sha": "0b341e582afbf9e1011f24744b554c96a3477eb5",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-ai-engineer.md",
       "ports": [
         "GW",
@@ -792,8 +792,8 @@
       "fork_sha": "63f74a0b4b1f5191e852945b4895a9469ea009ea",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "SEC"
@@ -821,7 +821,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "agents/game-development/blender (merge)",
       "ports": [
@@ -845,8 +845,8 @@
       "fork_sha": "1b0c5a2fb8c268945357e7968063ad02817f3451",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-ai-engineer.md",
       "ports": [
         "GW"
@@ -874,8 +874,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "COMMS"
@@ -903,8 +903,8 @@
       "fork_sha": "31376c27db94204ffdc635ae71a7f61328e91a5e",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/testing/testing-test-automation-engineer.md",
       "ports": [
         "WEB"
@@ -932,8 +932,8 @@
       "fork_sha": "6a19061acefed9d47fd841771f2f97fa380a3573",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "MEDIA"
@@ -961,8 +961,8 @@
       "fork_sha": "04a49be0afdbb5a3225b394f99efaa0b780f7877",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "AGENTE",
+      "decision": "ADOPT",
+      "destination": "AGENT",
       "target": "specialized/career-ops (new)",
       "ports": [
         "BIZ"
@@ -990,8 +990,8 @@
       "fork_sha": "bdabc4de36bedb69c728e65a57ce4845aa438f62",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Identity MCP",
       "ports": [
         "SEC"
@@ -1023,8 +1023,8 @@
         "lagging": false,
         "reason": "no usable semver tags and the compare with the mirror failed: No common ancestor between master and rosaldo. — rosaldo is evaluated as is"
       },
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "skills/quant-engine + agents/finance/finance-quant-trader.md",
       "ports": [
         "QUANT"
@@ -1052,8 +1052,8 @@
       "fork_sha": "17b76b7355253480fff81c3fd6eb731d5a09fd1d",
       "fork_branch": "develop",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "COMMS"
@@ -1081,8 +1081,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Study material",
       "ports": [
         "FORGE"
@@ -1103,7 +1103,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio/references/technique-packs.md",
       "ports": [
@@ -1132,7 +1132,7 @@
       "fork_sha": "53f914f7c694b4d4db707e34ebf9af5b3fc18814",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -1161,8 +1161,8 @@
       "fork_sha": "8b56fdbe5334fda245c56c46b57da7f3c22b44fb",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "SEC"
@@ -1190,8 +1190,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "agents/design/design-ui-designer.md (ref)",
       "ports": [
         "PLAT"
@@ -1212,7 +1212,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
+      "decision": "DO_NOT_INTEGRATE",
       "destination": "SKILL",
       "target": "skills/offensive-security (new)",
       "ports": [
@@ -1234,8 +1234,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/marketing/marketing-seo-specialist.md",
       "ports": [
         "BIZ"
@@ -1263,8 +1263,8 @@
       "fork_sha": "34f519533bc175d2fe287ab8316b0dd99bb9cc43",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "FORGE"
@@ -1292,8 +1292,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Protocol reference for the Maestro",
       "ports": [
         "ORCH"
@@ -1314,8 +1314,8 @@
       "fork_sha": "adf368118346b2e2062279727021db47b6bc7c57",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Code intelligence MCP",
       "ports": [
         "CODE"
@@ -1343,8 +1343,8 @@
       "fork_sha": "43fe2cb065644a654adbefc5d06f60b0cf098b73",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "Media generation backend",
       "ports": [
         "MEDIA",
@@ -1373,8 +1373,8 @@
       "fork_sha": "ef21b1520bb72fd49f6db26191f80784f0ab491f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MOTION"
@@ -1402,8 +1402,8 @@
       "fork_sha": "d5ff811b8510f0bc0bdc7fe0410ac22a97227d9f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "CTX"
@@ -1431,8 +1431,8 @@
       "fork_sha": "75d5105e6ce9b35cc608157431d93d13aef6c77a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "ORCH"
@@ -1460,7 +1460,7 @@
       "fork_sha": "4872ec9a6cc5dafc04b696eadec487bf5479e5ad",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/clone-app (new)",
       "ports": [
@@ -1489,8 +1489,8 @@
       "fork_sha": "9be48f499f0f1558e547aeb71ad7cc2f1fa0e4f8",
       "fork_branch": "ia-club",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Agent CRM",
       "ports": [
         "COMMS"
@@ -1518,8 +1518,8 @@
       "fork_sha": "cf7058a1c6bb0c1247784254a9e8dccafff95402",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Harness reference",
       "ports": [
         "CODE"
@@ -1540,8 +1540,8 @@
       "fork_sha": "6d5ed5dbeaaee93b169ae70ad0045e11e5f065b4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "PostgreSQL backup",
       "ports": [
         "PLAT"
@@ -1569,8 +1569,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/finance/finance-quant-trader.md (risk contract)",
       "ports": [
         "QUANT"
@@ -1591,8 +1591,8 @@
       "fork_sha": "3d77947a666df8576ee5a2a7ef0584066e5f8470",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/design/design-ui-designer.md",
       "ports": [
         "DOC"
@@ -1620,8 +1620,8 @@
       "fork_sha": "d6fd4485ab9b307dd4893bbdb96731cebf1aa9cf",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-data-engineer.md",
       "ports": [
         "DOC",
@@ -1650,8 +1650,8 @@
       "fork_sha": "0875b0fac8f1290bb4467c5a2293dd96df7fe35c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "ORCH"
@@ -1679,8 +1679,8 @@
       "fork_sha": "6c3fd75ae068319746aef184084698d30f268a4b",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/security/security-secrets-credential-engineer.md",
       "ports": [
         "SEC"
@@ -1708,8 +1708,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -1730,8 +1730,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Protocol reference for the Maestro",
       "ports": [
         "FORGE",
@@ -1753,8 +1753,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Catalog entry",
       "ports": [
         "ORCH"
@@ -1775,8 +1775,8 @@
       "fork_sha": "2b5f17425f8ab0b5672526491bf1d5a6801d37f0",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Reference catalog",
       "ports": [
         "MOTION"
@@ -1797,8 +1797,8 @@
       "fork_sha": "f282621d55f25e8ded02afb369e7b996918b6854",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/marketing/marketing-short-video-editing-coach.md",
       "ports": [
         "MOTION"
@@ -1826,8 +1826,8 @@
       "fork_sha": "18ad0f4ffb2437e081628924bc3ac3cac480a539",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Microservice",
       "ports": [
         "PLAT"
@@ -1848,7 +1848,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/founder (new)",
       "ports": [
@@ -1870,8 +1870,8 @@
       "fork_sha": "272925f664dcc2a11ad4eb8898f4cc8c6bc56ce5",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
       "ports": [
         "WEB3"
@@ -1899,8 +1899,8 @@
       "fork_sha": "4d75332e81d057594499db0cfd7e558cd90dc580",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Harness reference",
       "ports": [
         "BIZ"
@@ -1921,8 +1921,8 @@
       "fork_sha": "8ae40a6e28545a0f892aa71cf16c961f8c2fc33d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "INTEGRACAO",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "INTEGRATION",
       "target": "LLM gateway",
       "ports": [
         "GW"
@@ -1943,8 +1943,8 @@
       "fork_sha": "22a486da46cb5c5a5404e2264c3fbc6e0e36b76e",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/specialized/specialized-codebase-archaeologist.md",
       "ports": [
         "SEC",
@@ -1973,8 +1973,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Reverse engineering MCP",
       "ports": [
         "SEC",
@@ -1996,8 +1996,8 @@
       "fork_sha": "c459db3f53ab2d94309434c4a67bfd0287844f14",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -2018,8 +2018,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/security/security-secrets-credential-engineer.md",
       "ports": [
         "SEC"
@@ -2040,8 +2040,8 @@
       "fork_sha": "849a9dfaabc9875c506b10bde7d0c64a3bfa26af",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
       "ports": [
         "WEB3"
@@ -2069,8 +2069,8 @@
       "fork_sha": "99eeae5b37d84f322b5f7b9b42bd95c92a0eaab1",
       "fork_branch": "v2",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-email-intelligence-engineer.md",
       "ports": [
         "COMMS"
@@ -2098,8 +2098,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Discontinued",
       "ports": [
         "PLAT"
@@ -2120,8 +2120,8 @@
       "fork_sha": "b9039e0d248fca44779a1653069a855e309d6d18",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-email-intelligence-engineer.md",
       "ports": [
         "COMMS"
@@ -2149,8 +2149,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "SEC"
@@ -2171,8 +2171,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Discontinued",
       "ports": [
         "PLAT"
@@ -2193,7 +2193,7 @@
       "fork_sha": "afd698eb24e510a1a07accaf6fd42fb9a9d78b6c",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/lead-gen-maps (new)",
       "ports": [
@@ -2223,7 +2223,7 @@
       "fork_sha": "5de478fe4e2f0210c4efdf5e18c749cce7bea3e5",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/google-cloud (new)",
       "ports": [
@@ -2252,8 +2252,8 @@
       "fork_sha": "ebe512a7a58c187e2be1312ae3e8d2b7ea810932",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Secrets reference",
       "ports": [
         "SEC"
@@ -2274,8 +2274,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Out of scope",
       "ports": [
         "GW"
@@ -2296,8 +2296,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "INTEGRACAO",
+      "decision": "MERGE",
+      "destination": "INTEGRATION",
       "target": "Code graph MCP",
       "ports": [
         "CODE",
@@ -2319,8 +2319,8 @@
       "fork_sha": "b2d70c5cfb1c125f26d323da933844a23802487d",
       "fork_branch": "v8",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "INTEGRACAO",
+      "decision": "MERGE",
+      "destination": "INTEGRATION",
       "target": "Code graph skill/MCP",
       "ports": [
         "CODE"
@@ -2348,8 +2348,8 @@
       "fork_sha": "7f47b0e3913624c2a68bdddaad8673ec320dc728",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "BIZ"
@@ -2370,8 +2370,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/design/design-ui-designer.md",
       "ports": [
         "WEB"
@@ -2399,8 +2399,8 @@
       "fork_sha": "6868817518876de8fd170c6a8354daca273b6191",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "FORGE"
@@ -2428,8 +2428,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "AGENTE",
+      "decision": "ADOPT",
+      "destination": "AGENT",
       "target": "sales/harvey-outbound (new)",
       "ports": [
         "BIZ"
@@ -2450,8 +2450,8 @@
       "fork_sha": "f9a0d3a551ae07e7f30832e39bef54924e73f0ea",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "CTX"
@@ -2479,8 +2479,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MOTION"
@@ -2508,8 +2508,8 @@
       "fork_sha": "b68837528387a08ee802aad50a45e9e357a29763",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "FORGE",
@@ -2538,8 +2538,8 @@
       "fork_sha": "67f2965930706d2a6d7fd627fea6b69d7902e5b6",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/finance/finance-bookkeeper-controller.md",
       "ports": [
         "QUANT"
@@ -2567,7 +2567,7 @@
       "fork_sha": "aedaefd301586abdf2d0e7aafe7ef761e819f189",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -2596,9 +2596,9 @@
       "fork_sha": "a4335cffce3664fbbd2731f6f7f376972641a3d8",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
-      "target": "skills/comunicacao-direta (new)",
+      "target": "skills/direct-communication (new)",
       "ports": [
         "CTX"
       ],
@@ -2625,8 +2625,8 @@
       "fork_sha": "c18e436b1b8ff43a5ea8f29d3c4c4e5be7da8c20",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "WEB"
@@ -2654,7 +2654,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/instagram (new)",
       "ports": [
@@ -2677,8 +2677,8 @@
       "fork_sha": "aa2f42712df84b1361078f321306b8e1e883d4e8",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "COMMS"
@@ -2699,8 +2699,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Out of scope",
       "ports": [
         "GW"
@@ -2721,8 +2721,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "Web fetch MCP",
       "ports": [
         "WEB"
@@ -2743,9 +2743,9 @@
       "fork_sha": "99fe21963a1e796439b37ff462c403e5c08ec19a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
-      "target": "skills/ensino (new)",
+      "target": "skills/teaching (new)",
       "ports": [
         "FORGE"
       ],
@@ -2772,7 +2772,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -2794,8 +2794,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "ORCH"
@@ -2823,7 +2823,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio/references/technique-packs.md",
       "ports": [
@@ -2852,8 +2852,8 @@
       "fork_sha": "cc3115106b40da23a6504885b49b472c2dfbc84c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "LLM gateway",
       "ports": [
         "GW"
@@ -2881,8 +2881,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Infra",
       "ports": [
         "GW"
@@ -2903,8 +2903,8 @@
       "fork_sha": "2c910afa6c030d9d5c48651a42fbbe1a7f77a42f",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Local inference backend",
       "ports": [
         "GW",
@@ -2934,7 +2934,7 @@
       "fork_sha": "58eb336edc5c8c63389838727e40b8c18434e54e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -2963,8 +2963,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Research",
       "ports": [
         "MOTION",
@@ -2986,8 +2986,8 @@
       "fork_sha": "f357320aa8e4fd59ea2959b6de62dc25d41f9f5f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "security/security-senior-secops-engineer.md",
       "ports": [
         "SEC"
@@ -3015,8 +3015,8 @@
       "fork_sha": "e43f872195ebe25a840d5e32222813f4b310de94",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "COMMS"
@@ -3044,7 +3044,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -3066,7 +3066,7 @@
       "fork_sha": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/marketing (new)",
       "ports": [
@@ -3095,8 +3095,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -3117,8 +3117,8 @@
       "fork_sha": "a79c3773d7c22e28a6ba2872db6df344aa539e0d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "MCP integration · skills/fabrication-studio (new)",
       "ports": [
         "FAB"
@@ -3146,8 +3146,8 @@
       "fork_sha": "2166bc6fe3ba585580f3f94b79cda7e7b91deb76",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-voice-ai-integration-engineer.md",
       "ports": [
         "MEDIA"
@@ -3175,8 +3175,8 @@
       "fork_sha": "f2556b05bf266c5e059d7ce5a1aefabdbfda02c9",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Memory layer",
       "ports": [
         "RAG"
@@ -3204,8 +3204,8 @@
       "fork_sha": "bf487276bcf4879f3f951c905221d77586e6bee4",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "INTEGRACAO",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "INTEGRATION",
       "target": "Vector store",
       "ports": [
         "RAG"
@@ -3226,8 +3226,8 @@
       "fork_sha": "583b65a74d801452949eee62242c1e432b804b1e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "WEB"
@@ -3255,7 +3255,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/voice (new)",
       "ports": [
@@ -3277,8 +3277,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "App",
       "ports": [
         "PLAT"
@@ -3299,7 +3299,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -3321,8 +3321,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -3350,8 +3350,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "The target repository itself",
       "ports": [
         "ORCH"
@@ -3372,8 +3372,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -3394,8 +3394,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -3416,8 +3416,8 @@
       "fork_sha": "a925b4663a4ec870371f1306e8cba6c0e470bf0e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/testing/testing-test-automation-engineer.md",
       "ports": [
         "WEB"
@@ -3445,8 +3445,8 @@
       "fork_sha": "7efcaf1359c8d35720708692a5b4d3c2297a2489",
       "fork_branch": "quattro",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -3467,8 +3467,8 @@
       "fork_sha": "21eb3538ef683c0ce9068ccdbfaf33781c8fee7f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Media MCP",
       "ports": [
         "DOC",
@@ -3497,8 +3497,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "LLM gateway",
       "ports": [
         "GW",
@@ -3520,8 +3520,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MEDIA"
@@ -3549,8 +3549,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "BIZ"
@@ -3578,8 +3578,8 @@
       "fork_sha": "cc493c6556f0dcffa2de9456a71a27f8235f9828",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "ORCH"
@@ -3613,8 +3613,8 @@
         "lagging": false,
         "reason": "upstream semver tags reachable from both branches"
       },
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Archived",
       "ports": [
         "ORCH"
@@ -3635,8 +3635,8 @@
       "fork_sha": "e1ab2c8e974b77283116cd20e1fd895a439dd8c2",
       "fork_branch": "dev",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Harness reference",
       "ports": [
         "ORCH"
@@ -3657,8 +3657,8 @@
       "fork_sha": "0888878a09cb2087137c373631d7664b09fd09a4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-pdf-engine-architect.md",
       "ports": [
         "DOC"
@@ -3686,8 +3686,8 @@
       "fork_sha": "c856eb855f1bf31e8184e32a2bbcd857985f645a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MOTION"
@@ -3715,8 +3715,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "ORCH"
@@ -3744,8 +3744,8 @@
       "fork_sha": "cf295c3782ae457049309423a8310d9400820338",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Architectural reference",
       "ports": [
         "ORCH"
@@ -3766,8 +3766,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Reference",
       "ports": [
         "ORCH"
@@ -3788,8 +3788,8 @@
       "fork_sha": "96bbe8b7ef3e75af1f950ec29bbf21b55b3338e0",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "Chat adapter — OpenMausBot",
       "ports": [
         "ORCH"
@@ -3817,7 +3817,7 @@
       "fork_sha": "ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/video-studio (new)",
       "ports": [
@@ -3846,8 +3846,8 @@
       "fork_sha": "d8d391f9d970baa3d334f66dae77b2cc21c12811",
       "fork_branch": "dev",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "BIZ"
@@ -3875,8 +3875,8 @@
       "fork_sha": "73d42e19391c5d1c1783b5ac121a2317656d11d4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "MEDIA"
@@ -3904,8 +3904,8 @@
       "fork_sha": "39c69a7adaddec64f47bca20f9092f9efc8c5d56",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
       "ports": [
         "WEB3"
@@ -3933,8 +3933,8 @@
       "fork_sha": "9944145e09080379eeeaa47c2dd250c3b415c877",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Forms MCP",
       "ports": [
         "COMMS"
@@ -3962,8 +3962,8 @@
       "fork_sha": "ea4a358bcaa4373556fa96981b155c8b4eead10a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "ORCH"
@@ -3991,8 +3991,8 @@
       "fork_sha": "cd7e061c9434dd8d1a003289639496966569d4b4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Catalog",
       "ports": [
         "ORCH"
@@ -4013,8 +4013,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Localization",
       "ports": [
         "ORCH"
@@ -4035,8 +4035,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -4057,8 +4057,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "MEDIA"
@@ -4079,8 +4079,8 @@
       "fork_sha": "4832481f9a969413c29519f1766e14614647bee5",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Project management MCP",
       "ports": [
         "COMMS"
@@ -4108,8 +4108,8 @@
       "fork_sha": "508f85525686cf5fbde0e984c8e3a2b87859904c",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Base app — Paperclip (self-hosted)",
       "ports": [
         "ORCH"
@@ -4137,8 +4137,8 @@
       "fork_sha": "4d4f3a8041ac17a7787af3063dff425441679f54",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-pdf-engine-architect.md",
       "ports": [
         "DOC"
@@ -4166,8 +4166,8 @@
       "fork_sha": "d72cbeea92ce31ad6bdf61bdddb7b376139dfa0d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-pdf-engine-architect.md",
       "ports": [
         "DOC"
@@ -4195,8 +4195,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/testing/testing-test-automation-engineer.md",
       "ports": [
         "WEB"
@@ -4224,8 +4224,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Research",
       "ports": [
         "MEDIA"
@@ -4246,8 +4246,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Reference",
       "ports": [
         "ORCH"
@@ -4268,8 +4268,8 @@
       "fork_sha": "ed361ec6e65fa8fda419724984cd4459cc0e9818",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
       "ports": [
         "WEB3"
@@ -4297,9 +4297,9 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
-      "target": "skills/mudanca-minima (new)",
+      "target": "skills/minimal-change (new)",
       "ports": [
         "FORGE"
       ],
@@ -4319,8 +4319,8 @@
       "fork_sha": "b53d07f586a65b5e038dbad5c05048790d499c1e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Infra",
       "ports": [
         "RAG"
@@ -4341,8 +4341,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Data source catalog",
       "ports": [
         "WEB"
@@ -4363,8 +4363,8 @@
       "fork_sha": "2d509ec97a608f635ef74bc110a1dbf98f6365b3",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "PLAT"
@@ -4392,8 +4392,8 @@
       "fork_sha": "1f16c4b23226cb7229f95802f137003f38fe980c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "INTEGRACAO",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "INTEGRATION",
       "target": "RAG engine",
       "ports": [
         "RAG"
@@ -4414,7 +4414,7 @@
       "fork_sha": "9d0bc3ef98faafafee624fec305251a1b8fd3a6f",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/motion-studio (merge)",
       "ports": [
@@ -4445,8 +4445,8 @@
       "fork_sha": "03360ee924cfa6af13ff1d623b356bf5a170348e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "WEB3"
@@ -4474,8 +4474,8 @@
       "fork_sha": "abc7013d4906a68ba31c67b11fe784f66b5d5659",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/marketing/marketing-seo-specialist.md",
       "ports": [
         "BIZ"
@@ -4503,7 +4503,7 @@
       "fork_sha": "850949c2e26ab068ad73fa853400459a891457c8",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/reverse-engineering (new)",
       "ports": [
@@ -4532,7 +4532,7 @@
       "fork_sha": "658aa6952c7118139d9d50789a7e78381a2c8556",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
+      "decision": "COMPLEMENT",
       "destination": "SKILL",
       "target": "skills/video-analysis (new)",
       "ports": [
@@ -4562,8 +4562,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -4591,7 +4591,7 @@
       "fork_sha": "77c9436fb3d18c3d58169efb8caf4fe906b0dc51",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/clone-app (new)",
       "ports": [
@@ -4620,7 +4620,7 @@
       "fork_sha": "5868caea31f0f50442a716a6a1a993f049a525a6",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/reverse-api (new)",
       "ports": [
@@ -4649,8 +4649,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/marketing/marketing-growth-hacker.md",
       "ports": [
         "BIZ"
@@ -4678,7 +4678,7 @@
       "fork_sha": "e40f40652d5690c4d9f928c4794c673a99f2cd0e",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/strategy-council (new)",
       "ports": [
@@ -4707,8 +4707,8 @@
       "fork_sha": "15bbde24ccd73d2c823edafad5037915133fed47",
       "fork_branch": "develop",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/specialized/agents-orchestrator.md",
       "ports": [
         "CTX"
@@ -4736,8 +4736,8 @@
       "fork_sha": "097b09ae850a71b8fda938f49469e35b9c1f8d91",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Protocol reference for the Maestro",
       "ports": [
         "ORCH"
@@ -4758,8 +4758,8 @@
       "fork_sha": "e986812c25337faa5a5397ae7f29d0cf69462291",
       "fork_branch": "dev",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "PLAT"
@@ -4787,8 +4787,8 @@
       "fork_sha": "e3059c8f530ad73a7c128c19b1e025707a20e261",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -4809,8 +4809,8 @@
       "fork_sha": "194055e203afce41ed4e70365dbc416bad756115",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-data-engineer.md",
       "ports": [
         "WEB"
@@ -4838,8 +4838,8 @@
       "fork_sha": "9ff48ab883f9ab49299c85b0a0a65080038abe9b",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Infra",
       "ports": [
         "PLAT"
@@ -4860,8 +4860,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/security/security-appsec-engineer.md",
       "ports": [
         "SEC"
@@ -4882,8 +4882,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/security/security-skill-inspector.md",
       "ports": [
         "SEC",
@@ -4905,8 +4905,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Infra",
       "ports": [
         "PLAT"
@@ -4927,8 +4927,8 @@
       "fork_sha": "5c6c271fdabaf3f6dda17511672f1f2ad7596ec5",
       "fork_branch": "develop",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "MEDIA"
@@ -4949,8 +4949,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -4971,8 +4971,8 @@
       "fork_sha": "129b9d3031e8b484aa0be709c5294f432b12b6c0",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/finance/finance-quant-trader.md",
       "ports": [
         "QUANT"
@@ -5000,8 +5000,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -5022,8 +5022,8 @@
       "fork_sha": "29426f3f6a003d84adc4535ff454b03b7d3dc406",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "ORCH"
@@ -5051,8 +5051,8 @@
       "fork_sha": "8643aca61400c73edf03a5eda67028cbe5607257",
       "fork_branch": "dev",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -5080,8 +5080,8 @@
       "fork_sha": "b8b0c07feba75b0964b73fbfb0a47411510bb4e4",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "SMS gateway",
       "ports": [
         "COMMS"
@@ -5109,8 +5109,8 @@
       "fork_sha": "68469b67668e12610b92afb7b00afee7e66e7e8d",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -5131,8 +5131,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/finance/finance-quant-trader.md (risk contract)",
       "ports": [
         "QUANT"
@@ -5153,8 +5153,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Academic",
       "ports": [
         "FORGE"
@@ -5175,8 +5175,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Ethical risk",
       "ports": [
         "DOC"
@@ -5197,8 +5197,8 @@
       "fork_sha": "7ef8902273bd3caafad2b6b6edf3199c17163ebf",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "ORCH"
@@ -5219,8 +5219,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "INTEGRACAO",
+      "decision": "MERGE",
+      "destination": "INTEGRATION",
       "target": "Code graph MCP/plugin",
       "ports": [
         "CODE"
@@ -5241,7 +5241,7 @@
       "fork_sha": "a34eae75732d7fd5e7810abde188063e72829525",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/game-modding (new)",
       "ports": [
@@ -5271,8 +5271,8 @@
       "fork_sha": "857b6f90718e6878b2ba6b2c913a70fe63044ce8",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "Extraction MCP",
       "ports": [
         "DOC",
@@ -5301,8 +5301,8 @@
       "fork_sha": "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Skills infra",
       "ports": [
         "PLAT"
@@ -5323,8 +5323,8 @@
       "fork_sha": "7bbd7bcd3ca3f51c9843a2df5d9a47a8b4791d98",
       "fork_branch": "canary",
       "rosaldo_check": null,
-      "decision": "FUNDIR",
-      "destination": "EXPANSAO",
+      "decision": "MERGE",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "PLAT"
@@ -5352,8 +5352,8 @@
       "fork_sha": "0ac6a3e265b2280c9526015aeb0e2f84287de317",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-solidity-smart-contract-engineer.md",
       "ports": [
         "WEB3"
@@ -5381,7 +5381,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/voice (merge with moonshine)",
       "ports": [
@@ -5403,8 +5403,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "SEC"
@@ -5432,8 +5432,8 @@
       "fork_sha": "67acb95dd3a82e39ba870b24754ca6f2ca28e7ab",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "WhatsApp gateway",
       "ports": [
         "COMMS"
@@ -5461,8 +5461,8 @@
       "fork_sha": "07cc6bffd33db61e026d7331ae608e8ac516ad96",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-frontend-developer.md",
       "ports": [
         "WEB3"
@@ -5490,8 +5490,8 @@
       "fork_sha": "58c475d3f6b97bc7d1cc31c12b58a9091423954c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "INTEGRACAO",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "INTEGRATION",
       "target": "Media generation backend",
       "ports": [
         "MEDIA",
@@ -5513,8 +5513,8 @@
       "fork_sha": "a81808c50dbf5f3519a88c92fef9c363250275a2",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Reference catalog",
       "ports": [
         "WEB"
@@ -5535,8 +5535,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Research",
       "ports": [
         "COMMS"
@@ -5557,8 +5557,8 @@
       "fork_sha": "f9f3b1a41006e943fb35f90a72958c2415ec9a9c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "WhatsApp Go library",
       "ports": [
         "COMMS"
@@ -5586,8 +5586,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Infra",
       "ports": [
         "PLAT"
@@ -5608,8 +5608,8 @@
       "fork_sha": "f10d298522d5f3cf354073bfca81e50f9b528a8a",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "EXPANSAO",
+      "decision": "ADOPT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-devops-automator.md",
       "ports": [
         "PLAT"
@@ -5637,8 +5637,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-devops-automator.md",
       "ports": [
         "PLAT"
@@ -5666,8 +5666,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Harness/infra",
       "ports": [
         "ORCH"
@@ -5688,8 +5688,8 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not-AI",
       "ports": [
         "PLAT"
@@ -5710,7 +5710,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "ADOTAR",
+      "decision": "ADOPT",
       "destination": "SKILL",
       "target": "skills/youtube (new)",
       "ports": [
@@ -5733,7 +5733,7 @@
       "fork_sha": null,
       "fork_branch": null,
       "rosaldo_check": null,
-      "decision": "FUNDIR",
+      "decision": "MERGE",
       "destination": "SKILL",
       "target": "skills/youtube (merge)",
       "ports": [
@@ -5756,8 +5756,8 @@
       "fork_sha": "8a9aca7067428e6f51179854f51da86d2c8dfab9",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Integration · skills/motion-studio (media ingestion)",
       "ports": [
         "MOTION",
@@ -5786,8 +5786,8 @@
       "fork_sha": "af852205742305ed2500ecd6c4ed9d1c1c3797cb",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "ADOTAR",
-      "destination": "INTEGRACAO",
+      "decision": "ADOPT",
+      "destination": "INTEGRATION",
       "target": "Embedded vector DB",
       "ports": [
         "RAG"
@@ -5815,8 +5815,8 @@
       "fork_sha": "3f367b9bd0b426db1856948c0df94219e1b1a0b7",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-ai-engineer.md",
       "ports": [
         "GW"
@@ -5824,7 +5824,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Hot/warm/cold expert placement, MCP install only with consent, SHA256SUMS only.",
-      "rationale": "R5 (distinct sub-gap: frontier MoE models on modest hardware by tiering experts GPU/RAM/NVMe ⇒ COMPLEMENTAR); R1 CAUTION ⇒ technique only",
+      "rationale": "R5 (distinct sub-gap: frontier MoE models on modest hardware by tiering experts GPU/RAM/NVMe ⇒ COMPLEMENT); R1 CAUTION ⇒ technique only",
       "licence": "Apache-2.0",
       "gate": {
         "verdict": "CAUTION",
@@ -5844,8 +5844,8 @@
       "fork_sha": "fc8cf8b2331e83072a0562f3a4854ba57a027170",
       "fork_branch": "master",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "INTEGRACAO",
+      "decision": "COMPLEMENT",
+      "destination": "INTEGRATION",
       "target": "docs/adapters/ (new MCP doc)",
       "ports": [
         "CTX"
@@ -5853,7 +5853,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Free plan; no code, secrets or client names in queries; experimental tools off; no `ctx7 setup` global rules.",
-      "rationale": "R5 (distinct sub-gap: current, version-specific library docs ⇒ COMPLEMENTAR); R8 (cloud service: free plan, key optional)",
+      "rationale": "R5 (distinct sub-gap: current, version-specific library docs ⇒ COMPLEMENT); R8 (cloud service: free plan, key optional)",
       "licence": "MIT",
       "gate": {
         "verdict": "CAUTION",
@@ -5873,8 +5873,8 @@
       "fork_sha": "9cea2e2e070fa9bede5ad3c7297c653131df038d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "NAO_INTEGRAR",
-      "destination": "REFERENCIA",
+      "decision": "DO_NOT_INTEGRATE",
+      "destination": "REFERENCE",
       "target": "Not integrated (owner decision)",
       "ports": [
         "GW"
@@ -5902,8 +5902,8 @@
       "fork_sha": "66f5e5602c8444b123e8b0d287ef9947ef295edc",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/design/design-ux-architect.md",
       "ports": [
         "WEB"
@@ -5911,7 +5911,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Apply the 30 Laws of UX as advisor, 0–60 scored audit and 12-point pre-merge checklist.",
-      "rationale": "R6 (distinct sub-gap, cheapest destination: EXPANSAO of an existing agent)",
+      "rationale": "R6 (distinct sub-gap, cheapest destination: EXPANSION of an existing agent)",
       "licence": "MIT",
       "gate": {
         "verdict": "APPROVE",
@@ -5931,8 +5931,8 @@
       "fork_sha": "4820dac19371f7314e667c60ad40d554d649385c",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/engineering/engineering-rag-pipeline-engineer.md",
       "ports": [
         "RAG"
@@ -5940,7 +5940,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Static embeddings for CPU-only retrieval, trust_remote_code=False, pinned extras.",
-      "rationale": "R5 (distinct sub-gap: CPU static embeddings, ~30 MB, no torch ⇒ COMPLEMENTAR); R10 (Python via uv)",
+      "rationale": "R5 (distinct sub-gap: CPU static embeddings, ~30 MB, no torch ⇒ COMPLEMENT); R10 (Python via uv)",
       "licence": "MIT",
       "gate": {
         "verdict": "APPROVE",
@@ -5960,8 +5960,8 @@
       "fork_sha": "3f7a55a2986a84ca2173e86ee9127eefe31d046d",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "skills/motion-studio/references/technique-packs.md",
       "ports": [
         "MOTION"
@@ -5969,7 +5969,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Record the original headless, timing spec per property, rebuild, film the copy until it matches; own or permitted references only.",
-      "rationale": "R5 (distinct sub-gap: reverse-engineering a web animation into a per-property timing spec ⇒ COMPLEMENTAR); R1 CAUTION ⇒ technique only, no site/ assets",
+      "rationale": "R5 (distinct sub-gap: reverse-engineering a web animation into a per-property timing spec ⇒ COMPLEMENT); R1 CAUTION ⇒ technique only, no site/ assets",
       "licence": "MIT",
       "gate": {
         "verdict": "CAUTION",
@@ -5989,8 +5989,8 @@
       "fork_sha": "a5156209d2534d7e330177f55a56d8864ff251ab",
       "fork_branch": "main",
       "rosaldo_check": null,
-      "decision": "COMPLEMENTAR",
-      "destination": "EXPANSAO",
+      "decision": "COMPLEMENT",
+      "destination": "EXPANSION",
       "target": "agents/security/security-penetration-tester.md",
       "ports": [
         "SEC"
@@ -5998,7 +5998,7 @@
       "priority": "unset",
       "effort": "low",
       "technique": "Validated-PoC loop; written authorization, dedicated VM, STRIX_TELEMETRY=0, pinned release (no curl|bash).",
-      "rationale": "R5 (distinct sub-gap ⇒ COMPLEMENTAR); R1 CAUTION ⇒ technique with the guardrails; R8 BYOK",
+      "rationale": "R5 (distinct sub-gap ⇒ COMPLEMENT); R1 CAUTION ⇒ technique with the guardrails; R8 BYOK",
       "licence": "Apache-2.0",
       "gate": {
         "verdict": "CAUTION",

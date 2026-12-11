@@ -17,10 +17,10 @@
 # The baseline is the ledger's fork_sha; an item never evaluated on its fork (fork_sha null,
 # schema-1 data) is compared with its upstream_sha, the upstream commit evaluated then.
 # Each candidate has a route: "owner" (needs the owner's decision), "reverify" (already
-# ADOTAR/COMPLEMENTAR/FUNDIR: gated again, back to the owner only if the verdict worsens
-# or the licence class changes), "pending" (decided ADOTAR/COMPLEMENTAR/FUNDIR but delivered_in
+# ADOPT/COMPLEMENT/MERGE: gated again, back to the owner only if the verdict worsens
+# or the licence class changes), "pending" (decided ADOPT/COMPLEMENT/MERGE but delivered_in
 # null: listed EVERY round, changed or not, until delivered — kind "pending" when unchanged,
-# "updated" when changed) or "ledger" (recorded without a decision: an updated NAO_INTEGRAR
+# "updated" when changed) or "ledger" (recorded without a decision: an updated DO_NOT_INTEGRATE
 # item, a rename of an item not pending, a removed item never integrated; a pending item
 # renamed stays "pending" under its new name). needs_gate is true for "owner" and
 # "reverify" items that have a commit, and for "pending" ones never gated (ledger gate null)
@@ -226,7 +226,7 @@ jq -n --argjson index "$INDEX" --slurpfile ledger "$LEDGER" --slurpfile cache "$
   | def keep: ($only | length) == 0 or (.name as $n | $only | index($n));
     def baseline: if .fork_sha then {previous_sha: .fork_sha, previous_branch: .fork_branch, previous_sha_of: "fork"}
                   else {previous_sha: .upstream_sha, previous_branch: null, previous_sha_of: "upstream (schema 1)"} end;
-    def decided: .decision != "NAO_INTEGRAR";
+    def decided: .decision != "DO_NOT_INTEGRATE";
     def pending: decided and .delivered_in == null;
     def moved($sha; $branch): $sha != null and ($sha != .previous_sha or (.previous_branch != null and $branch != .previous_branch));
   [ $index[] | . as $f | $L[$f.name] as $l | ($F[$f.fork] // {}) as $h | ($h.sha // null) as $sha

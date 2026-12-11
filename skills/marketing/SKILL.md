@@ -40,7 +40,7 @@ Depth work goes to the specialist by name (see the table in the reference): grow
 
 ## Provenance
 
-- `marketingskills` — upstream `coreyhaines31/marketingskills` · fork `rosaldo/marketingskills` @ `b985a4d` (main) · Licence: MIT — Copyright (c) 2025 Corey Haines · ADOTAR — shared product-context file, diagnose-first routing and evidence-per-claim discipline distilled into one skill; the 53 upstream skills are reduced to the area map in the reference.
+- `marketingskills` — upstream `coreyhaines31/marketingskills` · fork `rosaldo/marketingskills` @ `b985a4d` (main) · Licence: MIT — Copyright (c) 2025 Corey Haines · ADOPT — shared product-context file, diagnose-first routing and evidence-per-claim discipline distilled into one skill; the 53 upstream skills are reduced to the area map in the reference.
   - Third-party gate: CAUTION — SkillSpector `02894ec`; the only real behaviour was a remote self-update (fetch a versions file, `git pull`) described in AGENTS.md, plus API CLIs that read keys from the environment.
   - Guardrails: fixed version only, no "check for updates" step, no remote fetch or automatic `git pull`; the upstream CLIs under `tools/` are not vendored and third-party APIs run only with the owner's keys on explicit request; `.github/scripts` are never run.
 

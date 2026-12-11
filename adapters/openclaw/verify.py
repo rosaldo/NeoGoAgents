@@ -1,9 +1,9 @@
 #!/usr/bin/env -S uvx python
-"""Verificação local e somente leitura do adapter OpenClaw.
+"""Local, read-only verification of the OpenClaw adapter.
 
-Uso: ulimit -v 2097152; uvx python adapters/openclaw/verify.py
-Saída: OK por checagem; ERRO com correção e exit 3 em caso de drift.
-Nenhuma escrita é realizada: este verificador apenas lê o repo.
+Usage: ulimit -v 2097152; uvx python adapters/openclaw/verify.py
+Output: OK per check; ERROR with a fix and exit 3 on drift.
+No write is performed: this verifier only reads the repo.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ TABLE = ROOT / "adapters" / "maestro-adapters.json"
 TOOLS = ROOT / "adapters" / "tools.json"
 README = ROOT / "docs" / "adapters" / f"{HERE.name}.md"
 
-# Montado aos pedaços: o verificador não conterá marcadores literais do gate.
+# Assembled in pieces: the verifier will not contain literal gate markers.
 RULE_BEGIN = "<!-- BEGIN neogo-" + "agent-lookup-rule -->"
 RULE_END = "<!-- END neogo-" + "agent-lookup-rule -->"
 OUT_BEGIN = "<!-- BEGIN neogo-" + "openclaw-maestro-lookup -->"
@@ -30,7 +30,7 @@ WRONG_CLI = "install-maestro-" + "lookup" + chr(46) + "sh"
 MARKER_LINE = re.compile(r"<!--\s*(?:BEGIN|END)\s+neogo-[A-Za-z0-9_-]+\s*-->")
 CLI = 'agent-lookup.py" --name'
 EXPECTED_TARGET = "~/.openclaw/neogoagents/maestro/AGENTS.md"
-# A instalacao nao cita o repositorio: as evidencias ficam so no README do adapter.
+# The installation does not cite the repository: the evidence lives only in the adapter README.
 EVIDENCE: tuple[str, ...] = ()
 EXIT_DRIFT = 3
 
@@ -41,7 +41,7 @@ def check(condition: bool, message: str, fix: str) -> None:
     if condition:
         print("OK       " + message)
     else:
-        errors.append(f"ERRO: {message}\n  Correção: {fix}")
+        errors.append(f"ERROR: {message}\n  Fix: {fix}")
 
 
 def block_bytes(raw: bytes, begin: str, end: str) -> bytes | None:
@@ -82,8 +82,8 @@ def bad_pointers(text: str) -> list[str]:
 
 for path in (RULE, TABLE, TOOLS, HERE / "registration.block", HERE / "target",
              README):
-    check(path.is_file(), f"artefato presente: {path.relative_to(ROOT)}",
-          f"crie {path.relative_to(ROOT)} antes de validar")
+    check(path.is_file(), f"artifact present: {path.relative_to(ROOT)}",
+          f"create {path.relative_to(ROOT)} before validating")
 
 if not errors:
     reg_bytes = (HERE / "registration.block").read_bytes()
@@ -92,115 +92,115 @@ if not errors:
     counts = marker_counts(HERE / "registration.block")
 
     check(bool(lines) and lines[0] == OUT_BEGIN and lines[-1] == OUT_END,
-          "registration.block com par externo na primeira/ultima linha",
-          "use exatamente um par BEGIN/END do OpenClaw nas linhas extremas, na ordem correta")
+          "registration.block with the outer pair on the first/last line",
+          "use exactly one BEGIN/END pair for OpenClaw on the outermost lines, in the correct order")
     check(all(counts[name] == 1 for name in (OUT_BEGIN, OUT_END, RULE_BEGIN, RULE_END)),
-          "marcadores externos e internos unicos (END ausente/trocado detectado)",
-          "remova marcadores repetidos/trocados; mantenha um par externo e um par da regra")
-    check(reg_bytes.endswith(b"\n"), "registration.block termina com newline",
-          "acrescente o newline final")
+          "outer and inner markers unique (missing/swapped END detected)",
+          "remove repeated/swapped markers; keep one outer pair and one rule pair")
+    check(reg_bytes.endswith(b"\n"), "registration.block ends with a newline",
+          "add the final newline")
     repeated = []
     for line in lines:
         marker = line.rstrip("\r\n")
         if MARKER_LINE.fullmatch(marker) and reg_text.count(marker) != 1:
             repeated.append(marker)
-    check(not repeated, "nenhum marcador interno/externo duplicado",
-          "deixe cada linha de marcador exatamente uma vez: " + ", ".join(sorted(set(repeated))))
+    check(not repeated, "no duplicated inner/outer marker",
+          "keep each marker line exactly once: " + ", ".join(sorted(set(repeated))))
 
     rule_content = block_bytes(reg_bytes, RULE_BEGIN, RULE_END)
     check(rule_content == RULE.read_bytes(),
-          "bloco da regra byte identico ao template B.2",
-          "copie adapters/maestro-agent-lookup.rule.md integralmente para dentro do bloco marcado")
+          "rule block byte-identical to template B.2",
+          "copy adapters/maestro-agent-lookup.rule.md in full into the marked block")
     check(CLI in reg_text and reg_text.count(CLI) == 1,
-          "CLI A.2 unico e com caminho relativo",
-          "use uma unica referencia a 'uvx python <install-dir>/agent-lookup.py --name <agente>'")
+          "single A.2 CLI with a relative path",
+          "use a single reference to 'uvx python <install-dir>/agent-lookup.py --name <agent>'")
 
-    check("hook-capable" in reg_text and "REGISTRO EVIDENCIADO" in reg_text
+    check("hook-capable" in reg_text and "EVIDENCED REGISTRATION" in reg_text
           and all(item in reg_text for item in EVIDENCE),
-          "modo hook-capable por registro evidenciado com as duas evidencias",
-          "declare hook-capable por REGISTRO EVIDENCIADO citando docs/adapters/index.md:45 e install[.]sh:1541")
-    check("ALVO É instruction-driven" in reg_text,
-          "alvo declarado como instruction-driven",
-          "declare explicitamente que o alvo AGENTS.md e instruction-driven")
-    check("NÃO há pre-tool comprovado" in reg_text
-          and "NÃO se afirma paridade" in reg_text
+          "hook-capable mode through evidenced registration with both pieces of evidence",
+          "declare hook-capable through EVIDENCED REGISTRATION citing docs/adapters/index.md:45 and install[.]sh:1541")
+    check("TARGET IS instruction-driven" in reg_text,
+          "target declared as instruction-driven",
+          "declare explicitly that the AGENTS.md target is instruction-driven")
+    check("there is NO proven pre-tool" in reg_text
+          and "NO parity is claimed" in reg_text
           and "PreToolUse" in reg_text and "tool.execute.before" in reg_text,
-          "sem pre-tool comprovado e sem paridade com PreToolUse/tool.execute.before",
-          "documente a ausencia de pre-tool e a ausencia de paridade com as duas superficies citadas")
-    check("por REGRA, não por hook" in reg_text
-          and "sem delegação" in reg_text
-          and "nenhum enforcement determinístico" in reg_text,
-          "fail-closed por regra, nao por enforcement deterministico",
-          "documente que ausencia/falha do lookup bloqueia a delegacao por REGRA, nao por hook")
+          "no proven pre-tool and no parity with PreToolUse/tool.execute.before",
+          "document the absence of pre-tool and the absence of parity with both cited surfaces")
+    check("by RULE, not by hook" in reg_text
+          and "no delegation" in reg_text
+          and "no deterministic enforcement" in reg_text,
+          "fail-closed by rule, not by deterministic enforcement",
+          "document that absence/failure of the lookup blocks delegation by RULE, not by hook")
     check(NAMES_BEGIN not in reg_text and not re.search(r"^- \*\*", reg_text, re.M)
           and "tools_status" not in reg_text and INDEX_TOKEN not in reg_text,
-          "sem bloco de nomes, slugs, descricoes, ferramentas ou indice duplicados",
-          "remova qualquer lista de agentes, descricao ou campo do indice do modelo")
-    check(not bad_pointers(reg_text), "sem ponteiros de CLI/indice divergentes no modelo do alvo",
-          "remova ponteiros invalidos: " + ", ".join(bad_pointers(reg_text)))
+          "no duplicated block of names, slugs, descriptions, tools or index",
+          "remove any agent list, description or index field from the template")
+    check(not bad_pointers(reg_text), "no divergent CLI/index pointers in the target template",
+          "remove invalid pointers: " + ", ".join(bad_pointers(reg_text)))
 
     check(not (ROOT / "hooks" / "openclaw").exists(),
-          "sem registro externo em hooks/openclaw",
-          "use apenas adapters/openclaw/ como raiz do adapter")
+          "no external registration in hooks/openclaw",
+          "use only adapters/openclaw/ as the adapter root")
     rule_bullets = [line for line in RULE.read_text(encoding="utf-8").splitlines()
                     if line.startswith("- ")]
     for path in sorted(p for p in HERE.rglob("*") if p.is_file()
                        and p.name != "registration.block"):
         own = marker_counts(path)
         check(not any(own.values()),
-              f"sem copia de marcadores em {path.relative_to(ROOT)}",
-              "remova marcadores BEGIN/END duplicados fora de registration.block")
+              f"no copy of markers in {path.relative_to(ROOT)}",
+              "remove duplicated BEGIN/END markers outside registration.block")
         text = path.read_text(encoding="utf-8", errors="replace")
         check(not any(bullet in text for bullet in rule_bullets),
-              f"sem copia do corpo da regra em {path.relative_to(ROOT)}",
-              "remova a segunda copia do corpo da regra; mantenha apenas o bloco marcado")
+              f"no copy of the rule body in {path.relative_to(ROOT)}",
+              "remove the second copy of the rule body; keep only the marked block")
 
     readme = (README).read_text(encoding="utf-8")
     check(readme.splitlines()[0].lower().startswith("# adapter openclaw"),
-          "README rotulado como adapter OpenClaw", "use o titulo do adapter na primeira linha")
+          "README labelled as adapter OpenClaw", "use the adapter title on the first line")
     check("hook-capable" in readme and "instruction-driven" in readme
           and CLI in readme and EXPECTED_TARGET in readme
           and all(item in readme for item in EVIDENCE),
-          "README com modo, alvo, CLI e evidencias",
-          "documente modo, alvo, CLI e as duas evidencias no README do adapter")
+          "README with mode, target, CLI and evidence",
+          "document mode, target, CLI and both pieces of evidence in the adapter README")
     check("There is NO proven pre-tool hook" in readme
           and "NO parity is claimed" in readme
           and "by RULE, not by hook" in readme,
-          "README com limites do registro e fail-closed por regra",
-          "documente ausencia de pre-tool, ausencia de paridade e bloqueio por REGRA")
+          "README with registration limits and fail-closed by rule",
+          "document the absence of pre-tool, the absence of parity and blocking by RULE")
     check(WRONG_CLI not in readme and not bad_pointers(readme),
-          "README sem ponteiro para instalador/CLI divergente",
-          "cite apenas scripts/agent-lookup.py como CLI; remova outros caminhos de script")
+          "README without a pointer to a divergent installer/CLI",
+          "cite only scripts/agent-lookup.py as the CLI; remove other script paths")
 
     target_line = (HERE / "target").read_text(encoding="utf-8").strip()
-    check(target_line == EXPECTED_TARGET, "target user-scope com ~/.openclaw esperado",
-          f"escreva exatamente uma linha: {EXPECTED_TARGET}")
+    check(target_line == EXPECTED_TARGET, "user-scope target with ~/.openclaw expected",
+          f"write exactly one line: {EXPECTED_TARGET}")
 
     try:
         table = json.loads(TABLE.read_text(encoding="utf-8"))
         tools = json.loads(TOOLS.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        check(False, "tabela declarativa e tools.json sao JSON validos",
-              f"corrija o JSON invalido: {exc}")
+        check(False, "declarative table and tools.json are valid JSON",
+              f"fix the invalid JSON: {exc}")
         table = tools = None
     if table is not None and tools is not None:
         entry = next((item for item in table if item.get("id") == "openclaw"), None)
         canonical = sorted(tools.get("tools", {}))
         check(isinstance(entry, dict) and entry.get("mode") == "hook-capable"
               and entry.get("target") == EXPECTED_TARGET and entry.get("scope") == "user",
-              "entrada openclaw coerente na tabela declarativa",
-              "ajuste modo/alvo/escopo da entrada openclaw sem alterar outras entradas")
+              "entry openclaw consistent in the declarative table",
+              "adjust mode/target/scope of the openclaw entry without changing other entries")
         check(isinstance(entry, dict)
-              and "registro evidenciado" in entry.get("verification", "").lower()
-              and "sem paridade" in entry.get("verification", "").lower()
+              and "evidenced registration" in entry.get("verification", "").lower()
+              and "no parity" in entry.get("verification", "").lower()
               and "instruction-driven" in entry.get("verification", "").lower(),
-              "verificação da tabela registra classe (a) sem paridade",
-              "descreva registro evidenciado, alvo instruction-driven e ausencia de paridade")
+              "table verification records class (a) with no parity",
+              "describe evidenced registration, instruction-driven target and the absence of parity")
         check(len(table) == len(canonical) and sorted(item.get("id") for item in table) == canonical,
-              f"tabela com os {len(canonical)} ids canonicos",
-              "restaure as entradas da tabela a partir dos ids de tools.json")
+              f"table with the {len(canonical)} canonical ids",
+              "restore the table entries from the ids in tools.json")
 
 if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(EXIT_DRIFT)
-print("PASS: adapter OpenClaw hook-capable por registro, alvo instruction-driven, sem escrita.")
+print("PASS: OpenClaw adapter hook-capable through registration, instruction-driven target, no write.")

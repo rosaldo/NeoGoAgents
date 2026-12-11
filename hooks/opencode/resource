@@ -1,7 +1,7 @@
-# recurso acompanhante do registro global do plugin (origem relativa ao repo -> nome no alvo)
-# Os companions devem ser autocontidos no diretorio do plugin: sem caminhos
-# absolutos ou relativos para o checkout. A reescrita mapeia specifiers
-# relativos entre estes recursos para os nomes instalados no mesmo diretorio.
+# companion resources of the plugin's global registration (source relative to the repo -> name in the target)
+# The companions must be self-contained in the plugin directory: no absolute
+# or relative paths to the checkout. The rewrite maps relative specifiers
+# between these resources to the names installed in the same directory.
 hooks/opencode/index.mjs neogo-maestro-lookup-index.mjs
 hooks/opencode/intercept.mjs neogo-maestro-lookup-intercept.mjs
 hooks/opencode/decide.mjs neogo-maestro-lookup-decide.mjs

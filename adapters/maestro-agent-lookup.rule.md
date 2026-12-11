@@ -1,6 +1,6 @@
-# Regra de Lookup de Agentes
+# Agent Lookup Rule
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
+- Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+- Use only what the index returns; do not infer or fill in.
+- `Unknown` means do not claim a capability.
+- A lookup failure blocks delegation; no fallback.

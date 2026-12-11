@@ -41,9 +41,9 @@ No upload, scheduling, account login or credential storage. The human publishes.
 
 ## Provenance
 
-- `youtube-agent-skill` — `Jakeschincariol/youtube-agent-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOTAR — yt-script, yt-package, yt-viral and yt-audit techniques distilled.
+- `youtube-agent-skill` — `Jakeschincariol/youtube-agent-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOPT — yt-script, yt-package, yt-viral and yt-audit techniques distilled.
   - Third-party gate: APPROVE — SkillSpector 10/LOW; helpers are local transforms, public listings only, no login or credentials.
-- `youtube-automation-agent` — `darkzOGx/youtube-automation-agent` · Licence: MIT — Copyright (c) 2025 YouTube Automation Agent Contributors · FUNDIR — approval-before-publish workflow distilled; no automation code copied.
+- `youtube-automation-agent` — `darkzOGx/youtube-automation-agent` · Licence: MIT — Copyright (c) 2025 YouTube Automation Agent Contributors · MERGE — approval-before-publish workflow distilled; no automation code copied.
   - Third-party gate: CAUTION — telemetry, OAuth server, credential manager and child-process spawn excluded; only approval-before-publish distilled.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

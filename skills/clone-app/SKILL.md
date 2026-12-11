@@ -44,10 +44,10 @@ Each phase ends with its file in `clone/`, a one-paragraph summary and the next 
 
 ## Provenance
 
-- `replica-skill` — upstream `Jakeschincariol/replica-skill` · fork `rosaldo/replica-skill` @ `77c9436` (main) · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOTAR — the recon → build → parity → rebrand pipeline and its clean-room rules distilled into one skill.
+- `replica-skill` — upstream `Jakeschincariol/replica-skill` · fork `rosaldo/replica-skill` @ `77c9436` (main) · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOPT — the recon → build → parity → rebrand pipeline and its clean-room rules distilled into one skill.
   - Third-party gate: CAUTION — SkillSpector `02894ec`; no network, subprocess or eval in its helpers; the risk was eleven skills with over-broad triggers.
   - Guardrails: triggers narrowed (no "how does X work", no "make it look like X"); clean-room and terms rules kept in meaning; deploy, payment and DNS steps stay user-driven; the plugin is not installed, only the technique is ported.
-- `craft-anything` — upstream `storytold/craft-anything` · fork `rosaldo/craft-anything` @ `4872ec9` (main) · Licence: MIT OR Apache-2.0 — upstream LICENSE-MIT and LICENSE-APACHE (brand assets under a separate restricted licence, excluded) · FUNDIR — study → build → check → refine loop and multi-width visual comparison merged into the parity phase; its "deep" mode (reading code and page source) is not ported.
+- `craft-anything` — upstream `storytold/craft-anything` · fork `rosaldo/craft-anything` @ `4872ec9` (main) · Licence: MIT OR Apache-2.0 — upstream LICENSE-MIT and LICENSE-APACHE (brand assets under a separate restricted licence, excluded) · MERGE — study → build → check → refine loop and multi-width visual comparison merged into the parity phase; its "deep" mode (reading code and page source) is not ported.
   - Third-party gate: CAUTION — SkillSpector `02894ec`; early-alpha desktop agent that launches processes, writes files and keeps per-site sign-ins.
   - Guardrails: reference only, no brand assets; site sign-ins stay local and are forgotten after use; never run on the owner's main browser profile or HOME.
 

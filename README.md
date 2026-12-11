@@ -182,8 +182,7 @@ Maestro runs a development pipeline in phases (PM, Architecture, Dev/QA loop, In
 | `ai-short-drama` | Turn a story into an episodic AI short drama: episodes, locked character looks, storyboard, voice lines |
 | `blender` | Blender asset work (modeling, lookdev, rigging, rendering, QA) with screenshot-backed checks |
 | `clone-app` | Clean-room rebuild of an app's features and flows, parity score, rebrand before launch |
-| `comunicacao-direta` | Action-first, ADHD-friendly replies (opt-in per session) |
-| `ensino` | Teach from current understanding to a goal, one checked reasoning step at a time |
+| `direct-communication` | Action-first, ADHD-friendly replies (opt-in per session) |
 | `founder` | Pressure-test a business idea with board lenses and unit economics |
 | `game-modding` | Mod single-player/offline games the user owns; never anti-cheat or DRM |
 | `gamedev` | Route a game-development request to one engine and a minimal set of tasks |
@@ -192,11 +191,13 @@ Maestro runs a development pipeline in phases (PM, Architecture, Dev/QA loop, In
 | `lead-gen-maps` | Local-business lead lists from terms-compliant map sources, LGPD-aware |
 | `maestro` | Wear the Maestro persona in the main session |
 | `marketing` | Product marketing from one shared context file, evidence for every claim |
+| `minimal-change` | The smallest complete change, then a plain-language review |
 | `motion-studio` | Short motion-graphics videos rendered from code |
-| `mudanca-minima` | The smallest complete change, then a plain-language review |
+| `neogo-update` | Gate new or changed forks from the forks-index and write a priced proposal for the owner to decide; never integrates |
 | `reverse-api` | Typed API client from a redacted HAR of an authorised session |
 | `reverse-engineering` | Reverse engineer shipped binaries and packages from runtime evidence |
 | `strategy-council` | A three-round lens council on one hard business decision |
+| `teaching` | Teach from current understanding to a goal, one checked reasoning step at a time |
 | `video-analysis` | Shot-by-shot analysis of a reference video and a remake plan |
 | `video-studio` | Whole video production from a brief, staged with cost and approval gates |
 | `voice` | On-device speech and transcription (Moonshine), local dubbing backend |

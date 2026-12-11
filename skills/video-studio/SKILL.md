@@ -41,7 +41,7 @@ The final file, the plan it matches, the per-scene source and licence list, the 
 
 ## Provenance
 
-- `OpenMontage` — `OpenMontageInc/OpenMontage` · fork `rosaldo/OpenMontage@ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745` · Licence: AGPL-3.0 at the root; vendored sub-skills carry their own (manim packs MIT; HeyGen hyperframes not verified) · FUNDIR — idea-level restatement of the staged, agent-driven production flow; no code, manifest, SKILL.md or prose reused.
+- `OpenMontage` — `OpenMontageInc/OpenMontage` · fork `rosaldo/OpenMontage@ba0f204eabf9e9e7ecbc7ad2f14a0c4988e39745` · Licence: AGPL-3.0 at the root; vendored sub-skills carry their own (manim packs MIT; HeyGen hyperframes not verified) · MERGE — idea-level restatement of the staged, agent-driven production flow; no code, manifest, SKILL.md or prose reused.
   - Third-party gate: CAUTION — SkillSpector 02894ec5 static plus a semantic read at the pinned commit. Guardrails: AGPL ⇒ doc/reference only, technique rewritten; any later import is per sub-skill with its own gate and its own licence check; never follow third-party `curl | bash` installers; self-edit or open-a-PR invitations removed; paid-API paths need a declared cost and the owner's key.
 
 Technique distilled from documentation; no upstream scripts, binaries, model files, pipeline manifests or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

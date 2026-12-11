@@ -266,9 +266,9 @@ Build "ask a page for structured data" as small replaceable steps, not one opaqu
 
 ## Provenance
 
-- `docetl` — upstream `ucbepic/docetl`, fork `rosaldo/docetl` @ `d6fd4485ab9b307dd4893bbdb96731cebf1aa9cf` · Licence: MIT · COMPLEMENTAR — declarative LLM document-pipeline practice distilled from the documentation; library, skill and optimizer not installed.
+- `docetl` — upstream `ucbepic/docetl`, fork `rosaldo/docetl` @ `d6fd4485ab9b307dd4893bbdb96731cebf1aa9cf` · Licence: MIT · COMPLEMENT — declarative LLM document-pipeline practice distilled from the documentation; library, skill and optimizer not installed.
   - Third-party gate: CAUTION (SkillSpector @ `02894ec5`) — guardrails: never run the optimizer on untrusted documents and never copy the eval-of-LLM-output pattern; pipelines/YAML from trusted authors only (code and eval run in-process); if the upstream skill is ever reused, narrow its trigger; pin the version and run it only through `uvx`.
-- `Scrapegraph-ai` — upstream `ScrapeGraphAI/Scrapegraph-ai`, fork `rosaldo/Scrapegraph-ai` @ `194055e203afce41ed4e70365dbc416bad756115` · Licence: MIT (Copyright 2024 Scrapgraph-ai team) · FUNDIR — node-graph web extraction practice merged into the pipeline method; library not installed.
+- `Scrapegraph-ai` — upstream `ScrapeGraphAI/Scrapegraph-ai`, fork `rosaldo/Scrapegraph-ai` @ `194055e203afce41ed4e70365dbc416bad756115` · Licence: MIT (Copyright 2024 Scrapgraph-ai team) · MERGE — node-graph web extraction practice merged into the pipeline method; library not installed.
   - Third-party gate: CAUTION (SkillSpector @ `02894ec5`, static `--no-llm`, plus a read of the source at the pinned SHA) — guardrails: never use the code-generator graph or code-generation node outside a throwaway container without network; never enable the undetected backend or free proxies, and respect robots.txt and terms of service; use scrape.do only with an `https` `API_SCRAPE_DO_URL`, or not at all; resolve dependencies with a lock, `simpleeval>=1.0.5` and a current `pillow`, before any use.
 
 Technique distilled from upstream documentation; no upstream script, binary, model file or verbatim text is vendored here. Attribution above is the record of origin.

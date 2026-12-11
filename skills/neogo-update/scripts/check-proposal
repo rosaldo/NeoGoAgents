@@ -7,12 +7,12 @@ Every option of every item must carry its cost in USD (fixed per month and per u
 who pays, and a source with its date; a number is a number ("0" included). A cost with
 no source is written "not verified", and such an option can never be the recommended
 one. "n/a" as a source, and "—" as who pays, are allowed only when both costs are 0.
-A REJECT gate leaves only NAO_INTEGRAR options. ETH or gas amounts carry their USDC
+A REJECT gate leaves only DO_NOT_INTEGRATE options. ETH or gas amounts carry their USDC
 equivalent. Every item offers "Other". A removed item ("### <name> — removed": nothing
 left to scan) needs no "- Gate:" line. "## Decided, not delivered" lists every decided item
 never delivered ("### <name> — pending"): decision and target, gate verdict, licence, cost
 (same rules as an option), order (priority and effort) and the owner's choice: deliver now,
-keep pending or change decision; a REJECT gate allows only a change to NAO_INTEGRAR; a
+keep pending or change decision; a REJECT gate allows only a change to DO_NOT_INTEGRATE; a
 changed one ("— pending, changed") shows the verdict before and now ("REJECT, was CAUTION").
 The owner's pt-BR copy (<name>.pt-BR.md beside it) must exist and match it: the same
 "###" items in the same order, the same option letters and decision boxes per item, and
@@ -110,8 +110,8 @@ def check_item(title, lines, start, problems):
             problems.append(f"line {chosen[1]}: {title}: the recommended option has a cost that is '{NOT_VERIFIED}'")
     if verdict and verdict.group(1) == "REJECT":
         for c, at in rows.values():
-            if "NAO_INTEGRAR" not in c[0]:
-                problems.append(f"line {at}: {title}: gate is REJECT, so the only options are NAO_INTEGRAR (got '{c[0]}')")
+            if "DO_NOT_INTEGRATE" not in c[0]:
+                problems.append(f"line {at}: {title}: gate is REJECT, so the only options are DO_NOT_INTEGRATE (got '{c[0]}')")
     decision = next((l for l in lines if l.startswith("Owner decision:")), "")
     if not decision:
         problems.append(f"line {start}: {title}: missing 'Owner decision:' line")
@@ -125,8 +125,8 @@ def check_pending(title, lines, start, problems, orders):
             problems.append(f"line {start}: {title}: missing '{prefix}' line")
     first = lambda prefix: next((l for l in lines if l.startswith(prefix)), "")
     ledger = first("- Ledger:")
-    if ledger and not re.match(r"- Ledger: (ADOTAR|COMPLEMENTAR|FUNDIR)\b", ledger):
-        problems.append(f"line {start}: {title}: the ledger decision must be ADOTAR, COMPLEMENTAR or FUNDIR")
+    if ledger and not re.match(r"- Ledger: (ADOPT|COMPLEMENT|MERGE)\b", ledger):
+        problems.append(f"line {start}: {title}: the ledger decision must be ADOPT, COMPLEMENT or MERGE")
     gate = first("- Gate:")
     verdict = re.match(r"- Gate: (APPROVE|CAUTION|REJECT)\b", gate)
     if gate and not verdict:
@@ -152,8 +152,8 @@ def check_pending(title, lines, start, problems, orders):
     if not decision:
         problems.append(f"line {start}: {title}: missing 'Owner decision:' line")
     elif verdict and verdict.group(1) == "REJECT":
-        if "NAO_INTEGRAR" not in decision or any(c in decision for c in PENDING_CHOICES[:2]):
-            problems.append(f"line {start}: {title}: gate is REJECT, so the only choice is to change the decision to NAO_INTEGRAR (R1)")
+        if "DO_NOT_INTEGRATE" not in decision or any(c in decision for c in PENDING_CHOICES[:2]):
+            problems.append(f"line {start}: {title}: gate is REJECT, so the only choice is to change the decision to DO_NOT_INTEGRATE (R1)")
     else:
         for choice in PENDING_CHOICES:
             if choice not in decision:

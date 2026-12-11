@@ -73,7 +73,7 @@ The client files, the endpoint map, and the verification result. Delete the raw 
 
 ## Provenance
 
-- `reverse-api-engineer` — upstream `kalil0321/reverse-api-engineer` · fork `rosaldo/reverse-api-engineer` @ `5868cae` (main) · Licence: MIT — Copyright (c) 2025 kalil0321 · ADOTAR — HAR-to-typed-client technique distilled; the redaction step, env-based credentials and authorisation gate are ours (upstream hard-codes the captured credentials into the client).
+- `reverse-api-engineer` — upstream `kalil0321/reverse-api-engineer` · fork `rosaldo/reverse-api-engineer` @ `5868cae` (main) · Licence: MIT — Copyright (c) 2025 kalil0321 · ADOPT — HAR-to-typed-client technique distilled; the redaction step, env-based credentials and authorisation gate are ours (upstream hard-codes the captured credentials into the client).
   - Third-party gate: CAUTION — SkillSpector `02894ec`; real findings: playwright-stealth and an init script that hide automation, HAR with cookies and auth headers handed to the model unredacted, a symlink to the user's Codex `auth.json`, a printed `curl | bash` installer.
   - Guardrails: only the HAR-to-client technique is ported, no stealth or anti-detection layer; Cookie, Authorization, Set-Cookie and tokens are redacted before any model sees the HAR; own accounts or authorised APIs only, site terms respected; never run the Hermes `curl | bash` installer and never link agent credential files.
 

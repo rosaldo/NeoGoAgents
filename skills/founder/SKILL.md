@@ -33,7 +33,7 @@ One decision document with the vote, the two risks that matter, the numbers and 
 
 ## Provenance
 
-- `founder-skill` — `Jakeschincariol/founder-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOTAR — founder-board and founder-cfo techniques distilled.
+- `founder-skill` — `Jakeschincariol/founder-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOPT — founder-board and founder-cfo techniques distilled.
   - Third-party gate: APPROVE — SkillSpector 3/LOW; helpers read/write local JSON/CSV only, no network, shell or credential code.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

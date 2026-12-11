@@ -113,11 +113,11 @@ GATED = {"verdict": "CAUTION", "semantic_only": True, "tool": None, "date": "202
          "licence_class": "permissive: code, doc, reference", "guardrails": "doc only"}
 
 
-def item(up, sha, decision="ADOTAR", destination="EXPANSAO", fork_sha=None, fork_branch=None, name=None,
+def item(up, sha, decision="ADOPT", destination="EXPANSION", fork_sha=None, fork_branch=None, name=None,
          delivered_in="v1.0.0 abc1234", gate=None):
     return {"upstream": up, "fork": "rosaldo/" + (name or up.split("/")[1]), "upstream_sha": sha, "fork_sha": fork_sha,
             "fork_branch": fork_branch, "decision": decision, "destination": destination,
-            "delivered_in": None if decision == "NAO_INTEGRAR" else delivered_in, "gate": gate}
+            "delivered_in": None if decision == "DO_NOT_INTEGRATE" else delivered_in, "gate": gate}
 
 
 class DetectTest(unittest.TestCase):
@@ -139,15 +139,15 @@ class DetectTest(unittest.TestCase):
         self.ledger = self.tmp / "forks.json"
         self.ledger.write_text(json.dumps({"schema": 2, "ports": {}, "items": {
             "alpha": item("o/alpha", OLD), "beta": item("o/beta", OLD),
-            "gamma": item("o/gamma", OLD, "NAO_INTEGRAR", "REFERENCIA"),
-            "integ": item("o/integ", OLD, "NAO_INTEGRAR", "INTEGRACAO"), "mine": item("o/mine", OLD),
+            "gamma": item("o/gamma", OLD, "DO_NOT_INTEGRATE", "REFERENCE"),
+            "integ": item("o/integ", OLD, "DO_NOT_INTEGRATE", "INTEGRATION"), "mine": item("o/mine", OLD),
             "recorded": item("o/recorded", OLD, fork_sha=NEW, fork_branch="main"),
-            "delta": item("o/delta", OLD), "epsilon": item("o/epsilon", OLD, "NAO_INTEGRAR", "REFERENCIA"),
+            "delta": item("o/delta", OLD), "epsilon": item("o/epsilon", OLD, "DO_NOT_INTEGRATE", "REFERENCE"),
             "oldname": item("o/oldname", OLD),
             # decided, never delivered: unchanged and never gated · unchanged and gated · changed since its gate
             "pend": item("o/pend", OLD, delivered_in=None),
-            "pendgated": item("o/pendgated", OLD, "FUNDIR", "SKILL", fork_sha=NEW, fork_branch="main", delivered_in=None, gate=GATED),
-            "pendchanged": item("o/pendchanged", OLD, "COMPLEMENTAR", delivered_in=None, gate=GATED),
+            "pendgated": item("o/pendgated", OLD, "MERGE", "SKILL", fork_sha=NEW, fork_branch="main", delivered_in=None, gate=GATED),
+            "pendchanged": item("o/pendchanged", OLD, "COMPLEMENT", delivered_in=None, gate=GATED),
             "pendold": item("o/pendold", OLD, delivered_in=None, gate=GATED)}}))
         (self.tmp / "gh-forks.json").write_text(json.dumps(FORKS))
         self.log = self.tmp / "gh.log"
@@ -198,7 +198,7 @@ class DetectTest(unittest.TestCase):
         self.assertEqual({"beta", "mine", "planted", "pend", "pendchanged"}, {n for n, v in c.items() if v["needs_gate"]})
 
     def test_decided_items_not_delivered_come_back_every_round(self):
-        # canary: an ADOTAR/COMPLEMENTAR/FUNDIR item with delivered_in null was listed only when its fork changed,
+        # canary: an ADOPT/COMPLEMENT/MERGE item with delivered_in null was listed only when its fork changed,
         # then closed as "Changed, no action"; unchanged it never came back (69 stuck in the real ledger, 2026-12-09)
         c = self.candidates()
         self.assertEqual(("pending", "pending", True), (c["pend"]["kind"], c["pend"]["route"], c["pend"]["needs_gate"]))
@@ -216,8 +216,8 @@ class DetectTest(unittest.TestCase):
         self.ledger.write_text(json.dumps(ledger))
         self.assertNotIn("pend", self.candidates())
 
-    def test_nao_integrar_items_of_any_destination_skip_the_gate_unless_rechecked(self):
-        # canary: an updated NAO_INTEGRAR/INTEGRACAO item used to be sent to the gate
+    def test_do_not_integrate_items_of_any_destination_skip_the_gate_unless_rechecked(self):
+        # canary: an updated DO_NOT_INTEGRATE/INTEGRATION item used to be sent to the gate
         for name in ("gamma", "integ"):
             with self.subTest(name=name):
                 self.assertFalse(self.candidates()[name]["needs_gate"])

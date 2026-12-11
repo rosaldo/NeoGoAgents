@@ -23,16 +23,16 @@ export const EXIT_IO = 1
  */
 export async function decideHookResult(event, { runLookup, cliPath, loadProfile }) {
   if (typeof runLookup !== "function") {
-    throw new TypeError("runLookup e obrigatorio; nao ha fallback para memoria do modelo")
+    throw new TypeError("runLookup is required; there is no fallback to model memory")
   }
   if (!cliPath) {
-    throw new TypeError("cliPath e obrigatorio; nenhum outro CLI e aceito")
+    throw new TypeError("cliPath is required; no other CLI is accepted")
   }
   if (typeof loadProfile !== "function") {
-    throw new TypeError("loadProfile e obrigatorio; o perfil do harness vem do harness.json do adapter")
+    throw new TypeError("loadProfile is required; the harness profile comes from the adapter's harness.json")
   }
   try {
-    // Perfil ilegivel ou invalido cai no catch: deny explicito.
+    // An unreadable or invalid profile falls into the catch: explicit deny.
     const profile = loadProfile()
     const decision = decideInterception(event, profile)
     if (!decision.intercept) {
@@ -51,7 +51,7 @@ export async function decideHookResult(event, { runLookup, cliPath, loadProfile 
     return {
       output: allowDecision(stdout, profile),
       outcome: "allow",
-      reason: "lookup observado no indice",
+      reason: "lookup observed in the index",
       exitCode: EXIT_DECISION,
     }
   } catch (error) {
@@ -71,7 +71,7 @@ function emit(output, result) {
     } catch (error) {
       resolve({
         ...result,
-        output: denyDecision(`falha ao escrever stdout do hook: ${error.message}; delegacao bloqueada (sem fallback)`),
+        output: denyDecision(`failed to write hook stdout: ${error.message}; delegation blocked (no fallback)`),
         exitCode: EXIT_IO,
       })
     }
@@ -86,7 +86,7 @@ export async function processHookStream(input, output, deps) {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
     }
   } catch (error) {
-    const reason = `falha ao ler stdin do hook: ${error.message}; delegacao bloqueada (sem fallback)`
+    const reason = `failed to read hook stdin: ${error.message}; delegation blocked (no fallback)`
     return emit(output, {
       output: denyDecision(reason), outcome: "deny", reason, exitCode: EXIT_DECISION,
     })
@@ -104,7 +104,7 @@ export async function processHookStream(input, output, deps) {
   try {
     result = await decideHookResult(event, deps)
   } catch (error) {
-    const reason = `dependencias do hook invalidas: ${error.message}; delegacao bloqueada (sem fallback)`
+    const reason = `invalid hook dependencies: ${error.message}; delegation blocked (no fallback)`
     result = {
       output: denyDecision(reason), outcome: "deny", reason, exitCode: EXIT_DECISION,
     }

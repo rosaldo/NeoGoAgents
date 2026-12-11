@@ -1,19 +1,19 @@
 # <!-- BEGIN neogo-hermes-maestro-lookup -->
-# # Lookup de agentes — Hermes (hook-capable por REGISTRO EVIDENCIADO)
+# # Agent lookup — Hermes (hook-capable through EVIDENCED REGISTRATION)
 #
-# Modo `hook-capable` **somente por REGISTRO EVIDENCIADO** do roteador lazy `~/.hermes/plugins/neogoagents-router`. O roteador mantém o roster completo em disco e carrega especialistas sob demanda; **isso é descoberta/registro lazy, não um hook de escolha**.
+# Mode `hook-capable` **only through EVIDENCED REGISTRATION** of the lazy router `~/.hermes/plugins/neogoagents-router`. The router keeps the full roster on disk and loads specialists on demand; **that is lazy discovery/registration, not a choice hook**.
 #
-# **NÃO há paridade comprovada** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode): nenhum evento pre-tool foi evidenciado neste harness. O **roteador lazy não é pre-tool** e nenhum enforcement determinístico de runtime é reivindicado aqui. O ponto declarado é o registro/carregamento do roteador na configuração do Hermes.
+# In this harness there is NO proven parity with `PreToolUse` (Claude Code) or with `tool.execute.before` (OpenCode): no pre-tool event was evidenced. The **lazy router is not pre-tool** and no deterministic enforcement at runtime is claimed here. The declared point is the registration/loading of the router in the Hermes configuration.
 #
 # <!-- BEGIN neogo-agent-lookup-rule -->
-# # Regra de Lookup de Agentes
+# # Agent Lookup Rule
 #
-# - Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-# - Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-# - `Desconhecido` significa não afirmar capacidade.
-# - Falha do lookup bloqueia a delegação; sem fallback.
+# - Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+# - Use only what the index returns; do not infer or fill in.
+# - `Unknown` means do not claim a capability.
+# - A lookup failure blocks delegation; no fallback.
 # <!-- END neogo-agent-lookup-rule -->
 #
-# CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-# No ponto declarado, ausência ou falha do lookup = **sem delegação por REGRA, não por hook nem por enforcement determinístico**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para `~/.hermes/config.yaml`.
+# Lookup CLI (installed copy): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<exact agent name>"`. Resolve by exact name only (slug or `name`); a name outside the index = exit 2 = no delegation; no built-in is let through.
+# At the declared point, absence or failure of the lookup = **no delegation by RULE, not by hook nor by deterministic enforcement**; no fallback to the model's memory and no invented suggestion. No list of agents, slugs, descriptions, tools or index is copied into `~/.hermes/config.yaml`.
 # <!-- END neogo-hermes-maestro-lookup -->

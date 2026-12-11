@@ -2,9 +2,9 @@
 """T6 — regression tests for the (tool, scope) write-isolation gate.
 
 Runs scripts/check-agent-lookup.sh against an isolated copy of the checkout:
-  1. untouched installer  -> gate PASSes and reports "diff zero fora do par";
+  1. untouched installer  -> gate PASSes and reports a zero diff outside the pair;
   2. sync mutated to write every adapter -> gate FAILs with an explicit
-     "diff ZERO fora de (tool, escopo)" for the affected pairs;
+     zero-diff-outside-(tool, scope) failure for the affected pairs;
   3. sync mutated to change the rule bytes -> gate FAILs on byte identity.
 
 Nothing touches the real HOME or the real checkout. Python is only executed
@@ -88,7 +88,7 @@ def main() -> None:
 
         baseline = run_gate(repo, scratch)
         expect(baseline.returncode == 0, "unmodified installer passes the gate")
-        expect("diff zero fora do par" in baseline.stdout,
+        expect("zero diff outside the pair" in baseline.stdout,
                "correct case reports diff zero outside each pair")
 
         # Defect shape: one pair installs/syncs every adapter, as the old global
@@ -96,7 +96,7 @@ def main() -> None:
         mutate_once(installer, SCOPE_SELECT, "tool_items = discovered")
         leak = run_gate(repo, scratch)
         expect(leak.returncode == 1, "global adapter sync fails the gate")
-        expect("diff ZERO fora de (opencode, user)" in leak.stdout,
+        expect("ZERO diff outside (opencode, user)" in leak.stdout,
                "out-of-scope write is attributed to the (tool, scope) pair")
         expect("home/.claude/settings.json" in leak.stdout,
                "a foreign tool target is listed as out-of-scope")
@@ -107,20 +107,20 @@ def main() -> None:
         mutate_once(
             installer, RULE_BLOCK,
             'rule_block = RULE_BEGIN + "\\n" + decode(rule_bytes, str(RULE)) '
-            '+ "deriva\\n" + RULE_END + "\\n"',
+            '+ "drift\\n" + RULE_END + "\\n"',
         )
         drift = run_gate(repo, scratch)
         expect(drift.returncode == 1, "byte-drifting rule fails the gate")
-        expect("bloco de regra nao e byte a byte identico ao template" in drift.stdout,
+        expect("rule block is not byte-for-byte identical to the template" in drift.stdout,
                "byte comparison is exercised, not silently skipped")
         installer.write_bytes(original)
 
         # Fail-closed: if install_tool() stops calling the sync with the pair,
         # the gate must fail instead of reporting a false PASS.
-        mutate_once(installer, FUSION_CALL, '  : # sync removido')
+        mutate_once(installer, FUSION_CALL, '  : # sync removed')
         closed = run_gate(repo, scratch)
         expect(closed.returncode == 1, "missing fusion call fails closed")
-        expect("install_tool() nao chama maestro_sync" in closed.stdout,
+        expect("install_tool() does not call maestro_sync" in closed.stdout,
                "fail-closed reason is explicit")
 
         print("T6 PASSED")

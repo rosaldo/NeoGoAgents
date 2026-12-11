@@ -1,17 +1,17 @@
 <!-- BEGIN neogo-copilot-maestro-lookup -->
-# Lookup de agentes — GitHub Copilot (instruction-driven)
+# Agent lookup — GitHub Copilot (instruction-driven)
 
-Modo: `instruction-driven`. Superfície: convenção de arquivo de agente no repositório, sem hook de runtime evidenciado para o Copilot. Ausência ou falha do lookup bloqueia a delegação por REGRA, não por hook. Não há paridade de enforcement afirmada.
+Mode: `instruction-driven`. Surface: agent-file convention in the repository, with no evidenced runtime hook for Copilot. Absence or failure of the lookup blocks delegation by RULE, not by hook. No enforcement parity is claimed.
 
 <!-- BEGIN neogo-agent-lookup-rule -->
-# Regra de Lookup de Agentes
+# Agent Lookup Rule
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
+- Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+- Use only what the index returns; do not infer or fill in.
+- `Unknown` means do not claim a capability.
+- A lookup failure blocks delegation; no fallback.
 <!-- END neogo-agent-lookup-rule -->
 
-CLI de lookup (cópia instalada, a partir da raiz do projeto): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Nenhuma lista de agentes, descrição, ferramenta ou índice é copiada para este arquivo.
+Lookup CLI (installed copy, from the project root): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<exact agent name>"`. Resolve by exact name only (slug or `name`); a name outside the index = exit 2 = no delegation; no built-in is let through.
+Before delegating, run the CLI and use only its result; no lookup, no delegation. No list of agents, description, tool or index is copied into this file.
 <!-- END neogo-copilot-maestro-lookup -->

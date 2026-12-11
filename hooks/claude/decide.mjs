@@ -20,7 +20,7 @@ export function parseHarnessProfile(text) {
   try {
     data = JSON.parse(String(text ?? ""))
   } catch {
-    throw new Error("harness.json nao e JSON valido; delegacao bloqueada (sem fallback)")
+    throw new Error("harness.json is not valid JSON; delegation blocked (no fallback)")
   }
   const nonEmpty = (value) => typeof value === "string" && value.trim() !== ""
   if (
@@ -32,7 +32,7 @@ export function parseHarnessProfile(text) {
     !data.builtin_agents.every(nonEmpty) ||
     typeof data.allow_decision !== "boolean"
   ) {
-    throw new Error("harness.json com formato inesperado; delegacao bloqueada (sem fallback)")
+    throw new Error("harness.json has an unexpected format; delegation blocked (no fallback)")
   }
   return Object.freeze({ ...data, builtin_agents: Object.freeze([...data.builtin_agents]) })
 }
@@ -45,10 +45,10 @@ export function requestedAgent(toolInput, profile) {
   const input = isObject(toolInput) ? toolInput : {}
   const raw = input[profile.agent_field]
   const fallback = profile.default_agent
-  const missing = `${profile.agent_field} ausente e ${profile.harness} sem agente padrao; delegacao bloqueada (sem fallback)`
+  const missing = `${profile.agent_field} missing and ${profile.harness} has no default agent; delegation blocked (no fallback)`
   if (raw === undefined || raw === null) return fallback ? { agent: fallback } : { error: missing }
   if (typeof raw !== "string") {
-    return { error: `${profile.agent_field} invalido (${typeof raw}); esperado texto com o nome do agente (sem fallback)` }
+    return { error: `${profile.agent_field} invalid (${typeof raw}); expected text with the agent name (no fallback)` }
   }
   const agent = raw.trim() || fallback
   return agent ? { agent } : { error: missing }
@@ -63,25 +63,25 @@ export function requestedAgent(toolInput, profile) {
 export function decideInterception(event, profile) {
   const refuse = (reason) => ({ intercept: false, agent: null, builtin: false, reason })
   if (!isObject(event)) {
-    return refuse("payload do hook invalido (esperado objeto); delegacao bloqueada (sem fallback)")
+    return refuse("hook payload invalid (expected an object); delegation blocked (no fallback)")
   }
   if (event.hook_event_name !== HOOK_EVENT) {
-    return refuse(`evento ${String(event.hook_event_name)} nao e ${HOOK_EVENT}; delegacao bloqueada (sem fallback)`)
+    return refuse(`event ${String(event.hook_event_name)} is not ${HOOK_EVENT}; delegation blocked (no fallback)`)
   }
   if (typeof event.tool_name !== "string" || !event.tool_name.trim()) {
-    return refuse("tool_name ausente; nao e possivel confirmar a ferramenta de delegacao (sem fallback)")
+    return refuse("tool_name missing; the delegation tool cannot be confirmed (no fallback)")
   }
   const { agent, error } = requestedAgent(event.tool_input, profile)
   if (error) return refuse(error)
-  // Built-ins: comparacao exata com a lista do proprio harness.
+  // Built-ins: exact match against the harness's own list.
   const builtin = profile.builtin_agents.includes(agent)
   return {
     intercept: true,
     agent,
     builtin,
     reason: builtin
-      ? `agente built-in de ${profile.harness} '${agent}' (lista do harness); sem consulta ao indice`
-      : `lookup obrigatorio do agente '${agent}' no indice antes da delegacao`,
+      ? `built-in agent of ${profile.harness} '${agent}' (harness list); no index lookup`
+      : `mandatory index lookup of agent '${agent}' before delegation`,
   }
 }
 
@@ -90,10 +90,10 @@ export function parseHookInput(text) {
   try {
     data = JSON.parse(String(text ?? ""))
   } catch {
-    throw new Error("stdin do hook nao e JSON valido; delegacao bloqueada (sem fallback)")
+    throw new Error("hook stdin is not valid JSON; delegation blocked (no fallback)")
   }
   if (!isObject(data)) {
-    throw new Error("stdin do hook nao e um objeto; delegacao bloqueada (sem fallback)")
+    throw new Error("hook stdin is not an object; delegation blocked (no fallback)")
   }
   return data
 }
@@ -109,7 +109,7 @@ export function parseLookupResult(stdout, agentName) {
   try {
     data = JSON.parse(String(stdout ?? ""))
   } catch {
-    throw new Error("lookup devolveu saida nao-JSON; delegacao bloqueada (sem fallback)")
+    throw new Error("lookup returned non-JSON output; delegation blocked (no fallback)")
   }
   if (
     !isObject(data) ||
@@ -117,15 +117,15 @@ export function parseLookupResult(stdout, agentName) {
     !Array.isArray(data.matches) ||
     !data.matches.every((match) => isObject(match) && typeof match.slug === "string" && match.slug)
   ) {
-    throw new Error("lookup devolveu formato inesperado; delegacao bloqueada (sem fallback)")
+    throw new Error("lookup returned an unexpected format; delegation blocked (no fallback)")
   }
   if (data.matches.length !== 1) {
-    throw new Error(`lookup sem correspondencia unica no indice (${data.matches.length}); delegacao bloqueada (sem fallback)`)
+    throw new Error(`lookup has no single match in the index (${data.matches.length}); delegation blocked (no fallback)`)
   }
   const [match] = data.matches
   const wanted = normalize(agentName)
   if (normalize(match.slug) !== wanted && normalize(match.name ?? "") !== wanted) {
-    throw new Error(`lookup devolveu '${match.slug}', que nao corresponde a '${agentName}'; delegacao bloqueada (sem fallback)`)
+    throw new Error(`lookup returned '${match.slug}', which does not match '${agentName}'; delegation blocked (no fallback)`)
   }
   return data
 }
@@ -138,13 +138,13 @@ export function parseLookupResult(stdout, agentName) {
 export function allowDecision(stdout, profile) {
   const observed = String(stdout ?? "")
   if (!observed.trim()) {
-    throw new Error("stdout do lookup vazio; delegacao bloqueada (sem fallback)")
+    throw new Error("lookup stdout is empty; delegation blocked (no fallback)")
   }
   const output = { hookEventName: HOOK_EVENT, additionalContext: observed }
   if (profile.allow_decision) {
     Object.assign(output, {
       permissionDecision: "allow",
-      permissionDecisionReason: "Lookup observado no indice; nenhuma capacidade inferida.",
+      permissionDecisionReason: "Lookup observed in the index; no capability inferred.",
     })
   }
   return { hookSpecificOutput: output }
@@ -157,7 +157,7 @@ export function allowBuiltinDecision(agent, profile) {
     hookSpecificOutput: {
       hookEventName: HOOK_EVENT,
       permissionDecision: "allow",
-      permissionDecisionReason: `Agente built-in de ${profile.harness} '${agent}' (lista do harness); nao consta do indice, nenhuma capacidade afirmada.`,
+      permissionDecisionReason: `${profile.harness} built-in agent '${agent}' (harness list); not in the index, no capability claimed.`,
     },
   }
 }
@@ -165,7 +165,7 @@ export function allowBuiltinDecision(agent, profile) {
 /** deny names the cause; no suggestion and no fallback is ever synthesised. */
 export function denyDecision(reason) {
   const text = String(reason ?? "").trim() ||
-    "motivo nao informado; delegacao bloqueada por fail-closed"
+    "no reason given; delegation blocked by fail-closed"
   return {
     hookSpecificOutput: {
       hookEventName: HOOK_EVENT,

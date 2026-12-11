@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.26.0** (2026-12-11) · `refactor` — everything public in English: skills, ledger labels and lookup status
 - **v3.25.0** (2026-12-11) · `feat` — install: status line in every harness that has one
 - **v3.24.0** (2026-12-10) · `feat` — agents: plan-writing agents carry a synced checkpoint protocol
 - **v3.23.2** (2026-12-10) · `fix` — neogo-update gate fails fast and says why

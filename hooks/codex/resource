@@ -1,6 +1,6 @@
-# Copia autocontida do hook PreToolUse instalada em install-dir (origem relativa ao repo -> nome no alvo).
-# O Codex fala o mesmo protocolo PreToolUse do Claude Code: o nucleo e o mesmo; os fatos do Codex
-# (campo agent_type, agente padrao, built-ins) vem do harness.json deste adapter.
+# Self-contained copy of the PreToolUse hook installed in install-dir (source relative to the repo -> name in the target).
+# Codex speaks the same PreToolUse protocol as Claude Code: the core is the same; the Codex facts
+# (agent_type field, default agent, built-ins) come from this adapter's harness.json.
 hooks/claude/hook.mjs hook.mjs
 hooks/claude/intercept.mjs intercept.mjs
 hooks/claude/decide.mjs decide.mjs

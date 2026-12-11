@@ -32,7 +32,7 @@ Do not use this skill for single-product how-tos, Well-Architected reviews, or s
 
 ## Provenance
 
-- `google-skills` — `google/skills` · Licence: Apache-2.0 — upstream LICENSE · ADOTAR — onboarding, auth and solution-architecture workflows distilled.
+- `google-skills` — `google/skills` · Licence: Apache-2.0 — upstream LICENSE · ADOPT — onboarding, auth and solution-architecture workflows distilled.
   - Third-party gate: CAUTION — remote-instruction loader and token-bearing curl skills excluded; only onboarding/auth/architecture distilled.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

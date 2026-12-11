@@ -740,13 +740,13 @@ npx -y @pdfme/cli@6.2.8 generate job.json -o out.pdf --grid --noAutoFont \
 
 Techniques below are distilled from upstream documentation read at the pinned commit; no upstream code, scripts, binaries, models or prose are vendored here.
 
-- `opendataloader-pdf` — upstream `opendataloader-project/opendataloader-pdf` · fork `rosaldo/opendataloader-pdf` @ `0888878a09cb2087137c373631d7664b09fd09a4` (main) · Licence: Apache-2.0 (root LICENSE + NOTICE; bundled JJ2000 under its own licence in THIRD_PARTY) · COMPLEMENTAR → deliverable 7.
+- `opendataloader-pdf` — upstream `opendataloader-project/opendataloader-pdf` · fork `rosaldo/opendataloader-pdf` @ `0888878a09cb2087137c373631d7664b09fd09a4` (main) · Licence: Apache-2.0 (root LICENSE + NOTICE; bundled JJ2000 under its own licence in THIRD_PARTY) · COMPLEMENT → deliverable 7.
   - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd + semantic review at the pinned SHA.
   - Guardrails: reference/code use is fine under Apache-2.0 with NOTICE kept; do not run the fork's `.agents/maintainer` scripts or `bench.sh` (read only); the CLI runs only via `uvx` at a pinned version.
 
-- `pdf_oxide` — upstream `yfedoseev/pdf_oxide` · fork `rosaldo/pdf_oxide` @ `4d4f3a8041ac17a7787af3063dff425441679f54` (main) · Licence: MIT OR Apache-2.0 (LICENSE-MIT + LICENSE-APACHE); the PDFOxide name and logo are trademarks, not licensed · ADOTAR → deliverable 8.
+- `pdf_oxide` — upstream `yfedoseev/pdf_oxide` · fork `rosaldo/pdf_oxide` @ `4d4f3a8041ac17a7787af3063dff425441679f54` (main) · Licence: MIT OR Apache-2.0 (LICENSE-MIT + LICENSE-APACHE); the PDFOxide name and logo are trademarks, not licensed · ADOPT → deliverable 8.
   - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd.
   - Guardrails: reference/technique only; never ship its `curl | sh` installer or its binaries; do not use the PDFOxide name or logo for our artefacts; if the package is ever a dependency, pin the version and keep checksum verification on.
-- `pdfme` — upstream `pdfme/pdfme` · fork `rosaldo/pdfme` @ `d72cbeea92ce31ad6bdf61bdddb7b376139dfa0d` (main) · Licence: MIT (vendored `packages/pdf-lib` also MIT) · ADOTAR → deliverable 9.
+- `pdfme` — upstream `pdfme/pdfme` · fork `rosaldo/pdfme` @ `d72cbeea92ce31ad6bdf61bdddb7b376139dfa0d` (main) · Licence: MIT (vendored `packages/pdf-lib` also MIT) · ADOPT → deliverable 9.
   - Gate: APPROVE — skillspector@02894ec5b8a0a70637df5a6b45763de92940cedd (static, --no-llm) + semantic read at the pinned SHA.
   - Guardrails: adopt the `@pdfme/*` packages at one pinned npm version; do not import `.cursor/skills`; treat input templates as untrusted data.

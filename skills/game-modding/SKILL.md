@@ -38,7 +38,7 @@ Field notes from other modders (exact versions, routes, dead ends) save hours. C
 
 ## Provenance
 
-- `universal-modder` — upstream `rehan-remade/universal-modder` · fork `rosaldo/universal-modder` @ `a34eae75732d7fd5e7810abde188063e72829525` (main) · Licence: MIT — Copyright (c) 2026 Rehan and universal-modder contributors · ADOTAR — the modding loop distilled: intake, recon, cheapest-route table, backed-up lab, source of truth, vertical slice, in-game verification, publishing rules, journal.
+- `universal-modder` — upstream `rehan-remade/universal-modder` · fork `rosaldo/universal-modder` @ `a34eae75732d7fd5e7810abde188063e72829525` (main) · Licence: MIT — Copyright (c) 2026 Rehan and universal-modder contributors · ADOPT — the modding loop distilled: intake, recon, cheapest-route table, backed-up lab, source of truth, vertical slice, in-game verification, publishing rules, journal.
   - Third-party gate: **CAUTION** — SkillSpector @ `02894ec5` (static, `--no-llm`) plus semantic read at the pinned SHA. Guardrails applied here: single-player/offline games only and never anti-cheat, DRM or ownership checks (stricter than upstream, which also allows user-hosted servers); run on a gaming machine or VM, never the work environment; knowledge base only at a pinned reviewed commit, no runtime sync; paid APIs (fal, Sprixen) only with explicit approval. The `um` CLI, its SessionStart PATH hook, MCP configs and the knowledge base itself are not vendored.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, CLI, hooks, binaries, knowledge notes or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

@@ -4,11 +4,11 @@
 plus the items each applied neogo-update round added.
 
 The expected counts are the matrix's own totals (184 rows) plus the 2026-12-05
-round (34 new items: 10 COMPLEMENTAR/EXPANSAO, 2 FUNDIR/SKILL, 22
-NAO_INTEGRAR/REFERENCIA) and the 2026-12-09 round (7 new items: 5
-COMPLEMENTAR/EXPANSAO, 1 COMPLEMENTAR/INTEGRACAO, 1 NAO_INTEGRAR/REFERENCIA; 5
-decided items moved to NAO_INTEGRAR/REFERENCIA: 2 ADOTAR/EXPANSAO, 1
-FUNDIR/EXPANSAO, 2 FUNDIR/SKILL); a change that drops, duplicates or reclassifies
+round (34 new items: 10 COMPLEMENT/EXPANSION, 2 MERGE/SKILL, 22
+DO_NOT_INTEGRATE/REFERENCE) and the 2026-12-09 round (7 new items: 5
+COMPLEMENT/EXPANSION, 1 COMPLEMENT/INTEGRATION, 1 DO_NOT_INTEGRATE/REFERENCE; 5
+decided items moved to DO_NOT_INTEGRATE/REFERENCE: 2 ADOPT/EXPANSION, 1
+MERGE/EXPANSION, 2 MERGE/SKILL); a change that drops, duplicates or reclassifies
 an item changes one of them, so each applied round updates them on purpose.
 """
 import collections
@@ -18,8 +18,8 @@ import unittest
 from pathlib import Path
 
 LEDGER = Path(__file__).resolve().parents[3] / "docs" / "provenance" / "forks.json"
-DECISIONS = {"ADOTAR": 64, "FUNDIR": 33, "COMPLEMENTAR": 33, "NAO_INTEGRAR": 95}
-DESTINATIONS = {"REFERENCIA": 90, "EXPANSAO": 67, "SKILL": 34, "INTEGRACAO": 32, "AGENTE": 2}
+DECISIONS = {"ADOPT": 64, "MERGE": 33, "COMPLEMENT": 33, "DO_NOT_INTEGRATE": 95}
+DESTINATIONS = {"REFERENCE": 90, "EXPANSION": 67, "SKILL": 34, "INTEGRATION": 32, "AGENT": 2}
 KEYS = {"upstream", "fork", "upstream_sha", "fork_sha", "fork_branch", "rosaldo_check", "decision", "destination", "target", "ports", "priority",
         "effort", "technique", "rationale", "licence", "gate", "delivered_in", "evaluated"}
 

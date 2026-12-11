@@ -31,7 +31,7 @@ Authorized targets only. No credentials, no telemetry of the user's environment,
 
 ## Provenance
 
-- `rea` — `morluto/rea` · Licence: MIT — Copyright (c) 2026 morluto · ADOTAR — target routing and evidence discipline distilled; no MCP server or engine installed.
+- `rea` — `morluto/rea` · Licence: MIT — Copyright (c) 2026 morluto · ADOPT — target routing and evidence discipline distilled; no MCP server or engine installed.
   - Third-party gate: CAUTION — global npm installer and setup script excluded; untrusted-target approval and evidence rules distilled.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

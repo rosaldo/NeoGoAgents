@@ -16,16 +16,16 @@ import {
  */
 export function makeBeforeHandler({ runLookup, loadProfile, tool = SUBAGENT_TOOL }) {
   if (typeof runLookup !== "function") {
-    throw new TypeError("runLookup e obrigatorio; nao ha fallback para memoria do modelo")
+    throw new TypeError("runLookup is required; there is no fallback to model memory")
   }
   if (typeof loadProfile !== "function") {
-    throw new TypeError("loadProfile e obrigatorio; o perfil do harness vem do harness.json do adapter")
+    throw new TypeError("loadProfile is required; the harness profile comes from the adapter's harness.json")
   }
   return async function before(event) {
     if (!event || event.tool !== tool) return { changed: false, reason: "not-target-tool" }
     const input = event.input
     if (!input || typeof input !== "object") {
-      throw new Error("event.input ausente; delegacao bloqueada (sem lookup observado)")
+      throw new Error("event.input missing; delegation blocked (no observed lookup)")
     }
     // Any failure here (profile, spawn, non-zero exit, bad JSON, other agent)
     // throws. No catch: fail closed, no invented suggestion, no delegation.

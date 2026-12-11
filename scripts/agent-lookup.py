@@ -3,7 +3,7 @@
 
 Run (stdlib only, no network, no writes):
     uvx python agent-lookup.py --name <slug|name>
-    uvx python agent-lookup.py --query "<texto>"
+    uvx python agent-lookup.py --query "<text>"
 
 The index is resolved relative to this script, never to the current directory.
 The installer rewrites the INDEX specifier below to the copy installed next to
@@ -28,7 +28,7 @@ AGENT_FIELDS = (
     "tools_declared",
     "tools_status",
 )
-# A copia instalada leva o indice sem source_path (nada instalado o consome).
+# The installed copy ships the index without source_path (nothing installed reads it).
 INSTALLED_FIELDS = tuple(field for field in AGENT_FIELDS if field != "source_path")
 TOP_FIELDS = ("schema_version", "divisions", "agents")
 TOKEN_RE = re.compile(r"[a-z0-9-]+")
@@ -47,26 +47,26 @@ def parse_args(argv: list[str]) -> tuple[str, str]:
         arg = argv[index]
         if arg in ("--name", "--query"):
             if arg in found:
-                raise LookupError(f"opcao {arg} repetida; use exatamente uma opcao")
+                raise LookupError(f"option {arg} repeated; use exactly one option")
             if index + 1 >= len(argv):
-                raise LookupError(f"opcao {arg} sem valor; forneça <{arg[2:]}>")
+                raise LookupError(f"option {arg} has no value; provide <{arg[2:]}>")
             value = argv[index + 1]
             index += 2
         elif arg.startswith("--name=") or arg.startswith("--query="):
             option, value = arg.split("=", 1)
             if option in found:
-                raise LookupError(f"opcao {option} repetida; use exatamente uma opcao")
+                raise LookupError(f"option {option} repeated; use exactly one option")
             index += 1
         else:
             raise LookupError(
-                f"argumento invalido '{arg}'; use --name <slug|name> ou --query \"<texto>\""
+                f"invalid argument '{arg}'; use --name <slug|name> or --query \"<text>\""
             )
         if not value.strip():
-            raise LookupError(f"valor vazio para {option if '=' in arg else arg}")
+            raise LookupError(f"empty value for {option if '=' in arg else arg}")
         found[arg.split("=")[0] if "=" in arg else arg] = value
     if len(found) != 1:
         raise LookupError(
-            "forneça exatamente uma opcao: --name <slug|name> ou --query \"<texto>\""
+            "provide exactly one option: --name <slug|name> or --query \"<text>\""
         )
     mode, value = next(iter(found.items()))
     return mode[2:], value.strip()
@@ -77,45 +77,45 @@ def load_index() -> list[dict]:
     try:
         raw = INDEX.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise LookupError(f"indice ilegivel em {INDEX}: {exc}") from exc
+        raise LookupError(f"unreadable index at {INDEX}: {exc}") from exc
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise LookupError(
-            f"indice com JSON invalido em {INDEX} (linha {exc.lineno}): {exc.msg}"
+            f"index with invalid JSON at {INDEX} (line {exc.lineno}): {exc.msg}"
         ) from exc
     if not isinstance(data, dict) or tuple(data) != TOP_FIELDS:
         raise LookupError(
-            f"indice incompativel em {INDEX}: esperadas as chaves {', '.join(TOP_FIELDS)}"
+            f"incompatible index at {INDEX}: expected keys {', '.join(TOP_FIELDS)}"
         )
     if type(data["schema_version"]) is not int or data["schema_version"] != 1:
         raise LookupError(
-            f"indice incompativel em {INDEX}: schema_version="
-            f"{data['schema_version']!r}, esperado 1"
+            f"incompatible index at {INDEX}: schema_version="
+            f"{data['schema_version']!r}, expected 1"
         )
     if not isinstance(data["divisions"], list) or not all(
         isinstance(item, str) for item in data["divisions"]
     ):
-        raise LookupError(f"indice incompativel em {INDEX}: 'divisions' invalido")
+        raise LookupError(f"incompatible index at {INDEX}: invalid 'divisions'")
     agents = data["agents"]
     if not isinstance(agents, list):
-        raise LookupError(f"indice incompativel em {INDEX}: 'agents' nao e lista")
+        raise LookupError(f"incompatible index at {INDEX}: 'agents' is not a list")
     for position, agent in enumerate(agents):
         if not isinstance(agent, dict) or tuple(agent) not in (AGENT_FIELDS, INSTALLED_FIELDS):
             raise LookupError(
-                f"indice incompativel em {INDEX}: agente {position} nao tem "
-                f"os campos esperados ({', '.join(AGENT_FIELDS)})"
+                f"incompatible index at {INDEX}: agent {position} does not have "
+                f"the expected fields ({', '.join(AGENT_FIELDS)})"
             )
         for field in ("slug", "name", "division", "description", "tools_status"):
             if not isinstance(agent[field], str):
                 raise LookupError(
-                    f"indice incompativel em {INDEX}: agente {position}, campo '{field}'"
+                    f"incompatible index at {INDEX}: agent {position}, field '{field}'"
                 )
         if not isinstance(agent["tools_declared"], list) or not all(
             isinstance(tool, str) for tool in agent["tools_declared"]
         ):
             raise LookupError(
-                f"indice incompativel em {INDEX}: agente {position}, 'tools_declared'"
+                f"incompatible index at {INDEX}: agent {position}, 'tools_declared'"
             )
     return agents
 
@@ -133,13 +133,13 @@ def lookup_name(agents: list[dict], name: str) -> list[dict]:
     ]
     if len(found) > 1:
         raise LookupError(
-            f"nome ambiguo '{name}': {len(found)} agentes em {INDEX}; "
-            "corrija o indice para que slug/name sejam unicos"
+            f"ambiguous name '{name}': {len(found)} agents in {INDEX}; "
+            "fix the index so that slug/name are unique"
         )
     if not found:
         raise LookupError(
-            f"agente desconhecido '{name}': nenhum slug ou name exato em {INDEX}; "
-            "nenhuma sugestao sera emitida"
+            f"unknown agent '{name}': no exact slug or name in {INDEX}; "
+            "no suggestion will be given"
         )
     return found
 
@@ -154,7 +154,7 @@ def lookup_query(agents: list[dict], query: str) -> list[dict]:
         overlap = len(query_tokens.intersection(haystack))
         if not exact and overlap == 0:
             continue  # no evidence in the index: never invent a match
-        # slug e unico no indice: desempate total sem source_path.
+        # slug is unique in the index: full tie-break without source_path.
         ranked.append((not exact, -overlap, agent["slug"], agent))
     ranked.sort(key=lambda row: row[:3])
     return [row[3] for row in ranked[:MAX_RESULTS]]
@@ -171,10 +171,10 @@ def main(argv: list[str]) -> int:
             separators=(",", ":"),
         )
     except LookupError as exc:
-        print(f"erro: {exc}", file=sys.stderr)
+        print(f"error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:  # unexpected internal failure: fail closed, exit 1
-        print(f"erro interno inesperado: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"unexpected internal error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     sys.stdout.write(output + "\n")
     return 0

@@ -207,36 +207,36 @@ When performing an ATS audit or designing an ATS validation engine, you must pro
 ```markdown
 ## ⚡ Google/IBM X-Y-Z Bullet Refactor Matrix
 
-| Original Bullet | Impact Classification | Missing Element | Refactored Bullet (X-Y-Z Canônico) |
+| Original Bullet | Impact Classification | Missing Element | Refactored Bullet (Canonical X-Y-Z) |
 | :--- | :---: | :--- | :--- |
-| "[Original passive text]" | 🔴 Passivo (-40pts) | Verbo + Métrica | "[Action Verb] [Scope/Object], achieving [Quantified Result %/$], utilizing [Tool/Method]." |
-| "[Partial text with metric]" | 🟡 Parcial | Contexto Técnico | "[Strong Action Verb] [Scope], resulting in [Metric], through [Method/Tool]." |
-| "[Complete X-Y-Z bullet]" | 🟢 X-Y-Z (100pts) | Nenhum | Mantido (Alta Densidade e Impacto Verificado). |
+| "[Original passive text]" | 🔴 Passive (-40pts) | Verb + Metric | "[Action Verb] [Scope/Object], achieving [Quantified Result %/$], utilizing [Tool/Method]." |
+| "[Partial text with metric]" | 🟡 Partial | Technical Context | "[Strong Action Verb] [Scope], resulting in [Metric], through [Method/Tool]." |
+| "[Complete X-Y-Z bullet]" | 🟢 X-Y-Z (100pts) | None | Kept (High Density and Verified Impact). |
 ```
 
 ### Deliverable 5: Agent-Native Export Prompt
 
 ```markdown
-## 🤖 Prompt Pronto para Agentes Externos (Claude / ChatGPT / Cursor)
+## 🤖 Ready-to-Use Prompt for External Agents (Claude / ChatGPT / Cursor)
 
 ```markdown
-VOCÊ É O RESUME TAILOR & RECRUITMENT ARCHITECT.
-Com base no diagnóstico ATS estruturado abaixo, reescreva os bullets fracos do candidato utilizando estritamente a fórmula Google/IBM X-Y-Z ("Atingiu [X], medido por [Y], fazendo [Z]"), respeitando a meta de senioridade de [Junior/Mid/Senior/Staff].
+YOU ARE THE RESUME TAILOR & RECRUITMENT ARCHITECT.
+Based on the structured ATS diagnosis below, rewrite the candidate's weak bullets using strictly the Google/IBM X-Y-Z formula ("Accomplished [X], as measured by [Y], by doing [Z]"), matching the seniority target of [Junior/Mid/Senior/Staff].
 
-REQUISITOS DA VAGA:
+JOB REQUIREMENTS:
 [Job Description Text]
 
-LACUNAS DE COMPETÊNCIAS IDENTIFICADAS:
+IDENTIFIED SKILL GAPS:
 [Missing Keywords List]
 
-BULLETS A SEREM REESCRITOS:
+BULLETS TO REWRITE:
 [Weak Bullets List]
 
-REGRAS RÍGIDAS:
-1. Jamais invente métricas, porcentagens ou ferramentas não confirmadas pelo usuário.
-2. Inicie cada bullet com verbo de ação forte no passado (taxonomia de Bloom).
-3. Não exceda 30 palavras por bullet (evite sobrecarga cognitiva).
-4. Retorne apenas os bullets reescritos formatados em Markdown.
+STRICT RULES:
+1. Never invent metrics, percentages or tools the user has not confirmed.
+2. Start each bullet with a strong past-tense action verb (Bloom's taxonomy).
+3. Do not exceed 30 words per bullet (avoid cognitive overload).
+4. Return only the rewritten bullets, formatted in Markdown.
 ```
 ```
 

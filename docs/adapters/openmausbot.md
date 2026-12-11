@@ -1,6 +1,6 @@
 # OpenMausBot — chat-first alternative
 
-A **separate chat-first client**, not a new persona and not a replacement for the Maestro protocol. It is listed as `COMPLEMENTAR` / `INTEGRACAO` in the canonical fork inventory (P2). This document records the consumption contract for this repository's generated files; it does not install the app.
+A **separate chat-first client**, not a new persona and not a replacement for the Maestro protocol. It is listed as `COMPLEMENT` / `INTEGRATION` in the canonical fork inventory (P2). This document records the consumption contract for this repository's generated files; it does not install the app.
 
 ## What it consumes
 
@@ -20,4 +20,4 @@ This adapter therefore **does not guarantee** that an OpenCode session auto-load
 ## Provenance
 
 - Fork: `rosaldo/OpenMausBot` — upstream `milind-soni/OpenMausBot`, Apache-2.0. Technique and interface contract documented here; no upstream code, binary or prompt file vendored.
-- Tool selection: from the canonical inventory row `OpenMausBot`, `COMPLEMENTAR` / `INTEGRACAO`, priority P2.
+- Tool selection: from the canonical inventory row `OpenMausBot`, `COMPLEMENT` / `INTEGRATION`, priority P2.

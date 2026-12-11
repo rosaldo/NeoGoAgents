@@ -34,7 +34,7 @@ class SkillMdTest(unittest.TestCase):
         self.assertIn("--verbatim-against <each changed file>", stop)
 
     def test_decided_items_not_delivered_have_a_route_and_a_delivery_step(self):
-        # canary (2026-12-09): ADOTAR/COMPLEMENTAR/FUNDIR items with delivered_in null were never delivered
+        # canary (2026-12-09): ADOPT/COMPLEMENT/MERGE items with delivered_in null were never delivered
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         step1 = text.split("1. **Detect**")[1].split("2. **Gate**")[0]
         self.assertIn("`pending`", step1)

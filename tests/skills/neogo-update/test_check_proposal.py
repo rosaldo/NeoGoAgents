@@ -25,7 +25,7 @@ def pt_br(text):
     return "\n".join(PT_HEADINGS.get(line, line) for line in text.split("\n"))
 
 
-ROW_B = "| B INTEGRACAO BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |"
+ROW_B = "| B INTEGRATION BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |"
 
 
 class CheckProposalTest(unittest.TestCase):
@@ -67,8 +67,8 @@ class CheckProposalTest(unittest.TestCase):
     def test_unverified_cost_cannot_be_recommended(self):
         self.assertFails("- Recommendation: option C — the port", "- Recommendation: option A — the port", "is 'not verified'")
 
-    def test_reject_leaves_only_nao_integrar(self):
-        self.assertFails("- Gate: APPROVE — skillspector", "- Gate: REJECT — skillspector", "only options are NAO_INTEGRAR")
+    def test_reject_leaves_only_do_not_integrate(self):
+        self.assertFails("- Gate: APPROVE — skillspector", "- Gate: REJECT — skillspector", "only options are DO_NOT_INTEGRATE")
 
     def test_other_is_always_offered(self):
         self.assertFails("[ ] C  [ ] Other: ____", "[ ] C", "must offer 'Other'")
@@ -93,17 +93,17 @@ class CheckProposalTest(unittest.TestCase):
         self.assertFails("[ ] deliver now  [ ] keep pending  [ ] change decision: ____", "[ ] deliver now",
                          "must offer 'keep pending'")
 
-    def test_a_rejected_pending_item_can_only_become_nao_integrar(self):
-        self.assertFails("[ ] change decision to NAO_INTEGRAR  [ ] Other: ____",
-                         "[ ] deliver now  [ ] change decision to NAO_INTEGRAR  [ ] Other: ____", "R1")
+    def test_a_rejected_pending_item_can_only_become_do_not_integrate(self):
+        self.assertFails("[ ] change decision to DO_NOT_INTEGRATE  [ ] Other: ____",
+                         "[ ] deliver now  [ ] change decision to DO_NOT_INTEGRATE  [ ] Other: ____", "R1")
 
     def test_a_pending_item_carries_its_ledger_gate_licence_cost_and_order(self):
-        for line in ("- Ledger: ADOTAR/SKILL", "- Licence: MIT", "- Order: 1 — P2"):
+        for line in ("- Ledger: ADOPT/SKILL", "- Licence: MIT", "- Order: 1 — P2"):
             with self.subTest(line=line):
                 self.assertFails(line, "- Note:", f"missing '{line.split(':')[0]}:' line")
         self.assertFails("- Cost: fixed 0/month · usage 0 · who pays — · source n/a",
                          "- Cost: fixed 20/month · usage 0 · who pays owner · source n/a", "only for an option that costs 0")
-        self.assertFails("- Ledger: ADOTAR/SKILL", "- Ledger: NAO_INTEGRAR/SKILL", "must be ADOTAR, COMPLEMENTAR or FUNDIR")
+        self.assertFails("- Ledger: ADOPT/SKILL", "- Ledger: DO_NOT_INTEGRATE/SKILL", "must be ADOPT, COMPLEMENT or MERGE")
 
     def test_a_changed_pending_item_shows_the_verdict_before_and_now(self):
         # canary: a pending item whose fork changed showed only the new verdict

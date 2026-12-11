@@ -14,7 +14,7 @@ a proposal that fails it is not delivered.
 - A price you could not find at the official source is written `not verified`. Never
   deduce one. An option with a `not verified` cost cannot be the recommended option.
 - An amount in ETH or gas carries its USDC equivalent beside it, with source and date.
-- Gate `REJECT` ⇒ the only option is `NAO_INTEGRAR`; the item shows why.
+- Gate `REJECT` ⇒ the only option is `DO_NOT_INTEGRATE`; the item shows why.
 - Every item ends with the owner's decision line, and it always offers `Other`.
 - The owner decides on the pt-BR copy, `<name>.pt-BR.md` beside the proposal. It must
   exist and keep the same `###` items in the same order (the name before ` — ` untranslated),
@@ -23,13 +23,13 @@ a proposal that fails it is not delivered.
 - Labels below are fixed (the lint reads them); free text may be in the owner's language.
 - Where an item goes follows its `route` from detect:
   - `owner` (new, `--recheck`, removed after being integrated) ⇒ `## Items`.
-  - `reverify` (already `ADOTAR`/`COMPLEMENTAR`/`FUNDIR`, changed) ⇒ `## Items` only if the
+  - `reverify` (already `ADOPT`/`COMPLEMENT`/`MERGE`, changed) ⇒ `## Items` only if the
     Skill Spector verdict is worse than the ledger's (`APPROVE` ⇒ `CAUTION`/`REJECT`,
     `CAUTION` ⇒ `REJECT`; no recorded verdict counts as `APPROVE`) or the licence class
     changed (`gate/<name>.json` → `reverify`); otherwise "Changed, no action".
-  - `ledger` (updated `NAO_INTEGRAR` item of any destination, renamed fork, removed item
+  - `ledger` (updated `DO_NOT_INTEGRATE` item of any destination, renamed fork, removed item
     never integrated) ⇒ "Changed, no action".
-  - `pending` (already `ADOTAR`/`COMPLEMENTAR`/`FUNDIR`, `delivered_in` null; changed or not)
+  - `pending` (already `ADOPT`/`COMPLEMENT`/`MERGE`, `delivered_in` null; changed or not)
     ⇒ `## Decided, not delivered`, every round until delivered; never "Changed, no action".
 - `## Decided, not delivered` (in the pt-BR copy for the owner: `## Decididos e não
   entregues`) is always present (`None.` when empty). One `### <name> — pending` block per
@@ -47,7 +47,7 @@ a proposal that fails it is not delivered.
     A `unset` priority (the owner decided the item but left its priority open) is ordered
     after P3, and the proposal suggests a P0–P3 for it in that item's text.
   - `Owner decision:` `deliver now`, `keep pending` or `change decision`. Gate `REJECT` ⇒
-    the only choice is to change the decision to `NAO_INTEGRAR` (R1); nothing is delivered.
+    the only choice is to change the decision to `DO_NOT_INTEGRATE` (R1); nothing is delivered.
   - Whatever the owner chooses, the pipeline records in the ledger the `gate`, `fork_sha`,
     `fork_branch` and `rosaldo_check` of every pending item gated in the round: "keep
     pending" then costs no new gate next round unless the fork changes.
@@ -90,14 +90,14 @@ The block below is an EXAMPLE of the format, not real output.
 - Upstream: example/example-tool · fork rosaldo/example-tool @ 1a2b3c4 (main; before: —) · licence MIT (fork)
 - What it is: CLI that renders a dependency graph for an agent to read.
 - Gate: APPROVE — skillspector@02894ec: 0 issues · guardrails: pin the version in the doc
-- Fit: port CODE (current primary: codebase-memory-mcp) · deciding criterion R5 (distinct sub-gap ⇒ COMPLEMENTAR)
+- Fit: port CODE (current primary: codebase-memory-mcp) · deciding criterion R5 (distinct sub-gap ⇒ COMPLEMENT)
 - Recommendation: option A — 3 lines in an existing agent; no service, no install, no cost.
 
 | Option | What enters | Fixed cost/month (USD) | Usage cost (USD) | Who pays | Source + date | Effort | Context |
 |---|---|---|---|---|---|---|---|
-| A COMPLEMENTAR/EXPANSAO | 3 lines in agents/engineering/engineering-developer-tooling-engineer.md | 0 | 0 | — | n/a | low | +~40 tokens |
-| B INTEGRACAO BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |
-| C NAO_INTEGRAR | nothing | 0 | 0 | — | n/a | — | 0 |
+| A COMPLEMENT/EXPANSION | 3 lines in agents/engineering/engineering-developer-tooling-engineer.md | 0 | 0 | — | n/a | low | +~40 tokens |
+| B INTEGRATION BYOK | an adapter doc | 20 | 0.40 / 1M tokens | user (own key) | https://example.com/pricing, 2026-12-05 | low | 0 |
+| C DO_NOT_INTEGRATE | nothing | 0 | 0 | — | n/a | — | 0 |
 
 Owner decision: [ ] A  [ ] B  [ ] C  [ ] Other: ____
 
@@ -111,8 +111,8 @@ Owner decision: [ ] A  [ ] B  [ ] C  [ ] Other: ____
 
 | Option | What enters | Fixed cost/month (USD) | Usage cost (USD) | Who pays | Source + date | Effort | Context |
 |---|---|---|---|---|---|---|---|
-| A INTEGRACAO (doc) | a paragraph in skills/voice/references/ | not verified | not verified | user | not verified | low | +~60 tokens |
-| C NAO_INTEGRAR | nothing | 0 | 0 | — | n/a | — | 0 |
+| A INTEGRATION (doc) | a paragraph in skills/voice/references/ | not verified | not verified | user | not verified | low | +~60 tokens |
+| C DO_NOT_INTEGRATE | nothing | 0 | 0 | — | n/a | — | 0 |
 
 Owner decision: [ ] A  [ ] C  [ ] Other: ____
 
@@ -135,7 +135,7 @@ Decided and never delivered (`delivered_in` null): they come back every round un
 has them delivered or changes the decision. In the recommended order.
 
 ### example-pending — pending
-- Ledger: ADOTAR/SKILL → skills/example-forge (new) · port MEDIA · decided 2026-12-05
+- Ledger: ADOPT/SKILL → skills/example-forge (new) · port MEDIA · decided 2026-12-05
 - Gate: CAUTION (semantic-only) — recorded 2026-12-05, fork unchanged since · guardrails: distil prose only
 - Licence: MIT (permissive: code, doc, reference)
 - Cost: fixed 0/month · usage 0 · who pays — · source n/a
@@ -144,20 +144,20 @@ has them delivered or changes the decision. In the recommended order.
 Owner decision: [ ] deliver now  [ ] keep pending  [ ] change decision: ____
 
 ### example-rejected — pending, changed
-- Ledger: FUNDIR/EXPANSAO → agents/engineering/engineering-developer-tooling-engineer.md · port CODE
+- Ledger: MERGE/EXPANSION → agents/engineering/engineering-developer-tooling-engineer.md · port CODE
 - Gate: REJECT, was CAUTION — skillspector@02894ec: HIGH, install.sh:12 pipes curl into sh · guardrails: none, R1
 - Licence: Apache-2.0 (permissive: code, doc, reference)
 - Cost: fixed 0/month · usage 0 · who pays — · source n/a
 - Order: 2 — P3 · effort low
 
-Owner decision: [ ] change decision to NAO_INTEGRAR  [ ] Other: ____
+Owner decision: [ ] change decision to DO_NOT_INTEGRATE  [ ] Other: ____
 
 ## Changed, no action
 
 Applied to the ledger by the pipeline without an owner decision (this is not "do nothing"):
 
-- omarchy — rosaldo/omarchy 0bf2df8 → ac7ea1e (main) · NAO_INTEGRAR/REFERENCIA · record fork_sha, fork_branch
-- example-decided — rosaldo/example-decided 3c4d5e6 → 7f8a9b0 (main) · ADOTAR · reverified APPROVE, was APPROVE, licence class permissive unchanged · record fork_sha, fork_branch, gate
+- omarchy — rosaldo/omarchy 0bf2df8 → ac7ea1e (main) · DO_NOT_INTEGRATE/REFERENCE · record fork_sha, fork_branch
+- example-decided — rosaldo/example-decided 3c4d5e6 → 7f8a9b0 (main) · ADOPT · reverified APPROVE, was APPROVE, licence class permissive unchanged · record fork_sha, fork_branch, gate
 - NeoGoAgents — renamed from agency-agents (same upstream) · rename the ledger key
 
 ## Cost of this round

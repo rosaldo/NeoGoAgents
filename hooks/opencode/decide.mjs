@@ -5,8 +5,8 @@
 // Node and Bun can import this module directly, so it is testable without
 // loading the plugin into a real OpenCode instance.
 
-// Nucleo compartilhado com os adapters PreToolUse: perfil, agente pedido,
-// argv e validacao "exatamente o agente pedido, senao nega".
+// Core shared with the PreToolUse adapters: profile, requested agent,
+// argv and the "exactly the requested agent, else deny" check.
 export {
   parseHarnessProfile,
   requestedAgent,
@@ -17,7 +17,7 @@ export {
 export const SUBAGENT_TOOL = "subagent"
 
 export const LOOKUP_HEADER =
-  "[neogo-agent-lookup] resultado observado do indice (fonte unica; nao inferir complementos):"
+  "[neogo-agent-lookup] observed result from the index (single source; do not infer additions):"
 
 /** Append the observed CLI result verbatim; nothing is synthesised. */
 export function composePrompt(originalPrompt, stdout) {
@@ -29,7 +29,7 @@ export function composePrompt(originalPrompt, stdout) {
 /** Inject ONLY the portable lookup rule. */
 export function injectRule(systemParts, ruleText) {
   const text = String(ruleText ?? "")
-  if (!text.trim()) throw new Error("regra vazia; nada sera injetado no context")
+  if (!text.trim()) throw new Error("empty rule; nothing will be injected into context")
   const part = { type: "text", text }
   if (!systemParts.some((item) => item && item.type === "text" && item.text === text)) {
     systemParts.push(part)

@@ -1208,8 +1208,8 @@ assert_eq "1 0 0" "$([[ -f "$home/.config/opencode/agents/maestro.md" ]] && echo
   "opencode install converts on demand into a scratch dir: agents installed, nothing written to adapters/"
 assert_eq 0 "$(find "$project" -type f | wc -l | tr -d ' ')" \
   "opencode user install writes nothing under PWD"
-# Companion instalados devem ser autocontidos: nem caminho do checkout, nem
-# /home/rosaldo (leak relativo reportado pelo QA), nem specifier absoluto.
+# Installed companions must be self-contained: no checkout path, no home
+# directory path (relative leak reported by QA), no absolute specifier.
 assert_eq "ok" "$(uvx python - "$home/.config/opencode/plugin" "$REPO_ROOT" <<'PY'
 import re, sys
 from pathlib import Path
@@ -1229,7 +1229,7 @@ print("ok" if not bad else "FAIL\n" + "\n".join(bad))
 PY
 )" "installed companions have no checkout/home leak or absolute specifier"
 
-# Import do plugin instalado com cwd fora do checkout.
+# Import the installed plugin with cwd outside the checkout.
 import_out="$SANDBOX_ROOT/maestro-opencode-import.txt"
 if (cd /tmp && node --input-type=module -e \
   "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.js'); console.log(m.default?.id ?? 'no-id')" \
@@ -1240,8 +1240,8 @@ else
   fail "installed plugin imports from cwd outside checkout" "$(tail -n5 "$import_out")"
 fi
 
-# Checkout movido/reinstalado: instala a partir de uma copia em outro caminho
-# e verifica que o plugin instalado continua importavel e sem leak do caminho.
+# Moved/reinstalled checkout: install from a copy at another path and check
+# that the installed plugin is still importable and leaks no path.
 moved_repo="$SANDBOX_ROOT/moved-repo"
 cp -a "$REPO_ROOT" "$moved_repo"
 home2="$(sandbox maestro-moved-reinstall-home)"
@@ -1276,8 +1276,8 @@ if (cd /tmp && node --input-type=module -e \
 else
   fail "moved-checkout reinstall imports from cwd outside checkout" "$(tail -n5 "$moved_import")"
 fi
-# O plugin instalado originalmente (do checkout atual) tambem deve continuar
-# importavel apos existir outra instalacao — prova independencia do checkout.
+# The originally installed plugin (from the current checkout) must also stay
+# importable after another install exists — proves independence from the checkout.
 orig_import_after="$SANDBOX_ROOT/maestro-opencode-orig-after-moved.txt"
 if (cd /tmp && node --input-type=module -e \
   "const m = await import('file://$home/.config/opencode/plugin/neogo-maestro-lookup.js'); console.log(m.default?.id ?? 'no-id')" \
@@ -1299,8 +1299,8 @@ assert_eq 13 "$(printf '%s\n' "$RUN_OUT" | grep -c '^    - ')" \
 # target of adapters/maestro-adapters.json. A label cannot tell: an artifacts registration that
 # shares the lookup's file (settings.json, config.toml) is written in that same op, labelled artifacts,
 # while one in a file of its own is no lookup op.
-lk_alvos="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/adapters/maestro-adapters.json")"
-assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |import |adapter )' | H="$home" A="$lk_alvos" awk '
+lk_targets="$(sed -n 's|.*"target": "~/\(.*\)".*|\1|p' "$REPO_ROOT/adapters/maestro-adapters.json")"
+assert_eq 12 "$(printf '%s\n' "$RUN_OUT" | grep -E '^      -> .*  \((rule |import |adapter )' | H="$home" A="$lk_targets" awk '
   BEGIN { n = split(ENVIRON["A"], t, "\n"); for (i = 1; i <= n; i++) lk[ENVIRON["H"] "/" t[i]] = 1 }
   / \((rule|import) / || ($2 in lk) { c++ } END { print c + 0 }')" \
   "user dry-run plans maestro rule/import/adapter sync operations for tools with targets"
@@ -1376,7 +1376,7 @@ assert_eq 0 "$(find "$lookup_dir" \( -type l -o -name .git -o \( -type f -links 
   "lookup: installed copy has no symlink, hardlink or .git"
 lookup_probe() {
   local name decisions=""
-  for name in "Reality Checker" "Nao Existe" "Explore"; do
+  for name in "Reality Checker" "No Such Agent" "Explore"; do
     decisions+="$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"%s"}}' "$name" \
       | (cd "$project" && HOME="$home" timeout 30 node "$lookup_dir/hook.mjs") \
       | uvx python -c 'import json,sys; o=json.load(sys.stdin)["hookSpecificOutput"]; c=o.get("additionalContext"); print(o["permissionDecision"] + (":" + ",".join(m["slug"] for m in json.loads(c)["matches"]) if c else ""), end=" ")')"
@@ -1418,7 +1418,7 @@ assert_eq 0 "$(repo_refs "$codex_dir" "$home/.codex/config.toml")" \
   "codex lookup: grep finds 0 repo references in the installed copy and config.toml"
 codex_probe() {
   local name decisions=""
-  for name in "Reality Checker" "Nao Existe" "explorer" ""; do
+  for name in "Reality Checker" "No Such Agent" "explorer" ""; do
     decisions+="$(printf '{"hook_event_name":"PreToolUse","tool_name":"spawn_agent","tool_input":{"agent_type":"%s","message":"x"}}' "$name" \
       | (cd "$project" && HOME="$home" timeout 30 node "$codex_dir/hook.mjs") \
       | uvx python -c 'import json,sys; o=json.load(sys.stdin).get("hookSpecificOutput", {}); c=o.get("additionalContext"); print(o.get("permissionDecision", "continue") + (":" + ",".join(m["slug"] for m in json.loads(c)["matches"]) if c else ""), end=" ")')"
@@ -1514,7 +1514,7 @@ oc_probe() {
     let before = null
     await plugin.setup({ tool: { hook: async (_n, cb) => { before = cb } }, session: { hook: async () => {} } })
     const out = []
-    for (const agent of ["reality-checker", "nao-existe", "explore"]) {
+    for (const agent of ["reality-checker", "no-such-agent", "explore"]) {
       try {
         const r = await before({ tool: "subagent", input: { agent, prompt: "x" } })
         out.push(r.changed ? "lookup" : r.reason)
@@ -1837,12 +1837,12 @@ artifacts_fixture "$ck_repo"
 printf '// fixture: the core is ../../scripts/artifacts.sh\n' >> "$ck_repo/hooks/opencode/artifacts.mjs"
 RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
 $VERBOSE && printf '%s\n' "$RUN_OUT"
-ck_verified="$(grep -cE 'OK +\((claude-code|codex|opencode), user\) (alvo (settings.json|config.toml|neogo-artifacts.mjs)|companion (artifacts.mjs|neogo-artifacts-core.mjs))' <<< "$RUN_OUT")"
+ck_verified="$(grep -cE 'OK +\((claude-code|codex|opencode), user\) (target (settings.json|config.toml|neogo-artifacts.mjs)|companion (artifacts.mjs|neogo-artifacts-core.mjs))' <<< "$RUN_OUT")"
 assert_eq "0 6" "$RUN_STATUS $ck_verified" \
   "check-agent-lookup: lookup + artifacts registrations in one adapter pass, artifacts targets and companions verified"
 sed -i.bak 's/^RESOURCES = {"lookup": "", "artifacts": "artifacts."}$/RESOURCES = {"lookup": ""}/' "$ck_repo/scripts/install.sh"
 RUN_OUT="$(NEOGO_CHECK_HOME="$(sandbox artifacts-core-ref-home)" "$ck_repo/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
-assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'alvo neogo-artifacts.mjs: bloco divergente'* ]] && echo 1 || echo 0)" \
+assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'target neogo-artifacts.mjs: block diverges from the source'* ]] && echo 1 || echo 0)" \
   "check-agent-lookup: an installer that skips the artifacts registration fails the gate"
 # The gate also compares the INSTALLED artifacts.* companions byte for byte (before, only the
 # lookup ones): a real claude-code install passes (its settings.json hooks no longer crash the
@@ -1855,7 +1855,7 @@ assert_eq "0 0" "$RUN_STATUS $(grep -c 'Traceback' <<< "$RUN_OUT")" \
   "check-agent-lookup: a home with claude-code installed (lookup + artifacts) passes"
 printf '// changed after install\n' >> "$ca_home/.claude/neogo-artifacts/artifacts.mjs"
 RUN_OUT="$(NEOGO_CHECK_HOME="$ca_home" "$REPO_ROOT/scripts/check-agent-lookup.sh" 2>&1)"; RUN_STATUS=$?
-assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'companion artifacts.mjs divergente da fonte hooks/claude/artifacts.mjs'* ]] && echo 1 || echo 0)" \
+assert_eq "1 1" "$RUN_STATUS $([[ "$RUN_OUT" == *'companion artifacts.mjs diverges from source hooks/claude/artifacts.mjs'* ]] && echo 1 || echo 0)" \
   "check-agent-lookup: a changed installed artifacts companion fails the gate"
 
 # Case: $HOME/bin shortcuts come from tools.json launcher.bins (no harness name in the code).
@@ -1933,8 +1933,8 @@ if in_part 1; then
 all_repo="$(sandbox all-lookup-repo)/NeoGoEcoSystem/NeoGoAgents"
 mkdir -p "$all_repo"
 tar -C "$REPO_ROOT" --exclude=./.git -cf - . | tar -C "$all_repo" -xf -
-# A copia e um repo git com os MESMOS arquivos versionados do checkout: a
-# instalacao nao pode suja-lo (git status --porcelain vazio depois).
+# The copy is a git repo with the SAME tracked files as the checkout: the
+# install must not dirty it (git status --porcelain empty afterwards).
 git -C "$all_repo" init -q
 git -C "$REPO_ROOT" ls-files -z | (cd "$all_repo" && xargs -0 git add -f --)
 git -C "$all_repo" -c user.name=test -c user.email=test@invalid -c commit.gpgsign=false commit -qm snapshot --no-verify
@@ -1954,8 +1954,8 @@ REPO_PATTERNS=("$all_repo" "$REPO_ROOT" "NeoGoEcoSystem/NeoGoAgents" "scripts/ag
   "docs/strategy/" "skills/quant-engine" "integrations/README.md" "quant-engine/README.md" "catalog/"
   "templates/maestro-" "agency-agents-router" ".openclaw/agency-agents")
 all_refs="$(repo_refs "$home" "$project")"
-# Completa = todo adapter com install-dir tem a copia (com VERSION) no destino;
-# zero referencias numa instalacao parcial nao prova nada.
+# Complete = every adapter with an install-dir has its copy (with VERSION) at the destination;
+# zero references in a partial install proves nothing.
 all_missing=0
 for all_spec_file in "$all_repo"/hooks/*/install-dir "$all_repo"/adapters/*/install-dir; do
   all_spec="$(tr -d '\n' < "$all_spec_file")"
@@ -1975,7 +1975,7 @@ all_before="$(all_snapshot "$home"; all_snapshot "$project")"
 mv "$all_repo" "${all_repo}-moved"
 assert_eq "$all_before" "$(all_snapshot "$home"; all_snapshot "$project")" \
   "global lookup: moving the repo changes nothing installed"
-assert_eq "deny" "$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Nao Existe"}}' \
+assert_eq "deny" "$(printf '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"No Such Agent"}}' \
   | (cd "$project" && HOME="$home" timeout 30 node "$home/.claude/neogo-maestro-lookup/hook.mjs") \
   | uvx python -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecision"])')" \
   "global lookup: installed Claude hook still denies after the repo moved"
@@ -1991,20 +1991,20 @@ RUN_OUT="$(cd "$fc_project" && env -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u CO
 assert_eq 0 "$RUN_STATUS" "fail-closed: claude-code,codex install exits 0"
 fc_claude="$(uvx python -c 'import json,sys; d=json.load(open(sys.argv[1])); print([h["command"] for e in d["hooks"]["PreToolUse"] if "BEGIN neogo-claude-maestro-lookup" in e for h in e["hooks"]][0])' "$fc_home/.claude/settings.json")"
 fc_codex="$(uvx python -c 'import sys, tomllib; d=tomllib.load(open(sys.argv[1], "rb")); print([h["command"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"]][0])' "$fc_home/.codex/config.toml")"
-# Invocado por um symlink, o hook ainda decide (saida vazia nao libera).
+# Invoked through a symlink, the hook still decides (empty output does not allow).
 ln -s "$fc_home/.claude/neogo-maestro-lookup/hook.mjs" "$fc_project/hook-link.mjs"
 assert_eq "allow" "$(printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Explore"}}' \
   | (cd "$fc_project" && HOME="$fc_home" timeout 30 node "$fc_project/hook-link.mjs") \
-  | uvx python -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t)["hookSpecificOutput"]["permissionDecision"] if t.strip() else "<vazio>")')" \
+  | uvx python -c 'import json,sys; t=sys.stdin.read(); print(json.loads(t)["hookSpecificOutput"]["permissionDecision"] if t.strip() else "<empty>")')" \
   "fail-closed: the hook invoked through a symlink still emits its decision"
-# Caminho normal pelo comando registrado: exit 0 e a decisao do hook.
+# Normal path through the registered command: exit 0 and the hook's decision.
 for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
-  fc_out="$(cd "$fc_project" && printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Nao Existe","agent_type":"Nao Existe"}}' \
+  fc_out="$(cd "$fc_project" && printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"No Such Agent","agent_type":"No Such Agent"}}' \
     | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" 2>/dev/null)"; fc_status=$?
   assert_eq "0 deny" "$fc_status $(printf '%s' "$fc_out" | uvx python -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecision"])' 2>/dev/null)" \
     "fail-closed: ${fc_pair%%:*} registered command passes the hook decision through (exit 0)"
 done
-# Um node que sai 0 sem imprimir nada nao pode liberar: o comando registrado bloqueia (exit 2).
+# A node that exits 0 without printing anything must not allow: the registered command blocks (exit 2).
 fc_fake="$(sandbox failclosed-fake-node)"
 printf '#!/bin/sh\nexit 0\n' > "$fc_fake/node"; chmod +x "$fc_fake/node"
 fc_event='{"hook_event_name":"PreToolUse","tool_name":"Agent","tool_input":{"subagent_type":"Reality Checker","agent_type":"Reality Checker"}}'
@@ -2012,14 +2012,14 @@ for fc_pair in "claude:$fc_claude" "codex:$fc_codex"; do
   (cd "$fc_project" && printf '%s' "$fc_event" | PATH="$fc_fake:$PATH" HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
   assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when node exits 0 with no output"
 done
-# Exit 0 com saida que nao e a decisao JSON esperada ({lixo}) tambem bloqueia: um
-# segundo node faz o parse (dono: falha bloqueia, sem fallback).
-fc_lixo="$(sandbox failclosed-lixo-hook)"
-printf 'console.log("{lixo}")\n' > "$fc_lixo/hook.mjs"
-for fc_pair in "claude:${fc_claude//"$fc_home/.claude/neogo-maestro-lookup"/$fc_lixo}" \
-               "codex:${fc_codex//"$fc_home/.codex/neogo-maestro-lookup"/$fc_lixo}"; do
+# Exit 0 with output that is not the expected JSON decision ({garbage}) also blocks: a
+# second node does the parse (owner: failure blocks, no fallback).
+fc_garbage="$(sandbox failclosed-garbage-hook)"
+printf 'console.log("{garbage}")\n' > "$fc_garbage/hook.mjs"
+for fc_pair in "claude:${fc_claude//"$fc_home/.claude/neogo-maestro-lookup"/$fc_garbage}" \
+               "codex:${fc_codex//"$fc_home/.codex/neogo-maestro-lookup"/$fc_garbage}"; do
   (cd "$fc_project" && printf '%s' "$fc_event" | HOME="$fc_home" timeout 30 sh -c "${fc_pair#*:}" >/dev/null 2>&1); fc_status=$?
-  assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when the hook exits 0 with {lixo}"
+  assert_eq 2 "$fc_status" "fail-closed: ${fc_pair%%:*} hook command exits 2 (block) when the hook exits 0 with {garbage}"
 done
 for fc_dir in "$fc_home/.claude/neogo-maestro-lookup" "$fc_home/.codex/neogo-maestro-lookup"; do
   printf 'throw new Error("broken")\n' > "$fc_dir/intercept.mjs"

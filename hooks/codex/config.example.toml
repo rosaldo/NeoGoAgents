@@ -1,16 +1,16 @@
-# Exemplo de ~/.codex/config.toml apos o registro pelo instalador (documento, nao instalacao).
-# @NEOGO_INSTALL_DIR@ vira o diretorio da copia instalada (~/.codex/neogo-maestro-lookup).
+# Example of ~/.codex/config.toml after the installer registers it (a document, not an installation).
+# @NEOGO_INSTALL_DIR@ becomes the directory of the installed copy (~/.codex/neogo-maestro-lookup).
 
 # <!-- BEGIN neogo-codex-maestro-lookup -->
-# Lookup do Maestro: spawn_agent so delega para agente do indice (agent_type exato) ou built-in do Codex.
+# Maestro lookup: spawn_agent delegates only to an index agent (exact agent_type) or a Codex built-in.
 [[hooks.PreToolUse]]
 matcher = "^spawn_agent$"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = '''out=$(node "/home/<usuario>/.codex/neogo-maestro-lookup/hook.mjs") && [ -n "$out" ] && res=$(printf "%s" "$out" | node -e 'const s=require("fs").readFileSync(0,"utf8");if(s!=="{}"){const o=JSON.parse(s),h=o.hookSpecificOutput,d=h.permissionDecision;if(Object.keys(o).join()!=="hookSpecificOutput"||h.hookEventName!=="PreToolUse"||!(d==="deny"||d===undefined&&typeof h.additionalContext==="string"))process.exit(2)}process.stdout.write(s)') && [ "$res" = "$out" ] && printf "%s\n" "$out" || { echo "neogo-maestro-lookup: hook falhou; delegacao bloqueada" >&2; exit 2; }'''
+command = '''out=$(node "/home/<user>/.codex/neogo-maestro-lookup/hook.mjs") && [ -n "$out" ] && res=$(printf "%s" "$out" | node -e 'const s=require("fs").readFileSync(0,"utf8");if(s!=="{}"){const o=JSON.parse(s),h=o.hookSpecificOutput,d=h.permissionDecision;if(Object.keys(o).join()!=="hookSpecificOutput"||h.hookEventName!=="PreToolUse"||!(d==="deny"||d===undefined&&typeof h.additionalContext==="string"))process.exit(2)}process.stdout.write(s)') && [ "$res" = "$out" ] && printf "%s\n" "$out" || { echo "neogo-maestro-lookup: hook failed; delegation blocked" >&2; exit 2; }'''
 timeout = 30
-statusMessage = "Maestro: lookup do agente no indice"
+statusMessage = "Maestro: agent lookup in the index"
 # <!-- END neogo-codex-maestro-lookup -->
 
 # <!-- BEGIN neogo-codex-artifacts -->
@@ -20,21 +20,21 @@ matcher = "^(startup|resume|clear|fork)$"
 
 [[hooks.SessionStart.hooks]]
 type = "command"
-command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+command = 'exec node "/home/<user>/.codex/neogo-artifacts/artifacts.mjs"'
 timeout = 30
 
 [[hooks.SubagentStart]]
 
 [[hooks.SubagentStart.hooks]]
 type = "command"
-command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+command = 'exec node "/home/<user>/.codex/neogo-artifacts/artifacts.mjs"'
 timeout = 30
 
 [[hooks.SubagentStop]]
 
 [[hooks.SubagentStop.hooks]]
 type = "command"
-command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+command = 'exec node "/home/<user>/.codex/neogo-artifacts/artifacts.mjs"'
 timeout = 30
 
 [[hooks.PreToolUse]]
@@ -42,14 +42,14 @@ matcher = "^Bash$"
 
 [[hooks.PreToolUse.hooks]]
 type = "command"
-command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+command = 'exec node "/home/<user>/.codex/neogo-artifacts/artifacts.mjs"'
 timeout = 30
 
 [[hooks.SessionEnd]]
 
 [[hooks.SessionEnd.hooks]]
 type = "command"
-command = 'exec node "/home/<usuario>/.codex/neogo-artifacts/artifacts.mjs"'
+command = 'exec node "/home/<user>/.codex/neogo-artifacts/artifacts.mjs"'
 timeout = 3
 
 # <!-- END neogo-codex-artifacts -->

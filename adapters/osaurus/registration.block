@@ -1,17 +1,17 @@
 <!-- BEGIN neogo-osaurus-maestro-lookup -->
-# Lookup de agentes — Osaurus (instruction-driven)
+# Agent lookup — Osaurus (instruction-driven)
 
-Modo: `instruction-driven` (classe (b): convenção). Superfície: skill de usuário em `~/.osaurus/skills/agency-maestro-lookup/SKILL.md`, alvo somente declarado. Nenhum hook, registro de runtime ou interceptação pre-tool foi evidenciado para o Osaurus; nenhum enforcement determinístico de runtime é reivindicado e nenhuma paridade de enforcement é afirmada.
+Mode: `instruction-driven` (class (b): convention). Surface: user skill at `~/.osaurus/skills/agency-maestro-lookup/SKILL.md`, a declared-only target. No hook, runtime registration or pre-tool interception was evidenced for Osaurus; no deterministic enforcement at runtime is claimed and no enforcement parity is asserted.
 
 <!-- BEGIN neogo-agent-lookup-rule -->
-# Regra de Lookup de Agentes
+# Agent Lookup Rule
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
+- Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+- Use only what the index returns; do not infer or fill in.
+- `Unknown` means do not claim a capability.
+- A lookup failure blocks delegation; no fallback.
 <!-- END neogo-agent-lookup-rule -->
 
-CLI de lookup (cópia instalada): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-Antes de delegar, executar o CLI e usar somente o resultado; sem lookup, sem delegação. Ausência ou falha do lookup bloqueia a delegação **por REGRA, não por hook**; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas ou índice é copiada para esta skill.
+Lookup CLI (installed copy): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<exact agent name>"`. Resolve by exact name only (slug or `name`); a name outside the index = exit 2 = no delegation; no built-in is let through.
+Before delegating, run the CLI and use only its result; no lookup, no delegation. Absence or failure of the lookup blocks delegation **by RULE, not by hook**; no fallback to the model's memory and no invented suggestion. No list of agents, slugs, descriptions, tools or index is copied into this skill.
 <!-- END neogo-osaurus-maestro-lookup -->

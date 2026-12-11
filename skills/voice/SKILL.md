@@ -32,9 +32,9 @@ No credentials in the repo, no remote provider swap, no model download or second
 
 ## Provenance
 
-- `moonshine` — `moonshine-ai/moonshine` · Licence: MIT — upstream LICENSE (Moonshine code and models) · ADOTAR — base on-device voice path.
+- `moonshine` — `moonshine-ai/moonshine` · Licence: MIT — upstream LICENSE (Moonshine code and models) · ADOPT — base on-device voice path.
   - Third-party gate: CAUTION — model cache download needs consent; legacy non-English non-streaming models use a non-commercial community licence.
-- `VoiceStudio` — `debpalash/VoiceStudio` · Licence: AGPL-3.0-only — Copyright 2024-present Palash Debnath and contributors · FUNDIR — cloning/dubbing/transcription path distilled from documentation only; no AGPL source copied.
+- `VoiceStudio` — `debpalash/VoiceStudio` · Licence: AGPL-3.0-only — Copyright 2024-present Palash Debnath and contributors · MERGE — cloning/dubbing/transcription path distilled from documentation only; no AGPL source copied.
   - Third-party gate: CAUTION — AGPL source, owner-policy docs, analytics/cloud/telemetry paths excluded; documentation-level technique only.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

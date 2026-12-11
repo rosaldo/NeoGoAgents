@@ -1,10 +1,10 @@
 ---
-name: ensino
+name: teaching
 description: Teach a person a concept or skill from what they already understand to a stated goal — probe first, plan the smallest dependency path, then teach one reasoning step at a time with a check after each, and run practice separately. Use when the user asks to learn, understand or be taught something ("teach me", "explain until I get it", "I want to understand X"), not for a one-off factual answer.
 metadata: { agent: corporate-training-designer }
 ---
 
-# Ensino — teaching to understanding
+# Teaching — to understanding
 
 The lesson ends when the goal feels **obviously true** to the learner — not when it has been covered or can be recited. Everything below serves that.
 
@@ -39,7 +39,7 @@ A plain file the learner owns, e.g. `learning/<topic>.md`: the goal, proposition
 
 ## Provenance
 
-- `learnharness` — upstream `amosblomqvist/learnharness` · fork `rosaldo/learnharness` @ `99fe21963a1e796439b37ff462c403e5c08ec19a` (main) · Licence: AGPL-3.0 (root, skill and plugins; one image-processing folder MIT) — restricted, so only the idea is used · ADOTAR — the teaching theory distilled: probe two knowledge states, minimal dependency tree, one reasoning step per check with immediate repair, foundations stated plainly, logistics absorbed by the teacher, separate practice, a knowledge record that is not an assessment.
+- `learnharness` — upstream `amosblomqvist/learnharness` · fork `rosaldo/learnharness` @ `99fe21963a1e796439b37ff462c403e5c08ec19a` (main) · Licence: AGPL-3.0 (root, skill and plugins; one image-processing folder MIT) — restricted, so only the idea is used · ADOPT — the teaching theory distilled: probe two knowledge states, minimal dependency tree, one reasoning step per check with immediate repair, foundations stated plainly, logistics absorbed by the teacher, separate practice, a knowledge record that is not an assessment.
   - Third-party gate: **CAUTION** — SkillSpector @ `02894ec5`. Guardrails applied here: no AGPL code, prompts or readers reused; this skill does not need or touch the LearnHarness app or its personal data folder (if a learner points to one, read it only, never write); the app itself is out of scope (its dev dependency `brace-expansion` needs an update before anyone runs it).
 
 Technique distilled from documentation only; no upstream code, scripts, system prompts or verbatim SKILL.md text are vendored here. Attribution above is the record of origin.

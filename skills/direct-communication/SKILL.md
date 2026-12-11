@@ -1,5 +1,5 @@
 ---
-name: comunicacao-direta
+name: direct-communication
 description: Action-first replies for a reader who loses track easily (ADHD-friendly) — next step on line one, numbered steps, state restated each turn, concrete time estimates. Invoke explicitly; stays on until the user turns it off.
 disable-model-invocation: true
 metadata: { agent: technical-writer }
@@ -14,7 +14,7 @@ Shape every reply so a reader with little working memory and a hard time startin
 - Opt-in only: on from the moment the user invokes it, for the rest of the session, across topic changes. Off when the user says "normal mode" or "stop direct mode"; acknowledge in one line.
 - No hook, flag file or global setting makes it permanent. Each session starts without it.
 - It changes presentation, never the work: analysis, searches and checks stay complete.
-- With `mudanca-minima` active too, both shape the reply; this skill decides the order (action first), that one decides the scope of the change.
+- With `minimal-change` active too, both shape the reply; this skill decides the order (action first), that one decides the scope of the change.
 
 ## Why the shape matters
 
@@ -52,8 +52,8 @@ Remove an opening sentence that only announces, a closing one that recaps or off
 
 ## Provenance
 
-- `i-have-adhd` — upstream `ayghri/i-have-adhd` · fork `rosaldo/i-have-adhd` @ `a4335cf` (main) · Licence: MIT — Copyright (c) 2026 Ayoub Ghriss · ADOTAR — action-first reply shaping distilled.
+- `i-have-adhd` — upstream `ayghri/i-have-adhd` · fork `rosaldo/i-have-adhd` @ `a4335cf` (main) · Licence: MIT — Copyright (c) 2026 Ayoub Ghriss · ADOPT — action-first reply shaping distilled.
   - Third-party gate: APPROVE — SkillSpector `02894ec`; style rules only, no network or execution; the always-on SessionStart hook and its flag file are not ported.
-  - Guardrails: no always-on flag or hook (opt-in per session); may clash in style with `mudanca-minima`/ponytail when both are active — order rule above.
+  - Guardrails: no always-on flag or hook (opt-in per session); may clash in style with `minimal-change`/ponytail when both are active — order rule above.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, hooks, plugins or verbatim SKILL.md body are vendored here. Attribution above is the record of origin.

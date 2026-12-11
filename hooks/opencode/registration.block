@@ -1,15 +1,15 @@
 // <!-- BEGIN neogo-opencode-maestro-lookup -->
-// Registro V2 do plugin do Maestro; modulos acompanhantes instalados ao lado.
-// CLI e indice: copias instaladas ao lado deste arquivo.
-// Resolvido a partir do proprio arquivo do plugin: funciona com cwd arbitrario.
+// V2 registration of the Maestro plugin; companion modules installed beside it.
+// CLI and index: copies installed beside this file.
+// Resolved from the plugin file itself: works with any cwd.
 import { existsSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 const MODULE = new URL("./neogo-maestro-lookup-index.mjs", import.meta.url)
 if (!existsSync(MODULE)) {
   throw new Error(
-    `Registro do plugin Maestro: modulo acompanhante ausente em ${fileURLToPath(MODULE)}. ` +
-    "Correcao: reinstale o adapter opencode (install.sh --tool opencode)."
+    `Maestro plugin registration: companion module missing at ${fileURLToPath(MODULE)}. ` +
+    "Fix: reinstall the opencode adapter (install.sh --tool opencode)."
   )
 }
 const { default: plugin } = await import(MODULE.href)

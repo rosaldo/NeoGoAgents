@@ -28,7 +28,7 @@ export function loadProfile(path = PROFILE) {
   try {
     text = readFileSync(path, "utf8")
   } catch (error) {
-    throw new Error(`harness.json ilegivel (${error.code || error.message}); delegacao bloqueada (sem fallback)`)
+    throw new Error(`harness.json unreadable (${error.code || error.message}); delegation blocked (no fallback)`)
   }
   return parseHarnessProfile(text)
 }
@@ -49,7 +49,7 @@ export function runLookup(agent) {
       if (settled) return
       settled = true
       child.kill("SIGKILL")
-      reject(new Error(`lookup excedeu ${TIMEOUT_MS}ms; delegacao bloqueada (sem fallback)`))
+      reject(new Error(`lookup exceeded ${TIMEOUT_MS}ms; delegation blocked (no fallback)`))
     }, TIMEOUT_MS)
     child.stdout.setEncoding("utf8")
     child.stderr.setEncoding("utf8")
@@ -63,15 +63,15 @@ export function runLookup(agent) {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      reject(new Error(`falha ao iniciar uvx: ${error.message}; delegacao bloqueada (sem fallback)`))
+      reject(new Error(`failed to start uvx: ${error.message}; delegation blocked (no fallback)`))
     })
     child.on("close", (code) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       if (code !== 0) {
-        const detail = stderr.trim() || `codigo ${code}`
-        reject(new Error(`lookup falhou (${detail}); delegacao bloqueada (sem fallback)`))
+        const detail = stderr.trim() || `code ${code}`
+        reject(new Error(`lookup failed (${detail}); delegation blocked (no fallback)`))
         return
       }
       resolve(stdout)
@@ -84,7 +84,7 @@ export default {
   async setup(ctx) {
     // Fail closed at load time if the single source of the rule is missing.
     const ruleText = await readFile(RULE, "utf8")
-    if (!ruleText.trim()) throw new Error("regra de lookup vazia; context nao sera alterado")
+    if (!ruleText.trim()) throw new Error("empty lookup rule; context will not be changed")
 
     await ctx.tool.hook("execute.before", makeBeforeHandler({ runLookup, loadProfile }))
 

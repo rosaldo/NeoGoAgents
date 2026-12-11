@@ -38,7 +38,7 @@ The planning files per episode, a cost table per generation unit, and the prompt
 
 ## Provenance
 
-- `ai-short-drama` — `EvoLinkAI/ai-short-drama` · fork `rosaldo/ai-short-drama@3991bbb170fe15ee4f8ea403807f7da1c877a3da` · Licence: NOASSERTION per GitHub (the LICENSE file at that commit is Apache-2.0 text; README badge says MIT) — treated as doc/reference only until the owner confirms · FUNDIR — staged story-to-drama planning distilled from its prompt design; no app, worker, template or prompt text copied.
+- `ai-short-drama` — `EvoLinkAI/ai-short-drama` · fork `rosaldo/ai-short-drama@3991bbb170fe15ee4f8ea403807f7da1c877a3da` · Licence: NOASSERTION per GitHub (the LICENSE file at that commit is Apache-2.0 text; README badge says MIT) — treated as doc/reference only until the owner confirms · MERGE — staged story-to-drama planning distilled from its prompt design; no app, worker, template or prompt text copied.
   - Third-party gate: CAUTION — SkillSpector 02894ec5 static; HIGH hits are setup docs and the app's own prompts. Guardrails: licence NOASSERTION ⇒ doc/reference only; do not run or deploy the app without updating its flagged dependencies (postcss, picomatch, MCP SDK, fast-xml-parser); prompt templates paraphrased, never copied.
 
 Technique distilled from documentation and prompt design; no upstream scripts, binaries, model files, templates or verbatim prompt bodies are vendored here. Attribution above is the record of origin.

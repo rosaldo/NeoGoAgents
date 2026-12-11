@@ -6,7 +6,7 @@ Paperclip is the **interface**, not the brain. It orchestrates agent work with g
 
 ## Why it was chosen
 
-From the canonical inventory: `paperclip` is `ADOTAR` / `INTEGRACAO`, priority P1 — orchestrates Claude, Codex, Cursor, OpenCode and Gemini with goals, budgets and governance; best interface base for the active OpenCode runtime. The upstream project is MIT-licensed (`paperclipai/paperclip`).
+From the canonical inventory: `paperclip` is `ADOPT` / `INTEGRATION`, priority P1 — orchestrates Claude, Codex, Cursor, OpenCode and Gemini with goals, budgets and governance; best interface base for the active OpenCode runtime. The upstream project is MIT-licensed (`paperclipai/paperclip`).
 
 - **Goals and org chart:** assign goals to agents, review strategy, then run. Work is a task manager with approval gates, not a chat transcript.
 - **Budgets with hard stop:** per-agent monthly spend limits; at 100% the agent is auto-paused and heartbeats stop. Cost tracking and burn rate stay visible in the dashboard.
@@ -30,4 +30,4 @@ Upstream documents an `opencode_local` adapter and lists OpenCode among supporte
 ## Provenance
 
 - Fork: `rosaldo/paperclip` — upstream `paperclipai/paperclip`, MIT. Capabilities documented from upstream README and docs; no upstream source, model or binary vendored here.
-- Selection: canonical inventory row `paperclip`, `ADOTAR` / `INTEGRACAO`, P1.
+- Selection: canonical inventory row `paperclip`, `ADOPT` / `INTEGRATION`, P1.

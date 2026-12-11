@@ -1,9 +1,9 @@
-# Modelo ilustrativo de ~/.hermes/config.yaml (documento local; nada e instalado).
-# O bloco injetado vem de adapters/hermes/registration.block e e mesclado
-# somente entre seus marcadores; este exemplo NAO repete marcadores, regra,
-# slugs, descricoes, ferramentas ou indice de agentes.
-# O roster permanece em disco no roteador lazy neogoagents-router; registro
-# evidenciado nao e pre-tool e nao ha paridade comprovada de enforcement.
+# Illustrative template of ~/.hermes/config.yaml (local document; nothing is installed).
+# The injected block comes from adapters/hermes/registration.block and is merged
+# only between its markers; this example does NOT repeat markers, rule,
+# slugs, descriptions, tools or the agent index.
+# The roster stays on disk in the neogoagents-router lazy router; evidenced
+# registration is not pre-tool and there is no proven enforcement parity.
 plugins:
   enabled:
     - neogoagents-router

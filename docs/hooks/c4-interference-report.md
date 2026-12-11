@@ -29,9 +29,9 @@ Instrumentation: a `uvx` shim at `/tmp/opencode/maestro-hook-dev/c4-shim/uvx` lo
 
 - The real plugin `hooks/opencode/index.mjs` registered `context` and `execute.before` in the simulated ctx; the real `runLookup` (`uvx python`, `UV_OFFLINE=1`) was used.
 - `context`: 1 text part, sha256 `92779ce8cf54880a6aaab38446935bcba9e57199e02fe8f112268a442013c2e7`, 314 bytes — identical to `adapters/maestro-agent-lookup.rule.md`; no slug/description/tool.
-- Positive: event `{tool:"subagent", input:{prompt:"Qual agente devo usar? lookup: content creator"}}` → `{"changed":true,"query":"content creator","matches":5}`. Lookup count: **0 before the handler, 1 after**; simulated dispatch only after that count. The rewritten prompt holds the `[neogo-agent-lookup] ...` header and the CLI stdout. sha256 of the observed excerpt = `7f565125...` (same as the CLI). `diff -u c4-cli-positive-trim.txt c4-opencode-observed.txt` → **exit 0, 0 bytes**.
-- Negative A (`matches: []`): prompt `... lookup: zzzzqqqqxxxx impossivel` fires the lookup, the handler throws `lookup sem correspondencias no indice; delegacao bloqueada (sem fallback)`, prompt unchanged, **0 delegations**.
-- Negative B (`C4_MODE=failuvx C4_FORCE_FAIL=1`, shim exits 3): `lookup falhou (...)`, prompt unchanged, **0 delegations** (`c4-opencode-fail.out`, exit `0`).
+- Positive: event `{tool:"subagent", input:{prompt:"Which agent should I use? lookup: content creator"}}` → `{"changed":true,"query":"content creator","matches":5}`. Lookup count: **0 before the handler, 1 after**; simulated dispatch only after that count. The rewritten prompt holds the `[neogo-agent-lookup] ...` header and the CLI stdout. sha256 of the observed excerpt = `7f565125...` (same as the CLI). `diff -u c4-cli-positive-trim.txt c4-opencode-observed.txt` → **exit 0, 0 bytes**.
+- Negative A (`matches: []`): prompt `... lookup: zzzzqqqqxxxx impossible` fires the lookup, the handler throws `lookup has no matches in the index; delegation blocked (no fallback)`, prompt unchanged, **0 delegations**.
+- Negative B (`C4_MODE=failuvx C4_FORCE_FAIL=1`, shim exits 3): `lookup failed (...)`, prompt unchanged, **0 delegations** (`c4-opencode-fail.out`, exit `0`).
 - Count: `DELEGATIONS=1`, `LOOKUPS_BEFORE_DISPATCH=1`, **`DELEGATIONS_WITHOUT_LOOKUP=0`**.
 - Cross-check: `node --test hooks/opencode/decide.test.mjs hooks/opencode/registration.test.mjs` → **exit 0, 15/15** (`c4-node-opencode.log`).
 

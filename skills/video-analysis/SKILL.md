@@ -29,7 +29,7 @@ One-line conclusion, narrative line, per-shot table with confidence, remake rout
 
 ## Provenance
 
-- `rea-video` — `JuneYaooo/rea-video` · Licence: Apache-2.0 — upstream LICENSE · COMPLEMENTAR — shot taxonomy and review discipline distilled; CLI not installed.
+- `rea-video` — `JuneYaooo/rea-video` · Licence: Apache-2.0 — upstream LICENSE · COMPLEMENT — shot taxonomy and review discipline distilled; CLI not installed.
   - Third-party gate: CAUTION — CLI upload path, `--env-file` and Gemini API key flow excluded; external model/API calls need explicit consent.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

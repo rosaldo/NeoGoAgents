@@ -1,5 +1,5 @@
-// Valida os metadados de registro com as MESMAS regras do instalador B.3,
-// sem executar instalacao e sem tocar ~/.claude.
+// Validates the registration metadata with the SAME rules as installer B.3,
+// without running an installation and without touching ~/.claude.
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -15,23 +15,23 @@ const endsWithLf = (buf) => buf.length > 0 && buf[buf.length - 1] === 0x0a
 const exactLineCount = (text, marker) =>
   text.split("\n").filter((line) => line.replace(/\r$/, "") === marker).length
 
-test("registration.block satisfaz o contrato de marcadores do instalador", () => {
+test("registration.block satisfies the installer marker contract", () => {
   const buf = readFileSync(BLOCK)
-  assert.equal(endsWithLf(buf), true, "bloco deve terminar com newline")
+  assert.equal(endsWithLf(buf), true, "block must end with a newline")
   const text = buf.toString("utf8")
   const lines = text.replace(/\n$/, "").split("\n")
   const begin = lines[0].replace(/\r$/, "")
   const end = lines[lines.length - 1].replace(/\r$/, "")
-  assert.ok(begin && end && begin !== end, "marcadores distintos e nao vazios")
+  assert.ok(begin && end && begin !== end, "distinct, non-empty markers")
   assert.equal(exactLineCount(text, begin), 1)
   assert.equal(exactLineCount(text, end), 1)
   assert.match(begin, /^"BEGIN .+": ""$/)
   assert.match(end, /^,"END .+": ""$/)
 })
 
-test("registration.block e um fragmento JSON valido com PreToolUse", () => {
+test("registration.block is a valid JSON fragment with PreToolUse", () => {
   const text = readFileSync(BLOCK, "utf8")
-  const parsed = JSON.parse(`{\n${text}}`) // fragmento inserido em objeto raiz
+  const parsed = JSON.parse(`{\n${text}}`) // fragment inserted into a root object
   const entries = parsed.hooks?.PreToolUse
   assert.ok(Array.isArray(entries) && entries.length === 1)
   assert.match(entries[0].matcher, /Agent/)
@@ -40,19 +40,19 @@ test("registration.block e um fragmento JSON valido com PreToolUse", () => {
   assert.equal(entries[0].hooks[0].type, "command")
 })
 
-test("comando do hook aponta so para a copia instalada, sem caminho do repo", () => {
+test("hook command points only to the installed copy, no repo path", () => {
   const parsed = JSON.parse(`{\n${readFileSync(BLOCK, "utf8")}}`)
   const command = parsed.hooks.PreToolUse[0].hooks[0].command
-  // Falha do node (nao iniciou, quebrou) vira exit 2: bloqueio documentado do PreToolUse.
-  // Exit 0 so segue se um segundo node (nao o hook) fizer o parse e achar hookSpecificOutput
-  // de PreToolUse com permissionDecision allow|deny; falha do node, saida vazia, nao-JSON
-  // ou sem essa decisao = exit 2.
-  assert.equal(command, "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && [ -n \"$out\" ] && res=$(printf \"%s\" \"$out\" | node -e 'const s=require(\"fs\").readFileSync(0,\"utf8\"),h=JSON.parse(s).hookSpecificOutput;if(h.hookEventName!==\"PreToolUse\"||![\"allow\",\"deny\"].includes(h.permissionDecision))process.exit(2);process.stdout.write(s)') && [ \"$res\" = \"$out\" ] && printf \"%s\\n\" \"$out\" || { echo \"neogo-maestro-lookup: hook falhou; delegacao bloqueada\" >&2; exit 2; }")
-  assert.equal(/`/.test(command), false, "sem crase")
+  // A node failure (did not start, crashed) becomes exit 2: the documented PreToolUse block.
+  // Exit 0 only proceeds if a second node (not the hook) parses it and finds a PreToolUse
+  // hookSpecificOutput with permissionDecision allow|deny; node failure, empty output, non-JSON
+  // or no such decision = exit 2.
+  assert.equal(command, "out=$(node \"@NEOGO_INSTALL_DIR@/hook.mjs\") && [ -n \"$out\" ] && res=$(printf \"%s\" \"$out\" | node -e 'const s=require(\"fs\").readFileSync(0,\"utf8\"),h=JSON.parse(s).hookSpecificOutput;if(h.hookEventName!==\"PreToolUse\"||![\"allow\",\"deny\"].includes(h.permissionDecision))process.exit(2);process.stdout.write(s)') && [ \"$res\" = \"$out\" ] && printf \"%s\\n\" \"$out\" || { echo \"neogo-maestro-lookup: hook failed; delegation blocked\" >&2; exit 2; }")
+  assert.equal(/`/.test(command), false, "no backtick")
   assert.match(readFileSync(INSTALL_DIR, "utf8"), /^~\/\.claude\/[A-Za-z0-9._-]+\n$/)
 })
 
-test("resource cobre todo specifier relativo das fontes instaladas", () => {
+test("resource covers every relative specifier of the installed sources", () => {
   const root = new URL("../../", import.meta.url)
   const sources = new Map(readFileSync(RESOURCE, "utf8").split("\n")
     .map((line) => line.trim())
@@ -65,12 +65,12 @@ test("resource cobre todo specifier relativo das fontes instaladas", () => {
     const text = readFileSync(source, "utf8")
     for (const [, spec] of text.matchAll(/["'](\.\.?\/[^"'\n]+)["']/g)) {
       const resolved = fileURLToPath(new URL(spec, pathToFileURL(source)))
-      assert.ok(sources.has(resolved), `${source}: ${spec} fora do resource (a copia instalada quebraria)`)
+      assert.ok(sources.has(resolved), `${source}: ${spec} outside resource (the installed copy would break)`)
     }
   }
 })
 
-test("target e um unico caminho seguro relativo a HOME", () => {
+test("target is a single safe HOME-relative path", () => {
   const buf = readFileSync(TARGET)
   assert.equal(endsWithLf(buf), true)
   const lines = buf.toString("utf8").split("\n").filter((line) => line.trim())
@@ -82,7 +82,7 @@ test("target e um unico caminho seguro relativo a HOME", () => {
   assert.equal(target, ".claude/settings.json")
 })
 
-test("nenhum fato de agente ou regra portatil e duplicado no adapter", () => {
+test("no agent fact or portable rule is duplicated in the adapter", () => {
   const index = JSON.parse(
     readFileSync(new URL("../../agents/agents.index.json", import.meta.url), "utf8"),
   )
@@ -94,12 +94,12 @@ test("nenhum fato de agente ou regra portatil e duplicado no adapter", () => {
   for (const name of SOURCES) {
     const text = readFileSync(new URL(`./${name}`, import.meta.url), "utf8")
     for (const agent of index.agents) {
-      assert.ok(!text.includes(`"${agent.slug}"`), `${name}: slug duplicado ${agent.slug}`)
-      assert.ok(!text.includes(`"${agent.name}"`), `${name}: nome duplicado ${agent.name}`)
+      assert.ok(!text.includes(`"${agent.slug}"`), `${name}: duplicated slug ${agent.slug}`)
+      assert.ok(!text.includes(`"${agent.name}"`), `${name}: duplicated name ${agent.name}`)
     }
-    assert.ok(!text.includes("tools_declared"), `${name}: campo do indice duplicado`)
+    assert.ok(!text.includes("tools_declared"), `${name}: duplicated index field`)
     for (const bullet of bullets) {
-      assert.ok(!text.includes(bullet), `${name}: regra portatil duplicada`)
+      assert.ok(!text.includes(bullet), `${name}: duplicated portable rule`)
     }
   }
 })

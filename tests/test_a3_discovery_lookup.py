@@ -144,21 +144,21 @@ def test_determinism_and_counts(tmp_ng: Path) -> None:
     assert_eq(data["schema_version"], 1, "schema_version")
     assert_eq(len(data["divisions"]), 18, "division count")
     assert_eq(len(data["agents"]), 283, "agent count")
-    declared = [a for a in data["agents"] if a["tools_status"] == "declarado"]
-    unknown = [a for a in data["agents"] if a["tools_status"] == "Desconhecido"]
-    assert_eq(len(declared), 17, "declarado count")
-    assert_eq(len(unknown), 266, "Desconhecido count")
+    declared = [a for a in data["agents"] if a["tools_status"] == "declared"]
+    unknown = [a for a in data["agents"] if a["tools_status"] == "Unknown"]
+    assert_eq(len(declared), 17, "declared count")
+    assert_eq(len(unknown), 266, "Unknown count")
     slugs = [a["slug"] for a in data["agents"]]
     assert_eq(slugs, sorted(slugs), "agents ordered by slug")
     expected_fields = ["slug", "name", "division", "description", "source_path", "tools_declared", "tools_status"]
     for i, a in enumerate(data["agents"]):
         assert_eq(list(a.keys()), expected_fields, f"agent[{i}] fields/order")
-        if a["tools_status"] not in ("declarado", "Desconhecido"):
+        if a["tools_status"] not in ("declared", "Unknown"):
             fail(f"agent {a['slug']} invalid tools_status {a['tools_status']!r}")
-        if a["tools_status"] == "declarado" and not a["tools_declared"]:
-            fail(f"agent {a['slug']} declarado but empty tools_declared")
-        if a["tools_status"] == "Desconhecido" and a["tools_declared"]:
-            fail(f"agent {a['slug']} Desconhecido but has tools_declared")
+        if a["tools_status"] == "declared" and not a["tools_declared"]:
+            fail(f"agent {a['slug']} declared but empty tools_declared")
+        if a["tools_status"] == "Unknown" and a["tools_declared"]:
+            fail(f"agent {a['slug']} Unknown but has tools_declared")
 
 
 def test_cli_fixtures(tmp_ng: Path) -> dict[str, object]:
@@ -174,18 +174,18 @@ def test_cli_fixtures(tmp_ng: Path) -> dict[str, object]:
     assert_eq(r_name.stdout, expected_name, "--name content-creator stdout")
     name_obj = json.loads(r_name.stdout)
     assert_eq(len(name_obj["matches"]), 1, "--name matches count")
-    assert_eq(name_obj["matches"][0]["tools_status"], "declarado", "--name tools_status")
+    assert_eq(name_obj["matches"][0]["tools_status"], "declared", "--name tools_status")
     cases.append(("name_content_creator", r_name.returncode))
 
-    r_bad = run(["uvx", "python", "scripts/agent-lookup.py", "--name", "inexistente-xyz"], tmp_ng)
-    assert_eq(r_bad.returncode, 2, "--name inexistente-xyz rc")
-    assert_eq(r_bad.stdout, "", "--name inexistente-xyz stdout must be empty")
-    if "agente desconhecido" not in r_bad.stderr:
+    r_bad = run(["uvx", "python", "scripts/agent-lookup.py", "--name", "nonexistent-xyz"], tmp_ng)
+    assert_eq(r_bad.returncode, 2, "--name nonexistent-xyz rc")
+    assert_eq(r_bad.stdout, "", "--name nonexistent-xyz stdout must be empty")
+    if "unknown agent" not in r_bad.stderr:
         fail(f"--name unknown stderr missing explicit message: {r_bad.stderr!r}")
     cases.append(("name_unknown", r_bad.returncode))
 
-    # O subagent_type do harness e o `name:` do frontmatter: --name aceita o name
-    # (caixa e espacos nas pontas normalizados) e devolve so esse agente.
+    # The harness subagent_type is the frontmatter `name:`: --name accepts the name
+    # (case and outer spaces normalized) and returns only that agent.
     for value in ("Reality Checker", "  reality checker "):
         r_by_name = run(["uvx", "python", "scripts/agent-lookup.py", "--name", value], tmp_ng)
         assert_eq(r_by_name.returncode, 0, f"--name {value!r} rc ({r_by_name.stderr.strip()})")

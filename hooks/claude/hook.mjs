@@ -18,7 +18,7 @@ import { processHookStream } from "./intercept.mjs"
 import { parseHarnessProfile } from "./decide.mjs"
 
 const CLI = fileURLToPath(new URL("../../scripts/agent-lookup.py", import.meta.url))
-// Sem "./": o perfil e o irmao deste arquivo, onde quer que ele esteja instalado.
+// No "./": the profile is this file's sibling, wherever it is installed.
 const PROFILE = fileURLToPath(new URL("harness.json", import.meta.url))
 const UV = "uvx"
 
@@ -28,7 +28,7 @@ export function loadProfile(path = PROFILE) {
   try {
     text = readFileSync(path, "utf8")
   } catch (error) {
-    throw new Error(`harness.json ilegivel (${error.code || error.message}); delegacao bloqueada (sem fallback)`)
+    throw new Error(`harness.json unreadable (${error.code || error.message}); delegation blocked (no fallback)`)
   }
   return parseHarnessProfile(text)
 }
@@ -49,7 +49,7 @@ export function runLookup(argv) {
       if (settled) return
       settled = true
       child.kill("SIGKILL")
-      rawReject(new Error(`lookup excedeu ${TIMEOUT_MS}ms; delegacao bloqueada (sem fallback)`))
+      rawReject(new Error(`lookup exceeded ${TIMEOUT_MS}ms; delegation blocked (no fallback)`))
     }, TIMEOUT_MS)
     child.stdout.setEncoding("utf8")
     child.stderr.setEncoding("utf8")
@@ -63,15 +63,15 @@ export function runLookup(argv) {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      rawReject(new Error(`falha ao iniciar ${UV}: ${error.message}; delegacao bloqueada (sem fallback)`))
+      rawReject(new Error(`failed to start ${UV}: ${error.message}; delegation blocked (no fallback)`))
     })
     child.on("close", (code) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       if (code !== 0) {
-        const detail = stderr.trim() || `codigo ${code}`
-        rawReject(new Error(`lookup falhou (${detail}); delegacao bloqueada (sem fallback)`))
+        const detail = stderr.trim() || `code ${code}`
+        rawReject(new Error(`lookup failed (${detail}); delegation blocked (no fallback)`))
         return
       }
       rawResolve(stdout)
@@ -79,8 +79,8 @@ export function runLookup(argv) {
   })
 }
 
-// Compara caminhos reais: chamado por symlink o hook ainda decide (saida vazia
-// deixaria a delegacao sem decisao).
+// Compares real paths: called through a symlink the hook still decides (empty
+// output would leave the delegation without a decision).
 function invokedAsMain() {
   try {
     return Boolean(process.argv[1]) &&

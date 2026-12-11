@@ -1,5 +1,5 @@
-// Valida os metadados de registro com as MESMAS regras do instalador B.3
-// (linhas 405-447), sem executar instalacao e sem tocar ~/.config/opencode.
+// Validates the registration metadata with the SAME rules as installer B.3
+// (lines 405-447), without running an installation and without touching ~/.config/opencode.
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -18,12 +18,12 @@ const exactLineCount = (text, marker) =>
 
 test("registration.block satisfies installer marker contract", () => {
   const buf = readFileSync(BLOCK)
-  assert.equal(endsWithLf(buf), true, "bloco deve terminar com newline")
+  assert.equal(endsWithLf(buf), true, "block must end with a newline")
   const text = buf.toString("utf8")
   const lines = text.replace(/\n$/, "").split("\n")
   const begin = lines[0].replace(/\r$/, "")
   const end = lines[lines.length - 1].replace(/\r$/, "")
-  assert.ok(begin && end && begin !== end, "marcadores distintos e nao vazios")
+  assert.ok(begin && end && begin !== end, "distinct, non-empty markers")
   assert.equal(exactLineCount(text, begin), 1)
   assert.equal(exactLineCount(text, end), 1)
   assert.match(begin, /^<!-- BEGIN|^.*<!-- BEGIN .*-->$/)
@@ -33,11 +33,11 @@ test("registration.block satisfies installer marker contract", () => {
 test("registration.block resolves from the plugin file, never from cwd", () => {
   const text = readFileSync(BLOCK, "utf8")
   assert.match(text, /new URL\("\.\/neogo-maestro-lookup-index\.mjs", import\.meta\.url\)/)
-  assert.equal(text.includes("process.cwd"), false, "resolucao nao pode depender do cwd")
-  assert.equal(text.includes("/home/rosaldo"), false, "checkout absoluto vazou no bloco")
-  assert.match(text, /modulo acompanhante ausente/)
-  assert.match(text, /Correcao: reinstale o adapter opencode \(install.sh --tool opencode\)/)
-  // Instalacao autocontida (dono, 2026-12-01): nenhum caminho do repo no bloco.
+  assert.equal(text.includes("process.cwd"), false, "resolution must not depend on cwd")
+  assert.equal(text.includes("/home/rosaldo"), false, "absolute checkout leaked into the block")
+  assert.match(text, /companion module missing/)
+  assert.match(text, /Fix: reinstall the opencode adapter \(install.sh --tool opencode\)/)
+  // Self-contained installation (owner, 2026-12-01): no repo path in the block.
   assert.equal(text.includes("scripts/agent-lookup.py"), false)
   assert.equal(text.includes("agents/agents.index.json"), false)
 
@@ -62,10 +62,10 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
         `new URL("${prefix}/scripts/agent-lookup.py", import.meta.url)`)
       .replace('new URL("../../adapters/maestro-agent-lookup.rule.md", import.meta.url)',
         `new URL("${prefix}/adapters/maestro-agent-lookup.rule.md", import.meta.url)`)
-    assert.equal(/["']\/home\//.test(companion), false, "specifier absoluto vazou")
+    assert.equal(/["']\/home\//.test(companion), false, "absolute specifier leaked")
     writeFileSync(companionPath, companion)
 
-    // cwd é a pasta temporária, fora do checkout: o registro ainda carrega.
+    // cwd is the temporary folder, outside the checkout: the registration still loads.
     assert.deepEqual(JSON.parse(run().trim()), {
       id: "neogo-maestro-agent-lookup", setup: "function",
     })
@@ -74,12 +74,12 @@ test("registration.block resolves from the plugin file, never from cwd", () => {
     let failure = ""
     try {
       run()
-      assert.fail("import deveria falhar sem o modulo acompanhante")
+      assert.fail("import should fail without the companion module")
     } catch (error) {
       failure = `${error.stderr || ""} ${error.message || ""}`
     }
-    assert.match(failure, /modulo acompanhante ausente/)
-    assert.match(failure, /Correcao: reinstale/)
+    assert.match(failure, /companion module missing/)
+    assert.match(failure, /Fix: reinstall/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -113,10 +113,10 @@ test("no agent roster duplicated in adapter source", () => {
   for (const name of sources) {
     const text = readFileSync(new URL(`./${name}`, import.meta.url), "utf8")
     for (const agent of index.agents) {
-      assert.ok(!text.includes(`"${agent.slug}"`), `${name}: slug duplicado ${agent.slug}`)
-      assert.ok(!text.includes(`"${agent.name}"`), `${name}: nome duplicado ${agent.name}`)
+      assert.ok(!text.includes(`"${agent.slug}"`), `${name}: duplicated slug ${agent.slug}`)
+      assert.ok(!text.includes(`"${agent.name}"`), `${name}: duplicated name ${agent.name}`)
     }
-    assert.ok(!text.includes("tools_declared"), `${name}: campo do indice duplicado`)
+    assert.ok(!text.includes("tools_declared"), `${name}: duplicated index field`)
   }
   assert.equal(typeof HERE, "string")
 })

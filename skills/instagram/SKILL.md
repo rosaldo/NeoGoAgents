@@ -40,7 +40,7 @@ Public or user-supplied data only. No logged-in scraping, no credential storage,
 
 ## Provenance
 
-- `instagram-agent-skill` — `Jakeschincariol/instagram-agent-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOTAR — ig-reel, ig-carousel and ig-audit techniques distilled.
+- `instagram-agent-skill` — `Jakeschincariol/instagram-agent-skill` · Licence: MIT — Copyright (c) 2026 Jake Schincariol · ADOPT — ig-reel, ig-carousel and ig-audit techniques distilled.
   - Third-party gate: APPROVE — SkillSpector 18/LOW; posting and login are forbidden in the upstream rules, helpers are stdin/file-only.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

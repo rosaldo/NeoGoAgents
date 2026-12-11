@@ -1,5 +1,5 @@
-// Testes do adapter OpenCode sem harness real: funcoes puras, runner falso e
-// execucoes reais e offline do CLI. Execute com: node --test hooks/opencode/decide.test.mjs
+// Tests of the OpenCode adapter without a real harness: pure functions, a fake runner and
+// real, offline runs of the CLI. Run with: node --test hooks/opencode/decide.test.mjs
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -8,11 +8,11 @@ import * as decide from "./decide.mjs"
 import * as intercept from "./intercept.mjs"
 import * as entry from "./index.mjs"
 
-// Namespace + api(): num codigo antigo sem a funcao, o teste falha por ASSERCAO
-// (canario honesto), nunca por erro de import.
+// Namespace + api(): on old code without the function, the test fails by ASSERTION
+// (honest canary), never by an import error.
 function api(module, name) {
   return (...args) => {
-    assert.equal(typeof module[name], "function", `API ausente: ${name}`)
+    assert.equal(typeof module[name], "function", `missing API: ${name}`)
     return module[name](...args)
   }
 }
@@ -33,26 +33,26 @@ try {
   PROFILE = null
 }
 const OBSERVED = JSON.stringify({ mode: "name", matches: [{ slug: "observed-from-cli", name: "Observed From Cli" }] })
-const EVENT = (input = { agent: "observed-from-cli", prompt: "rode os testes" }) => ({ tool: SUBAGENT_TOOL, input })
+const EVENT = (input = { agent: "observed-from-cli", prompt: "run the tests" }) => ({ tool: SUBAGENT_TOOL, input })
 const neverCalled = async () => {
-  throw new Error("lookup nao deveria ser chamado")
+  throw new Error("lookup should not be called")
 }
 const handlerWith = (runLookup, profile = PROFILE) => makeBeforeHandler({ runLookup, loadProfile: () => profile })
 
-test("perfil do OpenCode vem do harness.json: campo agent e built-ins general/explore", () => {
-  assert.ok(PROFILE, "harness.json do OpenCode legivel")
+test("the OpenCode profile comes from harness.json: agent field and general/explore built-ins", () => {
+  assert.ok(PROFILE, "OpenCode harness.json readable")
   assert.equal(PROFILE.agent_field, "agent")
   assert.equal(PROFILE.default_agent, null)
   assert.deepEqual([...PROFILE.builtin_agents], ["general", "explore"])
   assert.equal(typeof plugin.setup, "function")
 })
 
-test("buildLookupArgv usa --name com o agente como UM argumento, sem shell", () => {
-  const name = "alvo com espacos; echo HACK"
+test("buildLookupArgv uses --name with the agent as ONE argument, no shell", () => {
+  const name = "target with spaces; echo HACK"
   assert.deepEqual(buildLookupArgv("/x/agent-lookup.py", name), ["python", "/x/agent-lookup.py", "--name", name])
 })
 
-test("agente do indice: lookup pelo nome exato e resultado anexado ao prompt", async () => {
+test("index agent: lookup by the exact name and result appended to the prompt", async () => {
   let seen = null
   const event = EVENT()
   const outcome = await handlerWith(async (agent) => {
@@ -65,7 +65,7 @@ test("agente do indice: lookup pelo nome exato e resultado anexado ao prompt", a
   assert.ok(event.input.prompt.includes(OBSERVED))
 })
 
-test("built-in do OpenCode segue sem consultar o indice", async () => {
+test("OpenCode built-in proceeds without an index lookup", async () => {
   const event = EVENT({ agent: "explore", prompt: "x" })
   const outcome = await handlerWith(neverCalled)(event)
   assert.equal(outcome.changed, false)
@@ -73,38 +73,38 @@ test("built-in do OpenCode segue sem consultar o indice", async () => {
   assert.equal(event.input.prompt, "x")
 })
 
-test("agent ausente, invalido ou perfil quebrado bloqueia", async () => {
-  await assert.rejects(() => handlerWith(neverCalled)(EVENT({ prompt: "sem agente" })), /agent ausente/)
-  await assert.rejects(() => handlerWith(neverCalled)(EVENT({ agent: 7 })), /agent invalido/)
+test("missing or invalid agent, or a broken profile, blocks", async () => {
+  await assert.rejects(() => handlerWith(neverCalled)(EVENT({ prompt: "no agent" })), /agent missing/)
+  await assert.rejects(() => handlerWith(neverCalled)(EVENT({ agent: 7 })), /agent invalid/)
   const broken = makeBeforeHandler({ runLookup: neverCalled, loadProfile: () => parseHarnessProfile("{}") })
   await assert.rejects(() => broken(EVENT()), /harness\.json/)
 })
 
-test("falha do lookup, saida invalida ou outro agente bloqueia sem alterar o prompt", async () => {
+test("lookup failure, invalid output or another agent blocks without changing the prompt", async () => {
   for (const [runLookup, reason] of [
-    [async () => { throw new Error("uvx indisponivel") }, /uvx indisponivel/],
-    [async () => "nao-e-json", /nao-JSON/],
-    [async () => JSON.stringify({ mode: "name", matches: [] }), /sem correspondencia/],
-    [async () => OBSERVED.replace(/observed-from-cli/g, "outro"), /nao corresponde/],
+    [async () => { throw new Error("uvx unavailable") }, /uvx unavailable/],
+    [async () => "not-json", /non-JSON/],
+    [async () => JSON.stringify({ mode: "name", matches: [] }), /no single match/],
+    [async () => OBSERVED.replace(/observed-from-cli/g, "other"), /does not match/],
   ]) {
     const event = EVENT()
     await assert.rejects(() => handlerWith(runLookup)(event), reason)
-    assert.equal(event.input.prompt, "rode os testes")
+    assert.equal(event.input.prompt, "run the tests")
   }
 })
 
-test("handler ignora ferramenta que nao e subagent", async () => {
+test("handler ignores a tool that is not subagent", async () => {
   assert.equal((await handlerWith(neverCalled)({ tool: "read", input: { agent: "x" } })).changed, false)
 })
 
-test("CLI real: slug do indice segue; nome desconhecido e negado", async () => {
+test("real CLI: an index slug proceeds; an unknown name is denied", async () => {
   const known = EVENT({ agent: "reality-checker", prompt: "a and the specialist gate" })
   assert.equal((await handlerWith(realLookup)(known)).changed, true)
   assert.match(known.input.prompt, /"slug":"reality-checker"/)
-  await assert.rejects(() => handlerWith(realLookup)(EVENT({ agent: "nao-existe", prompt: "x" })), /agente desconhecido/)
+  await assert.rejects(() => handlerWith(realLookup)(EVENT({ agent: "does-not-exist", prompt: "x" })), /unknown agent/)
 })
 
-test("context injeta somente a regra portatil, nunca o indice", () => {
+test("context injects only the portable rule, never the index", () => {
   const rule = readFileSync(
     fileURLToPath(new URL("../../adapters/maestro-agent-lookup.rule.md", import.meta.url)),
     "utf8",
@@ -114,20 +114,20 @@ test("context injeta somente a regra portatil, nunca o indice", () => {
   )
   const system = []
   injectRule(system, rule)
-  injectRule(system, rule) // idempotente
+  injectRule(system, rule) // idempotent
   assert.equal(system.length, 1)
   assert.deepEqual(system[0], { type: "text", text: rule })
   assert.ok(!system[0].text.includes("tools_declared"))
   for (const agent of index.agents) {
-    assert.ok(!system[0].text.includes(agent.slug), `slug vazado: ${agent.slug}`)
+    assert.ok(!system[0].text.includes(agent.slug), `leaked slug: ${agent.slug}`)
   }
 })
 
-test("composePrompt nao inventa conteudo alem do stdout observado", () => {
-  assert.equal(composePrompt("prompt original", OBSERVED), `prompt original\n\n${LOOKUP_HEADER}\n${OBSERVED}\n`)
+test("composePrompt invents no content beyond the observed stdout", () => {
+  assert.equal(composePrompt("original prompt", OBSERVED), `original prompt\n\n${LOOKUP_HEADER}\n${OBSERVED}\n`)
 })
 
-test("plugin real (ctx falso): agente do indice consulta, desconhecido bloqueia, built-in segue", async () => {
+test("real plugin (fake ctx): index agent is looked up, unknown blocks, built-in proceeds", async () => {
   let before = null
   await plugin.setup({
     tool: { hook: async (_name, callback) => { before = callback } },
@@ -137,7 +137,7 @@ test("plugin real (ctx falso): agente do indice consulta, desconhecido bloqueia,
   const known = { tool: SUBAGENT_TOOL, input: { agent: "reality-checker", prompt: "x" } }
   assert.equal((await before(known)).changed, true)
   assert.match(known.input.prompt, /"slug":"reality-checker"/)
-  await assert.rejects(() => before({ tool: SUBAGENT_TOOL, input: { agent: "nao-existe", prompt: "x" } }))
+  await assert.rejects(() => before({ tool: SUBAGENT_TOOL, input: { agent: "does-not-exist", prompt: "x" } }))
   const builtin = { tool: SUBAGENT_TOOL, input: { agent: "explore", prompt: "x" } }
   assert.equal((await before(builtin)).changed, false)
   assert.equal(builtin.input.prompt, "x")

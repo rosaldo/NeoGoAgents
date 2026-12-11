@@ -1,10 +1,10 @@
 ---
-name: mudanca-minima
+name: minimal-change
 description: Deliver the smallest complete change that solves the whole task, then review it in plain language.
 metadata: { agent: minimal-change-engineer }
 ---
 
-# Mudanca minima
+# Minimal change
 
 The smallest change that **fully** solves the task. Lazy about the solution, never about the work.
 
@@ -37,7 +37,7 @@ End with one or two lines: what you skipped or did not check, and any risk the u
 
 ## Provenance
 
-- `ponytail` — `DietrichGebert/ponytail` · Licence: MIT — Copyright (c) 2026 DietrichGebert · ADOTAR — ponytail and ponytail-review techniques distilled.
+- `ponytail` — `DietrichGebert/ponytail` · Licence: MIT — Copyright (c) 2026 DietrichGebert · ADOPT — ponytail and ponytail-review techniques distilled.
   - Third-party gate: CAUTION — hooks, plugins and settings-file writers excluded; only minimal-change and review rules distilled.
 
 Technique distilled from documentation and skill instructions; no upstream scripts, binaries, model files or verbatim SKILL.md bodies are vendored here. Attribution above is the record of origin.

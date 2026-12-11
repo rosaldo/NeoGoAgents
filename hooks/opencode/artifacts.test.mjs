@@ -157,13 +157,13 @@ test("HOME unset, empty or relative: one warning, no core call, unmanaged", asyn
 
 test("parseExports reads both %q forms: backslash escapes and $'…' (non-ASCII under LANG=C)", () => {
   assert.deepEqual(parseExports("export A=/x\\ y\nnoise\nexport B=c"), { A: "/x y", B: "c" })
-  assert.deepEqual(parseExports("export R=$'/r/raiz-a\\303\\247\\303\\243o/x y'\nexport T=$'a\\tb\\x41\\\\'"),
-    { R: "/r/raiz-ação/x y", T: "a\tbA\\" })
+  assert.deepEqual(parseExports("export R=$'/r/root-caf\\303\\251/x y'\nexport T=$'a\\tb\\x41\\\\'"),
+    { R: "/r/root-café/x y", T: "a\tbA\\" })
   assert.throws(() => parseExports('export A="x"'), /unsupported value for A/)
 })
 
 test("real core under LANG=C with a non-ASCII root: managed session, TMPDIR decoded", async () => {
-  const root = join(scratch, "raiz-ação")
+  const root = join(scratch, "root-café")
   const { hooks, ctx } = fakeCtx()
   const cleanup = await makeArtifactsPlugin({ env: { ...env, LANG: "C", LC_ALL: "C", NEOGO_ARTIFACT_ROOT: root } }).setup(ctx)
   assert.equal(typeof cleanup, "function", "setup opened a managed session")

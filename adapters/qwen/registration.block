@@ -1,17 +1,17 @@
 <!-- BEGIN neogo-qwen-maestro-lookup -->
-# Lookup de agentes — Qwen Code (hook-capable)
+# Agent lookup — Qwen Code (hook-capable)
 
-Modo: `hook-capable` **somente por registro evidenciado** do SubAgent em `.qwen/agents/{slug}.md`. Alvo: `repo:.qwen/agents/maestro.md` (escopo `repo`; somente declarado). Ponto de interceptação declarado: carregamento desse arquivo de agente no projeto. **Não há hook de escolha comprovado** neste harness — também não há hook pre-tool comprovado; **não se afirma paridade** com `PreToolUse` (Claude Code) nem com `tool.execute.before` (OpenCode). Nenhum enforcement determinístico de runtime é reivindicado.
+Mode: `hook-capable` **only through evidenced registration** of the SubAgent at `.qwen/agents/{slug}.md`. Target: `repo:.qwen/agents/maestro.md` (scope `repo`; declared only). Declared interception point: loading that agent file in the project. In this harness **there is no proven choice hook** — nor is there a proven pre-tool hook; **no parity is claimed** with `PreToolUse` (Claude Code) or with `tool.execute.before` (OpenCode). No deterministic enforcement at runtime is claimed.
 
 <!-- BEGIN neogo-agent-lookup-rule -->
-# Regra de Lookup de Agentes
+# Agent Lookup Rule
 
-- Antes de escolher ou delegar a qualquer agente, executar o lookup via CLI de lookup do índice.
-- Usar exclusivamente o que o índice devolve; não inferir nem complementar.
-- `Desconhecido` significa não afirmar capacidade.
-- Falha do lookup bloqueia a delegação; sem fallback.
+- Before choosing or delegating to any agent, run the lookup through the index lookup CLI.
+- Use only what the index returns; do not infer or fill in.
+- `Unknown` means do not claim a capability.
+- A lookup failure blocks delegation; no fallback.
 <!-- END neogo-agent-lookup-rule -->
 
-CLI de lookup (cópia instalada, a partir da raiz do projeto): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<nome exato do agente>"`. Resolver só pelo nome exato (slug ou `name`); nome fora do índice = exit 2 = sem delegação; nenhum built-in liberado.
-No ponto de interceptação declarado, falha ou ausência do lookup = sem delegação, por REGRA; sem fallback para memória do modelo e sem sugestão inventada. Nenhuma lista de agentes, slugs, descrições, ferramentas, índice ou segunda cópia da regra é incluída neste modelo.
+Lookup CLI (installed copy, from the project root): `uvx python "@NEOGO_INSTALL_DIR@/agent-lookup.py" --name "<exact agent name>"`. Resolve by exact name only (slug or `name`); a name outside the index = exit 2 = no delegation; no built-in is let through.
+At the declared interception point, failure or absence of the lookup = no delegation, by RULE; no fallback to the model's memory and no invented suggestion. No list of agents, slugs, descriptions, tools, index or second copy of the rule is included in this template.
 <!-- END neogo-qwen-maestro-lookup -->
