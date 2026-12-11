@@ -4,7 +4,8 @@
 # Usage: gate --candidates <candidates.json> --out <dir> [--scratch <dir>]
 #             [--verbatim-against <path>]... [--only a,b] [--jobs N] [--scan-timeout S]
 #
-# For every candidate with needs_gate=true: a depth-1 snapshot of the owner's FORK at the
+# For every candidate with needs_gate=true (with --only: every named candidate, needs_gate or
+# not — names are trimmed): a depth-1 snapshot of the owner's FORK at the
 # commit detect found on its evaluated branch, in a scratch dir with a fake HOME/XDG/TMPDIR/
 # git/uv config; nothing in it is executed. Then (a) SkillSpector, pinned, static only
 # (--no-llm); (b) the licence (GET) of the fork at that commit; when the API reports none or
@@ -29,6 +30,13 @@
 #
 # Exit codes: 0 ok · 2 usage · 3 missing tool · 5 SkillSpector not pinned to a commit
 #             · 6 a candidate names an invalid fork or upstream (nothing done)
+#             · 7 --only names an item that is not a candidate or has no fork commit (nothing done)
+#             · 8 an item was not compared: its snapshot failed (report and summary say
+#               failed: "snapshot") or its verbatim compare failed (failed: "check"); every
+#               report and the summary are still written. Also on the delivery rerun when a
+#               named item has no readable report with a completed verbatim check
+#             · 9 with --only and --verbatim-against: a named item has verbatim lines (R7 bar is 0;
+#               reports written). A round without --only only reports them.
 #             · 129/130/143 interrupted (HUP/INT/TERM), scratch removed
 set -euo pipefail
 
@@ -70,9 +78,28 @@ jq -e '.candidates | type == "array"' "$CANDIDATES" > /dev/null 2>&1 \
   || die 2 "$CANDIDATES is not detect output — run scripts/detect first and pass its JSON"
 for p in ${VERBATIM[@]+"${VERBATIM[@]}"}; do [[ -e "$p" ]] || die 2 "--verbatim-against $p does not exist"; done
 
-ITEMS="$(jq -c --arg only "$ONLY" '($only | split(",") | map(select(length > 0))) as $o
-  | .candidates[] | select(.needs_gate and .sha != null)
-  | select(($o | length) == 0 or (.name as $n | $o | index($n)))' "$CANDIDATES")"
+# --only names (trimmed, empty ones dropped); none given means every needs_gate item.
+ONLY_NAMES='$only | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0)) | unique'
+# An item named by --only is gated even when needs_gate is false: the delivery rerun (R7's
+# verbatim check) needs a fresh snapshot of an item whose ledger verdict detect reused.
+ITEMS="$(jq -c --arg only "$ONLY" "($ONLY_NAMES) as \$o"'
+  | .candidates[] | select(.sha != null)
+  | select(if ($o | length) == 0 then .needs_gate else (.name as $n | $o | index($n)) end)' "$CANDIDATES")"
+
+# --only names the items to compare: a name that matches no candidate with a fork commit is an
+# error, never a silent "nothing to do" (a typo would pass as a clean gate).
+if [[ -n "$ONLY" ]]; then
+  [[ -n "${ONLY//[[:space:],]/}" ]] || die 2 "--only takes a comma-separated list of candidate names, got '$ONLY'"
+  MISSING="$(jq -r --arg only "$ONLY" "($ONLY_NAMES) as \$o"'
+    | [.candidates[] | {name, sha}] as $c
+    | $o[] | . as $n | ($c | map(select(.name == $n))) as $m
+    | if ($m | length) == 0 then "  \($n): not in the candidates"
+      elif ($m | any(.sha != null)) then empty
+      else "  \($n): in the candidates but has no fork commit to snapshot (sha null)" end' "$CANDIDATES")"
+  [[ -z "$MISSING" ]] || die 7 "--only names no candidate the gate can snapshot in $CANDIDATES — nothing was compared:
+$MISSING
+check the names against the candidates' .name, or rerun scripts/detect (a new item, or a fork that gained its branch)"
+fi
 
 while IFS= read -r it; do
   [[ -n "$it" ]] || continue
@@ -399,7 +426,7 @@ long_lines() {
 verbatim() {  # <snapshot> — prose lines of the --verbatim-against paths found in the snapshot
   [[ ${#VERBATIM[@]} -gt 0 ]] || { jq -n '{checked: false}'; return; }
   local shared="$1.shared.txt"
-  LC_ALL=C comm -12 "$SCRATCH/verbatim-against.txt" <(long_lines "$1") > "$shared"
+  LC_ALL=C comm -12 "$SCRATCH/verbatim-against.txt" <(long_lines "$1") > "$shared" || return 1  # a broken compare is no check, never 0 lines
   if [[ -s "$shared" ]]; then
     grep -rnIF --exclude-dir=.git -f "$shared" "${VERBATIM[@]}" | cut -c1-200 | head -50
   fi | jq -R -s --argjson n "$(wc -l < "$shared")" '{checked: true, lines: $n, matches: (split("\n") | map(select(length > 0)))}'
@@ -440,27 +467,37 @@ gate_item() {  # <candidate JSON>
   name="$(jq -r .name <<< "$it")" fork="$(jq -r .fork <<< "$it")" sha="$(jq -r .sha <<< "$it")"
   safe="${name//[^A-Za-z0-9_.-]/_}"
   dir="$SCRATCH/src/$safe"
+  rm -f -- "$OUT/gate/$safe.json" "$OUT/gate/$safe.skillspector.json"  # a stale report never stands in for this run
   lic="${LICENCE[$name]}"
   echo "gate: $name ($fork@${sha:0:7} $(jq -r '.branch // "?"' <<< "$it"))" >&2
-  if snapshot "$fork" "$sha" "$dir" > /dev/null 2>&1; then
+  if snapshot "$fork" "$sha" "$dir" > /dev/null 2> "$dir.snapshot.err"; then
     lic="$(local_licence "$dir" "$lic")" rev="$(reverify "$it" "$lic")"
     scan="$(skillspector "$dir" "$OUT/gate/$safe.skillspector.json")"
-    verb="$(verbatim "$dir")" vuln="$(govuln "$dir")"
+    if ! verb="$(verbatim "$dir")"; then  # a broken check is never "0 lines": the item is reported as failed
+      verb='{"checked": false, "reason": "compare failed"}'
+      printf '  %s (%s@%s): the verbatim compare failed (report says failed: "check")\n' "$name" "$fork" "$sha" > "$SCRATCH/failed/$safe"
+    fi
+    vuln="$(govuln "$dir")"
     jq -n --argjson it "$it" --argjson scan "$scan" --argjson lic "$lic" --argjson verb "$verb" --argjson vuln "$vuln" \
       --argjson rev "$rev" --arg posture "$(posture "$scan")" --arg date "$(date -u +%F)" \
       '{name: $it.name, kind: $it.kind, route: $it.route, upstream: $it.upstream, fork: $it.fork, branch: $it.branch,
-        sha: $it.sha, date: $date, snapshot: "ok", static_scan: $scan, posture: $posture, licence: $lic,
+        sha: $it.sha, date: $date, snapshot: "ok", failed: (if $verb.checked == false and $verb.reason == "compare failed" then "check" else null end),
+        static_scan: $scan, posture: $posture, licence: $lic,
         reverify: $rev, verbatim: $verb, govulncheck: $vuln}' > "$OUT/gate/$safe.json"
   else
     rev="$(reverify "$it" "$lic")"
     jq -n --argjson it "$it" --argjson lic "$lic" --argjson rev "$rev" '{name: $it.name, kind: $it.kind, route: $it.route,
       upstream: $it.upstream, fork: $it.fork, branch: $it.branch, sha: $it.sha,
-      snapshot: "failed", posture: "semantic-only", licence: $lic, reverify: $rev,
+      snapshot: "failed", failed: "snapshot", posture: "semantic-only", licence: $lic, reverify: $rev,
       static_scan: {ran: false, reason: "snapshot failed: the commit could not be fetched from the fork"}}' \
       > "$OUT/gate/$safe.json"
+    # Recorded for the end of the run: the report is written, but the gate did not compare this item.
+    printf '  %s (%s@%s): snapshot failed: %s\n' "$name" "$fork" "$sha" \
+      "$(tr '\n' ' ' < "$dir.snapshot.err" 2> /dev/null | sed 's/[[:space:]]*$//' | cut -c1-300)" > "$SCRATCH/failed/$safe"
   fi
   rm -rf -- "$dir" "$dir".*
 }
+mkdir -p "$SCRATCH/src" "$SCRATCH/failed"
 # Items run JOBS at a time; each writes only its own files.
 while IFS= read -r it; do
   [[ -n "$it" ]] || continue
@@ -469,6 +506,44 @@ while IFS= read -r it; do
 done <<< "$ITEMS"
 wait
 
-jq -s 'map({name, posture, licence: .licence.class, static_scan: .static_scan.ran})' \
+jq -s 'map({name, posture, licence: .licence.class, static_scan: .static_scan.ran, failed: (.failed // null)})' \
   $(find "$OUT/gate" -maxdepth 1 -name '*.json' ! -name '*.skillspector.json' ! -name summary.json | LC_ALL=C sort) \
   < /dev/null > "$OUT/gate/summary.json"
+
+# A failed snapshot means nothing was compared for that item: the run fails, after every
+# report and the summary are written, so the owner sees all of them at once.
+
+# The delivery rerun (--only + --verbatim-against) is the R7 bar: 0 verbatim lines. A hit fails
+# it (after the reports), so R7 never depends on someone reading the JSON. A round (no --only)
+# only reports: there the targets hold text already delivered, not the text being committed.
+HITS=""
+if [[ -n "$ONLY" && ${#VERBATIM[@]} -gt 0 ]]; then
+  while IFS= read -r it; do
+    [[ -n "$it" ]] || continue
+    name="$(jq -r .name <<< "$it")"
+    rep="$OUT/gate/${name//[^A-Za-z0-9_.-]/_}.json"
+    # No readable report, or one whose verbatim check did not run (an item that crashed midway):
+    # nothing was compared, the same failure as a failed snapshot (rc 8), never 0 hits.
+    n="$(jq -er 'select(.verbatim.checked == true) | .verbatim.lines | numbers' "$rep" 2> /dev/null)" || n=""
+    if [[ -z "$n" ]]; then
+      if ! [[ -e "$SCRATCH/failed/${name//[^A-Za-z0-9_.-]/_}" ]]; then
+        printf '  %s: %s\n' "$name" "$( [[ -r "$rep" ]] && echo "its report has no completed verbatim check ($rep)" \
+          || echo "no readable report at $rep (the item stopped before writing it)")" > "$SCRATCH/failed/${name//[^A-Za-z0-9_.-]/_}"
+      fi
+      continue
+    fi
+    if [[ "$n" -gt 0 ]]; then HITS+="  $name: $n verbatim line(s) — see verbatim.matches in $rep"$'\n'; fi
+  done <<< "$ITEMS"
+fi
+FAILED="$(find "$SCRATCH/failed" -type f -exec cat {} + | LC_ALL=C sort)"
+if [[ -n "$HITS" ]]; then
+  HITS_MSG="R7 fails: copied prose found in the --verbatim-against files for $(grep -c . <<< "$HITS") item(s):
+${HITS%$'\n'}
+rewrite those lines in your own words (distil the technique), then rerun this gate"
+  if [[ -n "$FAILED" ]]; then echo "gate: $HITS_MSG" >&2; fi  # rc 8 wins, but the hits are not hidden
+fi
+[[ -z "$FAILED" ]] || die 8 "snapshot or check failed for $(grep -c . <<< "$FAILED") item(s) — nothing was compared for them:
+$FAILED
+snapshot failed: check that the fork exists and still holds that commit (rerun scripts/detect after a force-push);
+compare failed or no completed check: rerun the gate for those items. Their reports (if written) and summary.json say failed: \"snapshot\" or \"check\""
+if [[ -n "$HITS" ]]; then die 9 "$HITS_MSG"; fi

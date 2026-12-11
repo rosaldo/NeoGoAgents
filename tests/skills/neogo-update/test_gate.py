@@ -187,9 +187,87 @@ class GateTest(unittest.TestCase):
     def test_a_failed_snapshot_still_reports_the_licence(self):
         self.upstream("gone", {"a.txt": "x\n"}, licence="MIT")
         self.items[-1]["sha"] = "0" * 40
-        self.assertEqual(0, self.run_gate().returncode)
+        run = self.run_gate()
+        self.assertEqual(8, run.returncode, run.stderr)  # reported, but never a clean exit (see below)
         rep = self.report("gone")
         self.assertEqual(("failed", "semantic-only", "MIT"), (rep["snapshot"], rep["posture"], rep["licence"]["spdx"]))
+
+    # canary (2026-12-10): a failed snapshot exited 0 — nothing compared, yet the gate looked clean
+    def test_a_failed_snapshot_fails_the_run_after_every_report_is_written(self):
+        self.upstream("fine", {"SKILL.md": "---\nname: fine\n---\nDo the task.\n"})
+        self.upstream("gone", {"a.txt": "x\n"})
+        self.items[-1]["sha"] = "0" * 40
+        run = self.run_gate("--jobs", "2")
+        self.assertEqual(8, run.returncode, run.stderr)
+        error = run.stderr[run.stderr.index("gate: snapshot or check failed for 1 item(s)"):]  # after the progress lines
+        self.assertIn(f"gone (rosaldo/gone@{'0' * 40}): snapshot failed: fatal:", error)  # names the item and git's reason
+        self.assertNotIn("fine", error)
+        self.assertEqual(("ok", "failed"), (self.report("fine")["snapshot"], self.report("gone")["snapshot"]))
+        summary = json.loads((self.out / "gate" / "summary.json").read_text())
+        self.assertEqual([("fine", None), ("gone", "snapshot")], [(s["name"], s["failed"]) for s in summary])
+        self.assertFalse(self.scratch.exists())
+
+    # canary (2026-12-10): --only with a name not in the candidates exited 0 with nothing compared
+    def test_only_with_a_name_the_gate_cannot_snapshot_fails_before_anything_runs(self):
+        self.upstream("fine", {"SKILL.md": "x\n"})
+        self.upstream("nosha", {"SKILL.md": "x\n"})
+        self.items[-1]["sha"] = None
+        for only, expected in (("typo", ["typo: not in the candidates"]),
+                               ("nosha", ["nosha: in the candidates but has no fork commit to snapshot"]),
+                               ("fine, typo ,nosha", ["  typo: not in the candidates",
+                                                      "  nosha: in the candidates but has no fork commit"])):
+            with self.subTest(only=only):
+                run = self.run_gate("--only", only)
+                self.assertEqual(7, run.returncode, run.stderr)
+                self.assertIn("--only names no candidate the gate can snapshot", run.stderr)
+                for line in expected:
+                    self.assertIn(line, run.stderr)
+                self.assertNotIn("fine:", run.stderr)
+                self.assertFalse(self.out.exists())  # failed before any licence read or snapshot
+                self.assertEqual("", self.log.read_text())
+        for blank in (",", " , "):
+            with self.subTest(only=blank):
+                self.assertEqual(2, self.run_gate("--only", blank).returncode)
+
+    def test_only_with_a_gateable_name_compares_just_that_item(self):
+        self.upstream("fine", {"SKILL.md": "x\n"})
+        self.upstream("other", {"SKILL.md": "x\n"})
+        run = self.run_gate("--only", " fine ")  # names are trimmed
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(["fine"], [s["name"] for s in json.loads((self.out / "gate" / "summary.json").read_text())])
+
+    # canary (2026-12-10): the delivery rerun (--only <pending item>) of an item whose ledger verdict
+    # detect reused (needs_gate false) compared nothing and exited 0 — a false R7 "0 verbatim lines"
+    def test_only_snapshots_a_named_item_even_when_its_ledger_verdict_was_reused(self):
+        self.upstream("kept", {"SKILL.md": f"---\nname: kept\n---\n{COPIED}\n"})
+        self.items[-1].update(route="pending", kind="pending", needs_gate=False)
+        run = self.run_gate()  # the round itself still skips it
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertFalse((self.out / "gate" / "kept.json").exists())
+        run = self.run_gate("--only", "kept", "--verbatim-against", str(self.target))
+        self.assertEqual(9, run.returncode, run.stderr)  # the R7 check ran and found the copy
+        rep = self.report("kept")
+        self.assertEqual(("ok", 1), (rep["snapshot"], rep["verbatim"]["lines"]))
+
+    # canary (2026-12-10): the delivery rerun found copied lines and still exited 0 — R7 held
+    # only if someone read verbatim.lines in the report
+    def test_the_delivery_rerun_fails_on_verbatim_lines_and_a_round_only_reports_them(self):
+        self.upstream("copy", {"SKILL.md": f"---\nname: copy\n---\n{COPIED}\n"})
+        self.upstream("clean", {"SKILL.md": "---\nname: clean\n---\nDo the task.\n"})
+        run = self.run_gate("--only", "copy,clean", "--verbatim-against", str(self.target))
+        self.assertEqual(9, run.returncode, run.stderr)
+        error = run.stderr[run.stderr.index("gate: R7 fails"):]
+        self.assertIn("for 1 item(s)", error)
+        self.assertIn("  copy: 1 verbatim line(s)", error)
+        self.assertNotIn("clean", error)
+        self.assertEqual((1, 0), (self.report("copy")["verbatim"]["lines"], self.report("clean")["verbatim"]["lines"]))
+        self.assertFalse(self.scratch.exists())
+        run = self.run_gate("--only", "clean", "--verbatim-against", str(self.target))
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(0, self.report("clean")["verbatim"]["lines"])
+        run = self.run_gate("--verbatim-against", str(self.target))  # a round: reported, not failed
+        self.assertEqual(0, run.returncode, run.stderr)
+        self.assertEqual(1, self.report("copy")["verbatim"]["lines"])
 
     def test_a_sha_that_is_not_a_full_commit_is_refused(self):
         self.upstream("fine", {"SKILL.md": "x\n"})
@@ -201,6 +279,27 @@ class GateTest(unittest.TestCase):
                 self.assertIn("40-hex commit", run.stderr)
                 self.assertFalse((self.out / "gate").exists())
         self.assertNotIn("uvx", self.log.read_text())
+
+    # canary (2026-12-10): on the delivery rerun a missing report or one without a completed
+    # verbatim check counted as 0 hits, so an item that crashed midway exited 0
+    def test_the_delivery_rerun_fails_when_an_item_has_no_completed_verbatim_check(self):
+        self.upstream("copy", {"SKILL.md": f"---\nname: copy\n---\n{COPIED}\n"})
+        self.run_gate()  # an earlier round without --verbatim-against: copy.json says checked: false
+        self.assertFalse(self.report("copy")["verbatim"]["checked"])
+        (self.bin / "comm").unlink()  # a symlink to the real comm: never write through it
+        self.fake("comm", "#!/bin/sh\nexit 1\n")  # the compare breaks mid-item
+        run = self.run_gate("--only", "copy", "--verbatim-against", str(self.target))
+        self.assertEqual(8, run.returncode, run.stderr)
+        error = run.stderr[run.stderr.index("gate: snapshot or check failed for 1 item(s)"):]
+        self.assertIn("copy (rosaldo/copy@", error)
+        self.assertIn('the verbatim compare failed (report says failed: "check")', error)
+        rep = self.report("copy")  # rewritten by this run, not the stale one: the item never vanishes from step 3
+        self.assertEqual(("ok", "check", {"checked": False, "reason": "compare failed"}),
+                         (rep["snapshot"], rep["failed"], rep["verbatim"]))
+        summary = json.loads((self.out / "gate" / "summary.json").read_text())
+        self.assertEqual([("copy", "check")], [(s["name"], s["failed"]) for s in summary])
+        self.assertFalse(list(self.scratch.glob("src/*")) if self.scratch.exists() else [])
+        self.assertFalse(self.scratch.exists())
 
     def test_skillspector_runs_pinned_and_static_only(self):
         self.upstream("fine", {"SKILL.md": "x\n"})

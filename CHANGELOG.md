@@ -2,6 +2,7 @@
 
 > Generated from git by `scripts/gen-changelog.sh` — do not edit by hand.
 
+- **v3.23.2** (2026-12-10) · `fix` — neogo-update gate fails fast and says why
 - **v3.23.1** (2026-12-10) · `chore` — record delivered_in for the 67 forks distilled from the 2026-12-09 neogo-update round (v3.12.0 to v3.23.0); the three items the owner kept pending stay without it
 - **v3.23.0** (2026-12-10) · `feat` — add four skills distilled from the 2026-12-09 neogo-update round: comunicacao-direta gives action-first replies on request, marketing runs product marketing from one shared context file with evidence for every claim, clone-app does a clean-room rebuild of an app's features with a parity score, and reverse-api builds a typed API client from a HAR redacted by an allow-list and checked for leaks by a tested filter
 - **v3.22.0** (2026-12-10) · `feat` — distil four forks from the 2026-12-09 neogo-update round into the Solidity smart contract engineer: the Foundry workflow with fuzz and invariant tests, OpenZeppelin 5.x practice with an exact version pin, viem client practice with typed ABIs and simulate-then-write, and Ponder event indexing with deterministic handlers and per-deployment schemas
