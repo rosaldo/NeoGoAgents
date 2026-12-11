@@ -27,6 +27,9 @@ jobs:
       - name: Maestro roster has no drift
         run: ./scripts/build-maestro-roster.py --check
 
+      - name: Planner checkpoint protocol has no drift
+        run: ./scripts/sync-checkpoint-protocol.py --check
+
       - name: Hermes router behavior
         run: ./tests/test-hermes-plugin.py
 

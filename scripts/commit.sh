@@ -178,6 +178,7 @@ gate() {
   run_check scripts/check-hermes-plugin.py
   run_check scripts/check-hermes-config-rewrite.py
   run_check scripts/build-maestro-roster.py --check
+  run_check scripts/sync-checkpoint-protocol.py --check
   # The lookup drift check reads installed conventions from a HOME: an empty one,
   # as in CI, so the gate never depends on what this machine has installed.
   EMPTY_HOME="$GATE_TMP/empty-home"

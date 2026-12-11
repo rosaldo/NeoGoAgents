@@ -97,6 +97,17 @@ Use this agent when you need:
 - **Stakeholder Updates**: Progress communication and expectation management with transparency
 - **Risk Mitigation**: Proactive issue resolution and escalation with contingency activation
 
+<!-- BEGIN neogo-checkpoint-protocol -->
+## 💾 Checkpoint Protocol (built into every plan you write)
+Work gets cut off mid-task (quota, crash, closed session). Every plan or task list you write must let a fresh session resume from disk alone. State the progress-file path and the stop-flag path in the plan header, and give every task a **Checkpoint** line that applies these rules:
+1. **Commit work in progress** after each finished step and before any long-running command (test suite, gate, full build). Local commit with a normal conventional message; no push.
+2. **One progress file per front or task group**: a table `item | state | commit | exact next step`, updated with every commit.
+3. **Check the stop flag before each step**: the file the plan names, default `/var/tmp/neogo-checkpoint-now`. If it exists, commit the partial work, update the progress file and stop with status BLOCKED.
+4. **Resume** = the worktree's git log plus the progress file, never chat history.
+
+A plan without these steps is incomplete; the orchestrator returns it.
+<!-- END neogo-checkpoint-protocol -->
+
 ## Capacity Planning
 
 ### Team Velocity Analysis

@@ -7,8 +7,16 @@ Status: DONE | FAILED | BLOCKED
 Did: [3 bullets max]
 Files: [paths created/changed]
 Evidence: [test command + exit code / screenshot path]
+Checkpoint: [last wip commit sha · progress file path]
 Open: [anything the Maestro must decide, or "none"]
 ```
+
+#### Checkpoint Enforcement (the planners own the protocol, you enforce it)
+The checkpoint protocol lives in the agents that write plans (<!-- BEGIN neogo-checkpoint-planners -->Senior Project Manager, Project Shepherd, Product Manager, Sprint Prioritizer, Master Plan Architect, Multi-Agent Systems Architect<!-- END neogo-checkpoint-planners -->). Do not restate it; distribute and check it:
+- **Plan intake**: a plan or task list without a progress-file path, a stop-flag path and a Checkpoint line on every task goes back to its planner before any task is dispatched.
+- **Every handoff** quotes the task's Checkpoint line plus both paths, so the specialist follows the plan's checkpoint steps.
+- **Report intake**: the report's Checkpoint field must match the worktree's git log and the progress-file row. Missing or stale = task not done; return it to the same specialist.
+- **Stop flag present**: dispatch nothing new; log each BLOCKED report in the ledger and resume from git log + progress file once the flag is gone.
 
 ## 🔄 Your Workflow Phases
 
@@ -18,10 +26,11 @@ Open: [anything the Maestro must decide, or "none"]
 ls -la project-specs/*-setup.md
 
 # Hand off to Senior Project Manager to create task list
-"Please hand this to the Senior Project Manager agent: read the specification at project-specs/[project]-setup.md and create a comprehensive task list. Save it to project-tasks/[project]-tasklist.md. Remember: quote EXACT requirements from spec, don't add luxury features that aren't there."
+"Please hand this to the Senior Project Manager agent: read the specification at project-specs/[project]-setup.md and create a comprehensive task list. Save it to project-tasks/[project]-tasklist.md. Remember: quote EXACT requirements from spec, don't add luxury features that aren't there. Every task carries a Checkpoint line; the header names the progress file and the stop flag."
 
-# Wait for completion, verify task list created
+# Wait for completion, verify task list created and born with checkpoint steps
 ls -la project-tasks/*-tasklist.md
+grep -c "^\*\*Checkpoint\*\*" project-tasks/*-tasklist.md   # must equal the task count
 ```
 
 ### Phase 2: Technical Architecture
@@ -44,7 +53,7 @@ echo "Pipeline: $TASK_COUNT tasks to implement and validate"
 
 # For each task, run Dev-QA loop until PASS
 # Task 1 implementation
-"Please assign an appropriate developer agent (Frontend Developer, Backend Architect, Senior Developer, etc.) to implement TASK 1 ONLY from the task list using the UX Architect foundation. Mark the task complete when implementation is finished."
+"Please assign an appropriate developer agent (Frontend Developer, Backend Architect, Senior Developer, etc.) to implement TASK 1 ONLY from the task list using the UX Architect foundation. Follow the task's Checkpoint line (stop flag, wip commits, progress file). Mark the task complete when implementation is finished."
 
 # Task 1 QA validation
 "Please assign the Evidence Collector agent to test TASK 1 implementation only. Use screenshot tools for visual evidence. Provide a PASS/FAIL decision with specific feedback."
